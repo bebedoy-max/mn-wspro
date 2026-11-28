@@ -240,7 +240,6 @@
                     android:layout_marginTop="8dp"
                     android:background="@drawable/field_bg"
                     android:fadeScrollbars="false"
-                    android:nestedScrollingEnabled="true"
                     android:padding="8dp"
                     android:scrollbars="vertical">
 
