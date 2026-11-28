@@ -122,7 +122,7 @@ class BlastAccessibilityService : AccessibilityService() {
                         continue
                     }
                     tasksSinceRefresh = 0
-                    Updates.maybeNotify(this, me.appRelease)
+                    Updates.maybeNotify(this@BlastAccessibilityService, me?.appRelease)
                 }
                 val settings = me!!
 
