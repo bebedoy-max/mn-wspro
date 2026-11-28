@@ -38,6 +38,7 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
             .put("log", JSONArray(Engine.formatLog(s.log).split("\n").filter { it.isNotBlank() }.take(10)))
             .put("a11y", MainActivity.isAccessibilityEnabled(activity) && Engine.service != null)
             .put("waPackage", prefs.waPackage)
+            .put("autoA11yOff", prefs.autoA11yOff)
             .put("waInstalled", JSONObject().put("normal", installed(Prefs.WA_PACKAGE)).put("business", installed(Prefs.WA_BUSINESS)))
             .toString()
     }
@@ -65,6 +66,19 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
     @JavascriptInterface
     fun setWaPackage(pkg: String) {
         if (pkg == Prefs.WA_PACKAGE || pkg == Prefs.WA_BUSINESS) prefs.waPackage = pkg
+    }
+
+    @JavascriptInterface
+    fun setAutoA11yOff(on: Boolean) {
+        prefs.autoA11yOff = on
+    }
+
+    /** Matikan Aksesibilitas sekarang (mis. sebelum membuka aplikasi bank). */
+    @JavascriptInterface
+    fun disableAccessibility(): Boolean {
+        val svc = Engine.service ?: return false
+        main.post { svc.turnOff() }
+        return true
     }
 
     @JavascriptInterface

@@ -1,5 +1,5 @@
 // Halaman WhatsApp (pengganti "Perangkat" WS Pro web): WhatsApp di HP ini, izin, START/STOP, status & log langsung.
-import { $, esc, icon, num, rp } from '/admin/js/lib.js';
+import { $, esc, icon, num, rp, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from '../bridge.js';
 import { store, toggleBlast } from '../app.js';
 
@@ -20,7 +20,7 @@ export default async function blast(el) {
   function render() {
     const st = bridge.state() || {};
     const me = store.me;
-    const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled]);
+    const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -42,6 +42,9 @@ export default async function blast(el) {
               <div><b>Aksesibilitas ${st.a11y ? 'aktif' : 'belum aktif'}</b><span>${st.a11y ? 'Siap blast.' : 'Ketuk Aktifkan, pilih APRO BC, lalu nyalakan.'}</span></div>
               ${st.a11y ? '' : '<button class="sm" data-act="a11y">Aktifkan</button>'}</div>
             ${st.a11y ? '' : `<p class="hint">Tombol abu-abu / "restricted setting"? Buka <a href="#" data-act="appinfo">Info aplikasi</a> → titik tiga / "Remove restriction" → izinkan, lalu nyalakan lagi.</p>`}
+            ${bridge.canDisableA11y() ? `<div class="perm muted">${icon('lock')}<div><b>Mau buka aplikasi bank?</b><span>Livin, BCA mobile, dll. menolak dibuka selama Aksesibilitas aplikasi lain aktif. Matikan dulu, nyalakan lagi sebelum START.</span></div>
+              ${st.a11y && !st.running ? '<button class="sm ghost" data-act="a11yoff">Matikan</button>' : ''}</div>
+            <label class="perm-check"><input type="checkbox" data-act="autooff" ${st.autoA11yOff ? 'checked' : ''}> Matikan Aksesibilitas otomatis saat blast berhenti</label>` : ''}
             <div class="perm muted">${icon('battery')}<div><b>Penghemat baterai</b><span>Pilih "Tanpa batasan" agar blast tidak dihentikan HP.</span></div><button class="sm ghost" data-act="battery">Atur</button></div>
           </div>
         </section>
@@ -61,12 +64,17 @@ export default async function blast(el) {
     if ($('#bLog').innerHTML !== log) $('#bLog').innerHTML = log || '<span class="muted">Log aktivitas blast muncul di sini.</span>';
   }
 
+  el.addEventListener('change', (e) => {
+    if (e.target.dataset?.act === 'autooff') { bridge.setAutoA11yOff(e.target.checked); lastSig = ''; render(); }
+  });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act],[data-pkg]');
+    if (b?.dataset.act === 'autooff') return;
     if (!b) return;
     e.preventDefault();
     if (b.dataset.pkg) { bridge.setWaPackage(b.dataset.pkg); lastSig = ''; render(); return; }
-    ({ a11y: bridge.openAccessibility, appinfo: bridge.openAppInfo, battery: bridge.openBattery, toggle: toggleBlast })[b.dataset.act]?.();
+    ({ a11y: bridge.openAccessibility, appinfo: bridge.openAppInfo, battery: bridge.openBattery, toggle: toggleBlast,
+      a11yoff: () => { bridge.disableAccessibility(); toast('Aksesibilitas dimatikan. Aplikasi bank sudah bisa dibuka.'); } })[b.dataset.act]?.();
     setTimeout(() => { lastSig = ''; render(); }, 300);
   });
 

@@ -97,6 +97,16 @@ class BlastAccessibilityService : AccessibilityService() {
         job = null
     }
 
+    /**
+     * Matikan layanan Aksesibilitas aplikasi ini (sama seperti mematikan tombolnya di Setelan).
+     * Aplikasi bank (Livin, BCA, dll.) menolak dibuka selama ada aksesibilitas aplikasi lain yang aktif.
+     */
+    fun turnOff() {
+        stopBlast()
+        Engine.service = null
+        disableSelf()
+    }
+
     // ---------------------------------------------------------------- siklus utama
 
     private suspend fun runLoop() {
@@ -171,6 +181,10 @@ class BlastAccessibilityService : AccessibilityService() {
                 Engine.update { it.copy(running = false, countdown = 0) }
                 cancelNotification()
                 bringAppToFront()
+                if (prefs.autoA11yOff && Engine.service === this@BlastAccessibilityService) {
+                    Engine.status("Aksesibilitas dimatikan otomatis. Aktifkan lagi sebelum START berikutnya.")
+                    turnOff()
+                }
             }
         }
     }

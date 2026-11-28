@@ -27,6 +27,11 @@ class Prefs(context: Context) {
         get() = sp.getInt(KEY_NOTIFIED, 0)
         set(value) = sp.edit().putInt(KEY_NOTIFIED, value).apply()
 
+    /** Matikan Aksesibilitas otomatis saat blast berhenti (agar aplikasi bank mau dibuka). */
+    var autoA11yOff: Boolean
+        get() = sp.getBoolean(KEY_AUTO_OFF, false)
+        set(value) = sp.edit().putBoolean(KEY_AUTO_OFF, value).apply()
+
     fun clearSession() {
         sp.edit().remove(KEY_TOKEN).remove(KEY_USER).apply()
     }
@@ -39,5 +44,6 @@ class Prefs(context: Context) {
         private const val KEY_USER = "user"
         private const val KEY_WA = "wa"
         private const val KEY_NOTIFIED = "notified_version"
+        private const val KEY_AUTO_OFF = "auto_a11y_off"
     }
 }
