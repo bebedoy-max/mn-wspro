@@ -94,6 +94,36 @@ loaders.dashboard = async () => {
 };
 
 // ---------- Kampanye ----------
+/** Kecilkan gambar (maks 1600 px) di browser agar hemat kuota blaster. Hasil: data URL. */
+async function prepareImage(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Format gambar harus JPG, PNG, atau WebP');
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  if (scale === 1 && file.size <= 1.5 * 1024 * 1024) {
+    return await new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(file); });
+  }
+  const canvas = Object.assign(document.createElement('canvas'), {
+    width: Math.round(bmp.width * scale), height: Math.round(bmp.height * scale),
+  });
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; // PNG transparan -> latar putih (WhatsApp juga begitu)
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+async function uploadImage(campaignId, file) {
+  const data = await prepareImage(file);
+  return api('PUT', `/admin/campaigns/${campaignId}/image`, { data });
+}
+
+$$('input[data-image-preview]').forEach((input) => input.addEventListener('change', () => {
+  const img = input.closest('form').querySelector('.img-preview');
+  const file = input.files[0];
+  img.classList.toggle('hidden', !file);
+  if (file) img.src = URL.createObjectURL(file);
+}));
+
 $$('input[type=file][data-fill]').forEach((input) => input.addEventListener('change', async () => {
   const file = input.files[0];
   if (!file) return;
@@ -112,8 +142,18 @@ $('#campaignForm').addEventListener('submit', async (e) => {
     const r = await api('POST', '/admin/campaigns', {
       name: f.name.value, message: f.message.value, reward: Number(f.reward.value || 0), targets: f.targets.value,
     });
-    alert(importText(r.imported));
+    let note = '';
+    if (f.image.files[0]) {
+      try {
+        await uploadImage(r.campaign.id, f.image.files[0]);
+        note = '\nGambar tersimpan.';
+      } catch (ex) {
+        note = `\nKampanye tersimpan, tapi gambar gagal diunggah: ${ex.message}. Coba lagi lewat tombol "+ Gambar".`;
+      }
+    }
+    alert(importText(r.imported) + note);
     f.reset();
+    $('.img-preview', f).classList.add('hidden');
     $('#newCampaign').open = false;
     loaders.campaigns();
   } catch (ex) {
@@ -139,19 +179,24 @@ loaders.campaigns = async () => {
     const canRun = c.status === 'draft' || c.status === 'paused';
     return `<article class="campaign" data-id="${c.id}">
       <div class="campaign-head">
-        <h3>${esc(c.name)} ${badge(c.status)}</h3>
+        <h3>${esc(c.name)} ${badge(c.status)}${c.image_sha ? '<span class="tag-img">Gambar</span>' : ''}</h3>
         <div class="row" style="margin:0">
           ${canRun ? '<button class="small" data-act="run">Jalankan</button>' : ''}
           ${c.status === 'running' ? '<button class="small ghost" data-act="pause">Jeda</button>' : ''}
           <button class="small ghost" data-act="targets">Lihat nomor</button>
           <button class="small ghost" data-act="add">+ Nomor</button>
           <button class="small ghost" data-act="edit">Ubah</button>
+          <button class="small ghost" data-act="image">${c.image_sha ? 'Ganti gambar' : '+ Gambar'}</button>
+          ${c.image_sha ? '<button class="small ghost" data-act="noimage">Hapus gambar</button>' : ''}
           ${Number(c.failed) + Number(c.unconfirmed) ? '<button class="small ghost" data-act="requeue">Antre ulang gagal</button>' : ''}
           <button class="small ghost" data-act="report">Unduh laporan</button>
           <button class="small ghost" data-act="delete">Hapus</button>
         </div>
       </div>
-      <pre>${esc(c.message)}</pre>
+      <div class="campaign-body">
+        ${c.image_sha ? `<a href="/api/media/${c.image_sha}" target="_blank" rel="noopener"><img class="campaign-thumb" src="/api/media/${c.image_sha}" alt="Gambar kampanye"></a>` : ''}
+        <pre>${esc(c.message)}</pre>
+      </div>
       <div class="bar"><i class="s" style="width:${pct(c.sent)}"></i><i class="u" style="width:${pct(c.unconfirmed)}"></i><i class="f" style="width:${pct(Number(c.failed) + Number(c.invalid))}"></i></div>
       <div class="counts">
         <span>Selesai <b>${num(done)} / ${num(c.total)}</b></span>
@@ -200,6 +245,25 @@ $('#campaignList').addEventListener('click', async (e) => {
         alert(`${(await api('POST', `/admin/campaigns/${id}/requeue`, { statuses: ['failed', 'unconfirmed'] })).requeued} nomor diantrekan ulang.`);
         break;
       case 'report': download({ type: 'campaign', campaign_id: id }, btn); return;
+      case 'image': {
+        const picker = $('#imagePicker');
+        picker.value = '';
+        picker.onchange = async () => {
+          if (!picker.files[0]) return;
+          try {
+            await uploadImage(id, picker.files[0]);
+            loaders.campaigns();
+          } catch (ex) {
+            alert(ex.message);
+          }
+        };
+        picker.click();
+        return;
+      }
+      case 'noimage':
+        if (!confirm('Hapus gambar? Pesan berikutnya dikirim sebagai teks saja.')) return;
+        await api('DELETE', `/admin/campaigns/${id}/image`);
+        break;
       case 'delete':
         if (!confirm(`Hapus kampanye "${c.name}" beserta semua nomornya?`)) return;
         await api('DELETE', `/admin/campaigns/${id}`);

@@ -53,6 +53,12 @@ dilakukan aplikasi Android dengan izin **Aksesibilitas** (`BlastAccessibilitySer
 Aplikasi berhenti sendiri setelah N pesan beruntun tanpa centang (bawaan 5). Biasanya ini tanda internet
 mati atau akun WhatsApp dibatasi.
 
+**Kampanye bergambar (opsional):** admin mengunggah JPG/PNG/WebP (dikecilkan otomatis maks 1600 px, disimpan
+di database). Aplikasi mengunduhnya sekali ke cache, lalu membuka WhatsApp langsung ke chat tujuan dengan
+gambar + caption (teks kampanye) lewat FileProvider dan extra `jid`. Bila versi WhatsApp tidak mendukung
+`jid`, layar pilih kontak terbuka tanpa tombol Kirim sehingga tugas berakhir gagal, tidak pernah terkirim ke
+orang lain. Tombol interaktif (quick reply/CTA) tidak bisa: itu hanya ada di WhatsApp Business API resmi.
+
 Pesan mendukung variabel `{nama}` (kolom dari daftar nomor) dan spintax `{Halo|Hai|Pagi}`, yang dipilih
 acak untuk setiap pesan.
 

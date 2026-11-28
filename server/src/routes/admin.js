@@ -6,6 +6,7 @@ import {
   hashPassword, isStaff, requireAdmin, requireAuth, requireSuperAdmin, validateCredentials,
 } from '../auth.js';
 import { parseTargets } from '../message.js';
+import { decodeImage } from '../media.js';
 import { getSettings, saveSettings } from '../settings.js';
 import { reportsRouter } from './reports.js';
 
@@ -21,6 +22,7 @@ const idParam = (req) => {
 
 const CAMPAIGN_STATS = `
   select c.*,
+    (select sha256 from campaign_images where campaign_id = c.id) as image_sha,
     count(t.id) as total,
     count(t.id) filter (where t.status = 'pending') as pending,
     count(t.id) filter (where t.status = 'claimed') as claimed,
@@ -173,6 +175,28 @@ adminRouter.post('/campaigns/:id/requeue', wrap(async (req, res) => {
     [id, kinds],
   );
   res.json({ requeued: r.rowCount });
+}));
+
+// Gambar kampanye (opsional). Body: { data: base64 atau data URL, mime }.
+adminRouter.put('/campaigns/:id/image', wrap(async (req, res) => {
+  const id = idParam(req);
+  const img = decodeImage(req.body?.data, req.body?.mime);
+  const { rowCount } = await pool.query('select 1 from campaigns where id = $1', [id]);
+  if (!rowCount) throw new HttpError(404, 'Kampanye tidak ditemukan');
+  await pool.query(
+    `insert into campaign_images (campaign_id, mime, data, size, sha256) values ($1, $2, $3, $4, $5)
+     on conflict (campaign_id) do update set mime = excluded.mime, data = excluded.data,
+       size = excluded.size, sha256 = excluded.sha256, created_at = now()`,
+    [id, img.mime, img.buffer, img.buffer.length, img.sha256],
+  );
+  await pool.query('update campaigns set updated_at = now() where id = $1', [id]);
+  res.json({ image_sha: img.sha256, size: img.buffer.length });
+}));
+
+adminRouter.delete('/campaigns/:id/image', wrap(async (req, res) => {
+  const id = idParam(req);
+  await pool.query('delete from campaign_images where campaign_id = $1', [id]);
+  res.json({ ok: true });
 }));
 
 adminRouter.delete('/campaigns/:id', wrap(async (req, res) => {

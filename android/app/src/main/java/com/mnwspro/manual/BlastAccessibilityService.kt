@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -17,6 +18,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +31,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
+import java.io.File
 import kotlin.random.Random
 
 /**
@@ -179,8 +182,21 @@ class BlastAccessibilityService : AccessibilityService() {
         Engine.status("[${task.campaignName}] membuka chat ${task.phone}")
         notify("Mengirim ke ${task.phone}")
 
+        // Kampanye bergambar: unduh gambar sekali (disimpan di cache aplikasi, dipakai ulang).
+        var image: File? = null
+        if (task.imageSha != null) {
+            image = try {
+                api.downloadMedia(task.imageSha, task.imageMime, File(cacheDir, MEDIA_DIR))
+            } catch (e: ApiException) {
+                Engine.status("Gagal mengunduh gambar kampanye: ${e.message}")
+                Engine.update { it.copy(failed = it.failed + 1) }
+                report(task, "failed", "Gagal mengunduh gambar")
+                return Outcome.FAILED
+            }
+        }
+
         try {
-            openChat(pkg, task)
+            if (image != null) openImageChat(pkg, task, image) else openChat(pkg, task)
         } catch (e: ActivityNotFoundException) {
             Engine.status("Berhenti: aplikasi WhatsApp tidak ditemukan")
             report(task, "failed", "WhatsApp tidak terpasang")
@@ -273,6 +289,30 @@ class BlastAccessibilityService : AccessibilityService() {
         Tick.DELIVERED -> "centang 2"
         Tick.SENT -> "centang 1"
         Tick.PENDING -> "tertunda"
+    }
+
+    /**
+     * Pesan bergambar: kirim gambar + caption langsung ke chat nomor tujuan lewat extra "jid"
+     * WhatsApp. Gambar dibagikan lewat FileProvider (izin baca sementara, tanpa izin penyimpanan).
+     * Bila versi WhatsApp mengabaikan "jid", yang terbuka adalah layar pilih kontak tanpa tombol
+     * Kirim, sehingga tugas berakhir gagal (tidak pernah terkirim ke orang yang salah).
+     */
+    private fun openImageChat(pkg: String, task: Task, file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = task.imageMime ?: "image/jpeg"
+            setPackage(pkg)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, task.message)
+            putExtra("jid", "${task.phone}@s.whatsapp.net")
+            clipData = ClipData.newRawUri("", uri)
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TASK,
+            )
+        }
+        startActivity(intent)
     }
 
     private fun openChat(pkg: String, task: Task) {
@@ -381,6 +421,7 @@ class BlastAccessibilityService : AccessibilityService() {
 
     companion object {
         const val ACTION_STOP = "com.mnwspro.manual.STOP"
+        private const val MEDIA_DIR = "media"
         private const val CHANNEL = "blast"
         private const val NOTIF_ID = 7
     }

@@ -4,9 +4,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 class ApiException(val code: Int, message: String) : Exception(message)
 
@@ -16,6 +18,9 @@ data class Task(
     val message: String,
     val campaignName: String,
     val reward: Double,
+    /** Hash gambar kampanye (null = pesan teks biasa). */
+    val imageSha: String? = null,
+    val imageMime: String? = null,
 )
 
 sealed class Claim {
@@ -121,6 +126,8 @@ class Api(private val prefs: Prefs) {
                         message = t.getString("message"),
                         campaignName = t.optString("campaign_name"),
                         reward = t.optDouble("reward", 0.0),
+                        imageSha = if (t.isNull("image_sha")) null else t.optString("image_sha").ifBlank { null },
+                        imageMime = if (t.isNull("image_mime")) null else t.optString("image_mime").ifBlank { null },
                     ),
                 )
             }
@@ -134,6 +141,61 @@ class Api(private val prefs: Prefs) {
         if (reason != null) body.put("reason", reason)
         val r = request("POST", "/tasks/$taskId/report", body)
         return ReportResult(r.optString("status"), r.optDouble("rewarded", 0.0))
+    }
+
+    /**
+     * Unduh gambar kampanye ke [dir]/<sha>.<ext>; bila sudah ada, langsung dipakai ulang.
+     * Isi diperiksa dengan SHA-256 agar file rusak/terpotong tidak pernah terkirim.
+     */
+    suspend fun downloadMedia(sha: String, mime: String?, dir: File): File = withContext(Dispatchers.IO) {
+        if (!sha.matches(Regex("^[0-9a-f]{64}$"))) throw ApiException(0, "Gambar tidak valid")
+        dir.mkdirs()
+        // Ekstensi menentukan jenis file di FileProvider: harus sesuai agar WhatsApp mengirimnya sebagai foto.
+        val ext = when (mime) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> "jpg"
+        }
+        val target = File(dir, "$sha.$ext")
+        if (target.isFile && target.length() > 0) return@withContext target
+        val tmp = File(dir, "$sha.part")
+        val conn = try {
+            URL(prefs.serverUrl + "/api/media/" + sha).openConnection() as HttpURLConnection
+        } catch (e: Exception) {
+            throw ApiException(0, "Alamat server tidak valid")
+        }
+        try {
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 60_000
+            if (conn.responseCode != 200) throw ApiException(conn.responseCode, "Gambar tidak ditemukan (${conn.responseCode})")
+            val digest = MessageDigest.getInstance("SHA-256")
+            conn.inputStream.use { input ->
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(16 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        digest.update(buf, 0, n)
+                        out.write(buf, 0, n)
+                    }
+                }
+            }
+            val got = digest.digest().joinToString("") { "%02x".format(it) }
+            if (got != sha) {
+                tmp.delete()
+                throw ApiException(0, "Gambar rusak saat diunduh")
+            }
+            // Sisakan beberapa gambar terbaru saja agar cache tidak menumpuk.
+            dir.listFiles()?.filter { !it.name.endsWith(".part") }?.sortedByDescending { it.lastModified() }
+                ?.drop(4)?.forEach { it.delete() }
+            if (!tmp.renameTo(target)) throw ApiException(0, "Gagal menyimpan gambar")
+            target
+        } catch (e: IOException) {
+            tmp.delete()
+            throw ApiException(0, "Gagal mengunduh gambar")
+        } finally {
+            conn.disconnect()
+        }
     }
 
     suspend fun withdraw(amount: Long, method: String, account: String) {

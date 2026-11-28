@@ -52,6 +52,9 @@
                 placeholder="{Halo|Hai} {nama}, ada promo spesial untuk kamu..."></textarea>
             </label>
             <p class="hint">Pakai <code>{nama}</code> (kolom dari daftar nomor) dan spintax <code>{Halo|Hai|Pagi}</code> agar tiap pesan berbeda.</p>
+            <label>Gambar (opsional) <input name="image" type="file" accept="image/jpeg,image/png,image/webp" data-image-preview></label>
+            <img class="img-preview hidden" alt="">
+            <p class="hint">Bila diisi, pesan dikirim sebagai <b>gambar + caption</b> (teks di atas jadi caption, sebaiknya maks 1.000 karakter). Gambar otomatis dikecilkan maks 1600 px.</p>
             <label>Reward per pesan (Rp) <input name="reward" type="number" min="0" step="1" value="0"></label>
             <label>Nomor target
               <textarea name="targets" rows="6" placeholder="081234567890,Budi&#10;6281298765432,Sari&#10;atau CSV dengan judul: nomor,nama,kota"></textarea>
@@ -181,6 +184,7 @@
     <div class="table-wrap"><table id="targetsTable"></table></div>
   </dialog>
 
+  <input type="file" id="imagePicker" accept="image/jpeg,image/png,image/webp" hidden>
   <script src="app.js"></script>
 </body>
 </html>

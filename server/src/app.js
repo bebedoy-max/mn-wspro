@@ -5,6 +5,7 @@ import { ASSETS } from './assets.js';
 import { errorHandler } from './errors.js';
 import { appRouter } from './routes/app.js';
 import { adminRouter } from './routes/admin.js';
+import { mediaHandler } from './media.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -15,6 +16,8 @@ export function createApp() {
   app.use(express.json({ limit: '20mb' }));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  // Gambar kampanye, publik berdasarkan hash isi (sha256) agar bisa diunduh aplikasi & <img> admin.
+  app.get('/api/media/:sha', mediaHandler);
   app.use('/api/admin', adminRouter);
   app.use('/api', appRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Tidak ditemukan' }));

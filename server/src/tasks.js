@@ -6,7 +6,10 @@ import { getSettings } from './settings.js';
 export const RANK = { sent: 1, delivered: 2, read: 3 };
 export const REPORT_STATUSES = ['sent', 'delivered', 'read', 'unconfirmed', 'failed', 'invalid'];
 
-const TASK_COLUMNS = `t.id, t.phone, t.message, c.id as campaign_id, c.name as campaign_name, c.reward`;
+// image_sha/image_mime terisi bila kampanye bergambar; aplikasi mengunduhnya dari /api/media/<sha>.
+const TASK_COLUMNS = `t.id, t.phone, t.message, c.id as campaign_id, c.name as campaign_name, c.reward,
+  (select sha256 from campaign_images where campaign_id = c.id) as image_sha,
+  (select mime from campaign_images where campaign_id = c.id) as image_mime`;
 
 /**
  * Ambil satu nomor target untuk blaster.

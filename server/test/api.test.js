@@ -207,3 +207,41 @@ test('peran super admin, admin, dan laporan', { skip }, async () => {
   assert.equal((await call('GET', '/api/admin/reports/export?type=x', null, adm)).status, 400);
   assert.equal((await call('GET', `/api/admin/reports/summary?from=${today}&to=2000-01-01`, null, adm)).status, 400);
 });
+
+test('kampanye bergambar', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  // PNG 1x1 piksel.
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const c = (await call('POST', '/api/admin/campaigns', {
+    name: 'Promo Gambar', message: 'Lihat gambar ini {nama}', reward: 50, targets: '085555555555,Rina',
+  }, T)).body.campaign;
+
+  // Bukan gambar ditolak; data URL PNG diterima.
+  assert.equal((await call('PUT', `/api/admin/campaigns/${c.id}/image`, { data: Buffer.from('halo').toString('base64') }, T)).status, 400);
+  const up = await call('PUT', `/api/admin/campaigns/${c.id}/image`, { data: `data:image/png;base64,${png}` }, T);
+  assert.equal(up.status, 200);
+  assert.match(up.body.image_sha, /^[0-9a-f]{64}$/);
+
+  // Gambar tersaji publik berdasarkan hash.
+  const media = await fetch(`${base}/api/media/${up.body.image_sha}`);
+  assert.equal(media.status, 200);
+  assert.equal(media.headers.get('content-type'), 'image/png');
+  assert.equal(Buffer.from(await media.arrayBuffer()).toString('base64'), png);
+  assert.equal((await fetch(`${base}/api/media/${'0'.repeat(64)}`)).status, 404);
+
+  // Daftar kampanye memuat hash gambar; tugas yang diklaim membawa image_sha + mime.
+  const list = (await call('GET', '/api/admin/campaigns', null, T)).body.items;
+  assert.equal(list.find((x) => x.id === c.id).image_sha, up.body.image_sha);
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  await pool.query(`update users set last_claim_at = null`);
+  const tok = (await call('POST', '/api/auth/register', { username: 'rina_b', password: 'rahasia1' })).body.token;
+  const task = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+  assert.equal(task.image_sha, up.body.image_sha);
+  assert.equal(task.image_mime, 'image/png');
+  assert.equal(task.message, 'Lihat gambar ini Rina');
+
+  // Hapus gambar -> tugas teks biasa.
+  await call('DELETE', `/api/admin/campaigns/${c.id}/image`, null, T);
+  const again = (await call('POST', '/api/tasks/claim', null, tok)).body.task; // tugas yang sama dilanjutkan
+  assert.equal(again.image_sha, null);
+});
