@@ -88,9 +88,18 @@ test('alur admin -> blaster -> reward', { skip }, async () => {
   const r3 = (await call('POST', `/api/tasks/${c1.task.id}/report`, { status: 'sent' }, budi)).body;
   assert.equal(r3.status, 'delivered');
 
-  // Jarak minimal 15 dtk ditegakkan server.
+  // Jarak minimal sesuai kecepatan pilihan blaster ditegakkan server (bawaan Aman: 30 dtk).
   const w = (await call('POST', '/api/tasks/claim', null, budi)).body;
-  assert.ok(w.wait > 0 && w.wait <= 15, JSON.stringify(w));
+  assert.ok(w.wait > 15 && w.wait <= 30, JSON.stringify(w));
+  assert.equal((await call('PUT', '/api/me/wa', { send_speed: 'kilat' }, budi)).status, 400);
+  await call('PUT', '/api/me/wa', { send_speed: 'barbar' }, budi);
+  const w2 = (await call('POST', '/api/tasks/claim', null, budi)).body;
+  assert.ok(w2.wait > 0 && w2.wait <= 15, JSON.stringify(w2));
+  const meB = (await call('GET', '/api/me', null, budi)).body;
+  assert.deepEqual([meB.settings.delay_min, meB.settings.delay_max], [15, 30]);
+  await call('PUT', '/api/me/wa', { send_speed: 'aman_banget' }, budi);
+  const meC = (await call('GET', '/api/me', null, budi)).body;
+  assert.deepEqual([meC.settings.delay_min, meC.settings.delay_max], [40, 60]);
 
   // Blaster lain tidak bisa melapor tugas milik budi.
   const sari = (await call('POST', '/api/auth/register', { username: 'sari', password: 'rahasia1' })).body.token;
@@ -124,7 +133,7 @@ test('alur admin -> blaster -> reward', { skip }, async () => {
   // Saldo & penarikan.
   const me = (await call('GET', '/api/me', null, budi)).body;
   assert.equal(me.balance, 100);
-  assert.equal(me.settings.delay_min, 15);
+  assert.equal(me.settings.delay_min, 40); // kecepatan Aman Banget yang dipilih budi di atas
   assert.equal(me.payout_account, null);
   await call('PUT', '/api/admin/settings', { min_withdraw: 50, delay_min: 5 }, admin);
   const s = (await call('GET', '/api/admin/settings', null, admin)).body.settings;

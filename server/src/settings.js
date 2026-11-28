@@ -3,6 +3,14 @@ import { pool } from './db.js';
 export const MIN_DELAY_FLOOR = 15; // detik; jarak kirim tidak boleh di bawah ini
 export const REWARD_ON = ['sent', 'delivered', 'read'];
 
+/** Kecepatan kirim pilihan blaster (jeda acak antar pesan, detik). */
+export const SPEEDS = {
+  barbar: { label: 'Barbar', min: 15, max: 30 },
+  aman: { label: 'Aman', min: 30, max: 40 },
+  aman_banget: { label: 'Aman Banget', min: 40, max: 60 },
+};
+export const speedOf = (key) => SPEEDS[key] || SPEEDS.aman;
+
 export const DEFAULTS = {
   delay_min: 15,
   delay_max: 30,

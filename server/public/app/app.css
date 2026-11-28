@@ -161,3 +161,7 @@ body.app { background: var(--bg); }
 .join-steps li.done::before { content: "✓"; background: var(--ok); }
 .join-steps li span { font-size: 12px; color: var(--muted); }
 .join-steps li button { align-self: flex-start; margin-top: 4px; }
+
+.speed-pick { border-top: 1px dashed var(--line-soft); padding-top: 12px; }
+.speed-pick select { margin-top: 6px; font-size: 16px; }
+.speed-pick .hint { margin: 6px 0 0; }

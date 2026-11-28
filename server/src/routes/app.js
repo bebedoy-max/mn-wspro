@@ -7,7 +7,7 @@ import { HttpError, wrap } from '../errors.js';
 import {
   blockedMessage, checkPassword, hashPassword, requireAuth, signToken, validateCredentials,
 } from '../auth.js';
-import { getSettings, publicSettings } from '../settings.js';
+import { getSettings, publicSettings, SPEEDS, speedOf } from '../settings.js';
 import { getAccount, listProviders, saveAccount } from '../payout.js';
 import { latestRelease, publicRelease } from '../releases.js';
 import {
@@ -63,7 +63,7 @@ appRouter.get('/me', wrap(async (req, res) => {
     getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), getAccount(req.user.id), latestRelease(),
   ]);
   const { rows: extra } = await pool.query(
-    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
+    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
        (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
        (select count(*) from targets t join campaigns c on c.id = t.campaign_id
           where c.status = 'running' and t.status = 'pending') as queue_running,
@@ -71,8 +71,11 @@ appRouter.get('/me', wrap(async (req, res) => {
           and created_at >= (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta')) as withdrawals_today
      from users u where u.id = $1`, [req.user.id],
   );
+  // Jeda kirim mengikuti kecepatan pilihan blaster (dibaca aplikasi Android dari settings).
+  const sp = speedOf(extra[0]?.send_speed);
   res.json({
-    user: { ...req.user, ...extra[0] }, ...balance, today, payout_account: payoutAccount, settings: publicSettings(s),
+    user: { ...req.user, ...extra[0] }, ...balance, today, payout_account: payoutAccount,
+    settings: { ...publicSettings(s), delay_min: sp.min, delay_max: sp.max, speeds: SPEEDS },
     app_release: publicRelease(release),
   });
 }));
@@ -100,12 +103,17 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
     vals.push(b.active);
     sets.push(`wa_active = $${vals.length}`);
   }
+  if (b.send_speed !== undefined) {
+    if (!SPEEDS[b.send_speed]) throw new HttpError(400, 'Kecepatan kirim tidak dikenal');
+    vals.push(b.send_speed);
+    sets.push(`send_speed = $${vals.length}`);
+  }
   if (b.send_image !== undefined) {
     vals.push(b.send_image === true || b.send_image === 'true');
     sets.push(`send_image = $${vals.length}`);
   }
   if (sets.length) await pool.query(`update users set ${sets.join(', ')} where id = $1`, vals);
-  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
+  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
   res.json(rows[0]);
 }));
 

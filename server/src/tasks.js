@@ -1,7 +1,7 @@
 import { pool, tx } from './db.js';
 import { HttpError } from './errors.js';
 import { renderMessage } from './message.js';
-import { getSettings } from './settings.js';
+import { getSettings, speedOf } from './settings.js';
 import { getAccount, providerEnabled } from './payout.js';
 import { currentRate, minUsdt, networkFee, quote } from './usdt.js';
 
@@ -27,7 +27,7 @@ export async function claimTask(userId) {
   const s = await getSettings();
   return tx(async (c) => {
     const { rows: urows } = await c.query(
-      `select id, active, send_image, extract(epoch from (now() - last_claim_at))::float as since
+      `select id, active, send_image, send_speed, extract(epoch from (now() - last_claim_at))::float as since
        from users where id = $1 for update`,
       [userId],
     );
@@ -46,8 +46,9 @@ export async function claimTask(userId) {
     );
     if (open.rows[0]) return { task: withReward(open.rows[0]), resumed: true };
 
-    if (u.since !== null && u.since < s.delay_min) {
-      return { wait: Math.ceil(s.delay_min - u.since) };
+    const minGap = speedOf(u.send_speed).min;
+    if (u.since !== null && u.since < minGap) {
+      return { wait: Math.ceil(minGap - u.since) };
     }
 
     // Klaim yang kedaluwarsa dikembalikan ke antrean.

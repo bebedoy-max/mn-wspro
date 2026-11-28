@@ -1,7 +1,7 @@
 // Halaman WhatsApp (pengganti "Perangkat" WS Pro web): WhatsApp di HP ini, izin, START/STOP, status & log langsung.
 import { $, api, esc, icon, num, rp, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from '../bridge.js';
-import { store, toggleBlast } from '../app.js';
+import { refreshMe, store, toggleBlast } from '../app.js';
 
 export default async function blast(el) {
   if (!inApp) {
@@ -22,7 +22,7 @@ export default async function blast(el) {
     const me = store.me;
     const u = me.user;
     const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone, u.send_image,
-      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status]);
+      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, u.send_speed]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -58,7 +58,13 @@ export default async function blast(el) {
               <button type="button" class="wa-opt ${(u.send_image !== false) === v ? 'active' : ''}" data-img="${v}" ${st.running ? 'disabled' : ''}>
                 <span class="radio"></span><div><b>${label}</b><span>${rp(r)}/pesan</span></div></button>`).join('')}
           </div>
-          <p class="hint" style="padding:0 16px 14px;margin:0">${u.send_image !== false ? 'Gambar kampanye ikut dikirim bersama pesan.' : 'Hanya teks yang dikirim, gambar kampanye dilewati.'}</p>
+          <p class="hint" style="padding:0 16px 4px;margin:0">${u.send_image !== false ? 'Gambar kampanye ikut dikirim bersama pesan.' : 'Hanya teks yang dikirim, gambar kampanye dilewati.'}</p>
+          <div class="panel-body speed-pick">
+            <label>Kecepatan kirim
+              <select id="speedSel" ${st.running ? 'disabled' : ''}>${Object.entries(me.settings.speeds || {}).map(([k, v]) =>
+                `<option value="${k}" ${(u.send_speed || 'aman') === k ? 'selected' : ''}>${esc(v.label)} (${v.min}–${v.max} detik)</option>`).join('')}</select></label>
+            <p class="hint">Jeda acak antar pesan. Makin lambat makin aman untuk akun WhatsApp kamu.</p>
+          </div>
         </section>
 
         <section class="panel">
@@ -90,6 +96,12 @@ export default async function blast(el) {
   }
 
   el.addEventListener('change', (e) => {
+    if (e.target.id === 'speedSel') {
+      api('PUT', '/me/wa', { send_speed: e.target.value })
+        .then((r) => { Object.assign(store.me.user, r); toast('Kecepatan kirim tersimpan'); refreshMe().catch(() => {}); })
+        .catch((ex) => toast(ex.message, 'bad'));
+      return;
+    }
     if (e.target.dataset?.act === 'autooff') { bridge.setAutoA11yOff(e.target.checked); lastSig = ''; render(); }
   });
   el.addEventListener('click', (e) => {
