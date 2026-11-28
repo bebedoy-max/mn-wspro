@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val serverUrl = (project.findProperty("SERVER_URL") as String?)?.trimEnd('/') ?: "http://10.0.2.2:3000"
+val serverUrl = (project.findProperty("SERVER_URL") as String?)?.trimEnd('/') ?: "https://mn.wspro.io"
 
 android {
     namespace = "com.mnwspro.manual"

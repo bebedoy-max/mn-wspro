@@ -39,6 +39,11 @@ class MainActivity : AppCompatActivity() {
         api = Api(prefs)
 
         b.serverInput.setText(prefs.serverUrl)
+        // Kolom alamat server disembunyikan untuk blaster; tekan lama logo untuk menampilkannya.
+        b.logo.setOnLongClickListener {
+            b.serverInput.visibility = if (b.serverInput.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            true
+        }
         b.loginButton.setOnClickListener { doAuth(register = false) }
         b.registerButton.setOnClickListener { doAuth(register = true) }
 
@@ -82,6 +87,7 @@ class MainActivity : AppCompatActivity() {
         val user = b.usernameInput.text.toString().trim()
         val pass = b.passwordInput.text.toString()
         if (server.isEmpty() || user.isEmpty() || pass.isEmpty()) {
+            if (server.isEmpty()) b.serverInput.visibility = View.VISIBLE
             b.loginError.text = getString(R.string.fill_all)
             return
         }

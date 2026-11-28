@@ -8,7 +8,7 @@
     <string name="password">Kata sandi</string>
     <string name="login">Masuk</string>
     <string name="register">Daftar akun baru</string>
-    <string name="fill_all">Isi alamat server, username, dan kata sandi.</string>
+    <string name="fill_all">Isi username dan kata sandi.</string>
     <string name="logout">Keluar</string>
     <string name="hello">Halo, %1$s</string>
 
