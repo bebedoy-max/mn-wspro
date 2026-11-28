@@ -17,6 +17,7 @@ const SECTIONS = [
   ['Login & mulai aktifkan', 'Masuk ke akun, lalu coba nyalakan Aksesibilitas (akan ditolak dulu, itu normal).', [5, 6, 7, 8, 9]],
   ['Izinkan setelan terbatas', 'Buka pembatasan APRO BC dari Setelan HP agar Aksesibilitas bisa dinyalakan.', [10, 11, 12, 13]],
   ['Nyalakan Aksesibilitas & START', 'Nyalakan Aksesibilitas, lalu mulai blast.', [14, 15, 16]],
+  ['Buka mobile banking', 'Aplikasi bank menolak dibuka selama Aksesibilitas APRO BC menyala. Matikan dulu, nyalakan lagi sebelum START.', [17, 18, 19]],
 ];
 
 let page = 1;
@@ -64,7 +65,7 @@ th{background:#0f4c47}
   <img src="${LOGO}">
   <div class="tag">PANDUAN UNTUK WORKER</div>
   <h1>Cara Instal &amp; Menjalankan<br>APRO BC</h1>
-  <p>Ikuti 16 langkah bergambar ini sekali saja di HP kamu. Beberapa izin wajib diizinkan agar aplikasi bisa mengirim pesan otomatis dari WhatsApp kamu.</p>
+  <p>Ikuti 19 langkah bergambar ini sekali saja di HP kamu. Beberapa izin wajib diizinkan agar aplikasi bisa mengirim pesan otomatis dari WhatsApp kamu.</p>
   <div class="box"><b>Siapkan dulu</b><ul>
     <li>HP Android 8 atau lebih baru</li>
     <li>WhatsApp / WhatsApp Business <b>sudah login</b> di HP ini</li>
@@ -80,6 +81,7 @@ ${pages.join('\n')}
     <li>Biarkan layar menyala dan HP tidak terkunci. Jangan sentuh layar saat WhatsApp terbuka otomatis.</li>
     <li>Matikan penghemat baterai untuk APRO BC: Setelan &gt; Apps &gt; APRO BC &gt; Baterai &gt; <b>Tanpa batasan</b>.</li>
     <li>Hentikan kapan saja dengan tombol <b>STOP</b> di aplikasi atau di notifikasi.</li>
+    <li>Mau buka mobile banking? Matikan Aksesibilitas dulu (langkah 17–19), nyalakan lagi sebelum START.</li>
     <li>Update aplikasi: tekan <b>Update sekarang</b> saat ada notifikasi, lalu Instal. Tidak perlu uninstall.</li></ul></div>
   <table>
     <tr><th style="width:38%">Masalah</th><th>Solusi</th></tr>
@@ -88,6 +90,8 @@ ${pages.join('\n')}
     <tr><td>"Belum ada kampanye berjalan"</td><td>Belum ada pesan untuk dikirim. Biarkan aplikasi berjalan atau coba lagi nanti.</td></tr>
     <tr><td>Berhenti: "pesan beruntun tanpa centang"</td><td>Cek internet dan akun WhatsApp (dibatasi/diblokir?), lalu START lagi.</td></tr>
     <tr><td>"Akun diblacklist"</td><td>Akun dihentikan admin. Hubungi admin.</td></tr>
+    <tr><td>Aplikasi bank (SeaBank, Livin, BCA) menolak dibuka / "Risky App Detected"</td><td>Normal. Matikan Aksesibilitas APRO BC (langkah 18), buka bank, lalu nyalakan lagi (langkah 19). Atau pakai HP terpisah untuk blast.</td></tr>
+    <tr><td>Di Setelan HP masih tertulis nama lama</td><td>Restart HP agar daftar aplikasi diperbarui.</td></tr>
     <tr><td>Lupa kata sandi</td><td>Hubungi admin untuk reset kata sandi.</td></tr>
   </table>
   ${foot()}

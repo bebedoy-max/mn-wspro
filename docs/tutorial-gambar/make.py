@@ -1,4 +1,5 @@
 # Membuat gambar tutorial instalasi dari tangkapan layar asli (Pillow).
+# Urutan: python3 rebrand.py sumber <tmp> <ikon.png>  lalu  python3 make.py <tmp> docs/tutorial-gambar
 import os, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -14,11 +15,11 @@ STEPS = [
    [((28,856,88,914),'1',RED), ((78,1039,508,1104),'2  KETUK',RED)]),
  (2, 'Konfirmasi pasang', 'Tekan Install.', [((320,281,460,344),'KETUK',RED)]),
  (3, 'Buka aplikasi', 'Tunggu sampai "App installed", lalu tekan Open.', [((318,278,458,341),'KETUK',RED)]),
- (4, 'Izinkan notifikasi', 'Tekan Allow agar status blast & tombol STOP muncul di notifikasi.', [((65,1031,520,1101),'KETUK',RED)]),
- (5, 'Login', 'Isi username & kata sandi, lalu tekan Masuk. Belum punya akun? Tekan Daftar akun baru.',
-   [((27,474,558,656),'1  ISI',GOLD), ((27,698,558,768),'2  KETUK',RED)]),
- (6, 'Mulai aktifkan Aksesibilitas', 'Status masih "Aksesibilitas belum aktif". Tekan Aktifkan Aksesibilitas.',
-   [((48,630,365,662),'BELUM AKTIF',GOLD,'right'), ((52,681,533,749),'KETUK',RED,'below')]),
+ (4, 'Izinkan notifikasi', 'Tekan Allow agar status blast & tombol STOP muncul di notifikasi.', [((65,1031,520,1101),'KETUK',RED,'right')]),
+ (5, 'Login', 'Isi username & kata sandi, lalu tekan Masuk. Belum punya akun? Pilih tab Daftar.',
+   [((62,676,524,883),'1  ISI',GOLD), ((68,892,518,948),'2  KETUK',RED,'below')]),
+ (6, 'Mulai aktifkan Aksesibilitas', 'Buka menu WhatsApp di bawah. Status masih "Aksesibilitas belum aktif", tekan Aktifkan.',
+   [((118,1190,227,1268),'1  KETUK',RED), ((41,665,425,782),'BELUM AKTIF',GOLD), ((437,701,545,744),'2  KETUK',RED,'below')]),
  (7, 'Pilih APRO BC', 'Gulir ke bawah ke "Downloaded services", lalu pilih APRO BC (otomatis kirim).',
    [((30,1101,555,1204),'KETUK',RED)]),
  (8, 'Coba nyalakan', 'Tombol masih abu-abu ("Controlled by restricted setting"). Tekan tombolnya sekali.',
@@ -27,18 +28,24 @@ STEPS = [
    [((404,1018,528,1094),'KETUK',RED)]),
  (10, 'Buka Setelan HP', 'Buka aplikasi Setelan (Settings) di HP, lalu pilih Apps.', [((33,101,553,181),'KETUK',RED)]),
  (11, 'Kelola aplikasi', 'Pilih Manage apps.', [((30,111,550,186),'KETUK',RED)]),
- (12, 'Cari aplikasi', 'Ketik "apro" di kolom pencarian, lalu pilih APRO BC.',
-   [((30,196,555,250),'1  KETIK ws',GOLD), ((35,401,555,491),'2  KETUK',RED)]),
+ (12, 'Cari aplikasi', 'Ketik "apro" di kolom pencarian, lalu pilih APRO BC. Tidak ketemu? Restart HP lalu coba lagi.',
+   [((30,196,555,250),'1  KETIK apro',GOLD), ((35,401,555,491),'2  KETUK',RED)]),
  (13, 'Hapus pembatasan', 'Tekan "Remove restriction?" di bagian atas, lalu tekan Remove.',
    [((30,104,555,191),'1  KETUK',RED), ((300,1052,530,1125),'2  KETUK',RED)]),
- (14, 'Nyalakan lagi', 'Kembali ke Setelan > Aksesibilitas > APRO BC, lalu tekan tombolnya lagi. Sekarang sudah bisa ditekan.',
+ (14, 'Nyalakan lagi', 'Kembali ke Setelan > Aksesibilitas > APRO BC (otomatis kirim), lalu tekan tombolnya lagi. Sekarang sudah bisa ditekan.',
    [((448,138,538,199),'KETUK',RED)]),
  (15, 'Izinkan', 'Tekan OK. Tombol berubah biru = Aksesibilitas aktif.',
    [((300,1057,530,1130),'KETUK',RED), ((452,124,538,184),'AKTIF',OK)]),
- (16, 'Siap blast!', 'Kembali ke aplikasi: status "Aksesibilitas aktif". Pilih WhatsApp / WA Business, lalu tekan START.',
-   [((48,548,290,582),'AKTIF',OK,'right'), ((27,703,558,788),'KETUK',RED)]),
+ (16, 'Siap blast!', 'Kembali ke aplikasi, menu WhatsApp: status "Aksesibilitas aktif". Pilih WhatsApp / WA Business, lalu tekan START.',
+   [((23,396,563,517),'1  PILIH',GOLD), ((41,665,545,752),'AKTIF',OK,'below'), ((236,1040,350,1154),'2  KETUK START',RED)]),
+ (17, 'Aplikasi bank menolak dibuka', 'SeaBank, Livin, BCA mobile, dll. memblokir selama Aksesibilitas APRO BC menyala. Ini normal: matikan dulu Aksesibilitasnya. Jangan pilih Uninstall.',
+   [((20,1040,565,1120),'BISA JUGA LEWAT SINI',GOLD)]),
+ (18, 'Matikan sebelum buka bank', 'Di APRO BC menu WhatsApp, tekan Matikan. Aplikasi bank sekarang bisa dibuka. Centang opsi di bawahnya agar Aksesibilitas mati otomatis setiap blast berhenti.',
+   [((441,320,545,364),'1  KETUK',RED,'below'), ((41,443,545,505),'2  OPSIONAL',GOLD,'below')]),
+ (19, 'Nyalakan lagi sebelum START', 'Selesai pakai bank? Buka APRO BC > WhatsApp, tekan Aktifkan, nyalakan APRO BC (otomatis kirim), lalu START. Tidak perlu Remove restriction lagi.',
+   [((41,665,425,782),'MATI',GOLD), ((437,701,545,744),'KETUK',RED,'below')]),
 ]
-SECTIONS = [('Pasang aplikasi', 1, 4), ('Login & mulai aktifkan', 5, 9), ('Izinkan setelan terbatas', 10, 13), ('Nyalakan Aksesibilitas & START', 14, 16)]
+SECTIONS = [('Pasang aplikasi', 1, 4), ('Login & mulai aktifkan', 5, 9), ('Izinkan setelan terbatas', 10, 13), ('Nyalakan Aksesibilitas & START', 14, 16), ('Buka mobile banking', 17, 19)]
 TOTAL = len(STEPS)
 logo = Image.open(os.path.join(TOOLS, 'logo-wide.png')).convert('RGBA')
 fit = lambda h: logo.resize((round(logo.width*h/logo.height), h), Image.LANCZOS)
