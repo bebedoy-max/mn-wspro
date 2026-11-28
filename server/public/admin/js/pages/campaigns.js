@@ -403,16 +403,39 @@ async function editDialog(c, onDone) {
       <label>Pesan</label><div class="msg-tools"></div>
       <textarea class="msg" rows="8" maxlength="4000" data-msg>${esc(c.message)}</textarea>
       <div class="msg-preview hidden"></div>
+      <label>Gambar</label><div class="img-edit" data-img></div>
       <p class="error" data-err></p></div>
       <aside class="wa-preview"></aside>
     </div>
     <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="button" data-save>Simpan</button></div>`, { wide: true, xwide: true });
+  // Gambar: tetap / ganti / hapus, diterapkan saat Simpan.
+  let newImage = null;
+  let removeImage = false;
+  let newUrl = '';
+  const imgUrl = () => (newImage ? newUrl : removeImage || !c.image_sha ? '' : `/api/media/${c.image_sha}`);
+  const renderImg = () => {
+    const url = imgUrl();
+    $('[data-img]', d).innerHTML = `${url ? `<img class="thumb" src="${url}" alt="">` : '<span class="muted">Tanpa gambar (pesan teks saja)</span>'}
+      <div class="row-btns"><button type="button" class="ghost sm" data-img-pick>${icon('image')} ${url ? 'Ganti gambar' : 'Tambah gambar'}</button>
+      ${url ? `<button type="button" class="danger sm" data-img-del>${icon('x')} Hapus gambar</button>` : ''}
+      ${newImage || removeImage ? '<button type="button" class="ghost sm" data-img-undo>Batalkan</button>' : ''}</div>`;
+  };
+  renderImg();
+  $('[data-img]', d).addEventListener('click', (e) => {
+    if (e.target.closest('[data-img-pick]')) {
+      pickImage((file) => { newImage = file; removeImage = false; newUrl = URL.createObjectURL(file); renderImg(); preview.update(); });
+    } else if (e.target.closest('[data-img-del]')) {
+      newImage = null; removeImage = !!c.image_sha; renderImg(); preview.update();
+    } else if (e.target.closest('[data-img-undo]')) {
+      newImage = null; removeImage = false; renderImg(); preview.update();
+    }
+  });
   const root = $('#editForm', d);
   let vars = ['nama'];
   const ctx = () => ({ campaignId: c.id, vars });
   const tools = messageTools(root, $('[data-msg]', d), ctx);
   let sampleVars = { nama: 'Budi' };
-  const preview = waPreview(root, () => ({ message: $('[data-msg]', d).value, vars: sampleVars, image: c.image_sha ? `/api/media/${c.image_sha}` : '' }));
+  const preview = waPreview(root, () => ({ message: $('[data-msg]', d).value, vars: sampleVars, image: imgUrl() }));
   $('[data-msg]', d).addEventListener('input', preview.update);
   // Variabel & contoh isi diambil dari nomor pertama kampanye.
   fetchPreview('', ctx()).then((r) => {
@@ -426,6 +449,8 @@ async function editDialog(c, onDone) {
       const message = $('[data-msg]', d).value;
       if (!(await confirmMessage(message, ctx()))) return;
       await api('PATCH', `/admin/campaigns/${c.id}`, { message });
+      if (newImage) await uploadImage(c.id, newImage);
+      else if (removeImage) await api('DELETE', `/admin/campaigns/${c.id}/image`);
       d.close();
       toast('Kampanye diperbarui');
       onDone();

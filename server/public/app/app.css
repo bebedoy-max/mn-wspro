@@ -142,3 +142,8 @@ body.app { background: var(--bg); }
 .notes { margin: 8px 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
 .panel-head h2 .ic { color: var(--brand); }
 @media (max-width: 380px) { .hero-amount { font-size: 28px; } .quick-actions a span { width: 48px; height: 48px; } }
+
+.wa-num { border-top: 1px dashed var(--line-soft); }
+.wa-num-row { display: flex; gap: 8px; margin-top: 6px; }
+.wa-num-row input { flex: 1; min-width: 0; font-size: 16px; }
+.wa-num .hint { margin: 6px 0 0; }

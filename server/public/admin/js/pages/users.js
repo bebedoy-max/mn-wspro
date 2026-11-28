@@ -123,6 +123,8 @@ export async function openUser(id, onChange) {
         <div class="kv-list">
           <div class="kv"><span>Username</span><b>${esc(u.username)} ${copyBtn(u.username, 'Username disalin')}</b></div>
           <div class="kv"><span>Peran</span><b>${ROLE_LABEL[u.role]}</b></div>
+          ${u.role === 'blaster' ? `<div class="kv"><span>Nomor WhatsApp</span><b class="mono">${u.wa_phone ? `${esc(u.wa_phone)} ${copyBtn(u.wa_phone, 'Nomor disalin')}` : '<span class="muted">-</span>'}${u.wa_active !== 'business' && u.wa_phone ? ' ' + badge('sending', 'Dipakai') : ''}</b></div>
+          <div class="kv"><span>Nomor WA Business</span><b class="mono">${u.wa_business_phone ? `${esc(u.wa_business_phone)} ${copyBtn(u.wa_business_phone, 'Nomor disalin')}` : '<span class="muted">-</span>'}${u.wa_active === 'business' && u.wa_business_phone ? ' ' + badge('sending', 'Dipakai') : ''}</b></div>` : ''}
           <div class="kv"><span>Terakhir kirim</span><b>${time(u.last_claim_at)}</b></div>
           <div class="kv"><span>Terakhir aktif</span><b>${time(u.last_seen_at)}</b></div>
           <div class="kv"><span>Tanggal daftar</span><b>${time(u.created_at)}</b></div>
@@ -139,8 +141,8 @@ export async function openUser(id, onChange) {
         </div>
       </div>
       <h4>Pengiriman terakhir</h4>
-      ${d.sends.length ? table(['Waktu', 'Kampanye', 'Nomor', 'Status', 'Reward'], d.sends.map((x) => `<tr><td>${time(x.at)}</td><td>${esc(x.campaign_name)}</td>
-        <td class="mono">${esc(x.phone)}</td><td>${badge(x.status)}</td><td>${x.reward ? rp(x.reward) : '-'}</td></tr>`)) : empty('Belum pernah mengirim')}
+      ${d.sends.length ? table(['Waktu', 'Kampanye', 'Nomor blast', 'Nomor tujuan', 'Status', 'Reward'], d.sends.map((x) => `<tr><td>${time(x.at)}</td><td>${esc(x.campaign_name)}</td>
+        <td class="mono">${x.sender_phone ? esc(x.sender_phone) : '<span class="muted">-</span>'}</td><td class="mono">${esc(x.phone)}</td><td>${badge(x.status)}</td><td>${x.reward ? rp(x.reward) : '-'}</td></tr>`)) : empty('Belum pernah mengirim')}
       <h4>Riwayat penarikan</h4>
       ${d.withdrawals.length ? table(['Diajukan', 'Jumlah', 'Tujuan', 'Status'], d.withdrawals.map((w) => `<tr><td>${time(w.created_at)}</td><td><b>${rp(w.amount)}</b></td>
         <td>${esc(w.method)} · <span class="mono">${esc(w.account)}</span></td><td>${badge(w.status)}${w.note ? ` <span class="muted small">${esc(w.note)}</span>` : ''}</td></tr>`)) : empty('Belum ada penarikan')}

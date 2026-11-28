@@ -89,12 +89,12 @@ const REPORTS = {
   detail: {
     title: 'Detail pengiriman',
     columns: [
-      ['Waktu (WIB)', 'time', 20], ['Kampanye', 'campaign', 24], ['Blaster', 'username', 18], ['Nomor', 'phone', 16],
+      ['Waktu (WIB)', 'time', 20], ['Kampanye', 'campaign', 24], ['Blaster', 'username', 18], ['Nomor blast', 'sender_phone', 16], ['Nomor', 'phone', 16],
       ['Status', 'status', 15, 'status'], ['Centang 2 (WIB)', 'delivered_at', 20], ['Dibaca (WIB)', 'read_at', 20],
       ['Percobaan', 'attempts', 10], ['Reward (Rp)', 'reward', 12, 'money'], ['Catatan', 'fail_reason', 30], ['Pesan', 'message', 60],
     ],
     rows: async (q) => (await pool.query(
-      `select ${WIB('coalesce(t.sent_at, t.claimed_at)')} as time, c.name as campaign, u.username, t.phone, t.status,
+      `select ${WIB('coalesce(t.sent_at, t.claimed_at)')} as time, c.name as campaign, u.username, t.sender_phone, t.phone, t.status,
          ${WIB('t.delivered_at')} as delivered_at, ${WIB('t.read_at')} as read_at, t.attempts,
          coalesce(r.amount, 0) as reward, t.fail_reason, t.message
        from targets t join campaigns c on c.id = t.campaign_id
@@ -123,11 +123,11 @@ const REPORTS = {
   campaign: {
     title: 'Laporan kampanye',
     columns: [
-      ['Nomor', 'phone', 16], ['Status', 'status', 15, 'status'], ['Blaster', 'username', 18],
+      ['Nomor', 'phone', 16], ['Status', 'status', 15, 'status'], ['Blaster', 'username', 18], ['Nomor blast', 'sender_phone', 16],
       ['Terkirim (WIB)', 'sent_at', 20], ['Pesan', 'message', 60],
     ],
     rows: async (q) => (await pool.query(
-      `select t.phone, t.status, u.username, ${WIB('t.sent_at')} as sent_at, t.message
+      `select t.phone, t.status, u.username, t.sender_phone, ${WIB('t.sent_at')} as sent_at, t.message
        from targets t left join users u on u.id = t.claimed_by
        where t.campaign_id = $1 order by t.id limit ${MAX_ROWS}`,
       [q.campaignId],

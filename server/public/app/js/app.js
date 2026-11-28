@@ -34,6 +34,17 @@ export async function toggleBlast() {
   const st = bridge.state();
   if (st?.running) { bridge.stop(); return; }
   if (updateBlocked()) { toast('Pasang update aplikasi dulu sebelum START.', 'bad'); location.hash = '#/settings'; return; }
+  // Nomor WhatsApp pengirim wajib diisi agar tercatat di laporan admin.
+  const me = store.me?.user || {};
+  const kind = st?.waPackage === 'com.whatsapp.w4b' ? 'business' : 'normal';
+  if (!(kind === 'business' ? me.wa_business_phone : me.wa_phone)) {
+    toast(`Isi dulu nomor ${kind === 'business' ? 'WA Business' : 'WhatsApp'} yang dipakai blast.`, 'bad');
+    location.hash = '#/blast';
+    return;
+  }
+  if (me.wa_active !== kind) {
+    try { Object.assign(me, await api('PUT', '/me/wa', { active: kind })); } catch (ex) { toast(ex.message, 'bad'); return; }
+  }
   const r = bridge.start();
   if (!r?.ok) {
     toast(r?.error || 'Tidak bisa mulai blast', 'bad');

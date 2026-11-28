@@ -67,7 +67,8 @@ export async function claimTask(userId) {
     const message = renderMessage(pick.template, pick.vars);
     await c.query(
       `update targets set status = 'claimed', claimed_by = $1, claimed_at = now(),
-         attempts = attempts + 1, message = $2, fail_reason = null
+         attempts = attempts + 1, message = $2, fail_reason = null,
+         sender_phone = (select case when wa_active = 'business' then wa_business_phone else wa_phone end from users where id = $1)
        where id = $3`,
       [userId, message, pick.id],
     );

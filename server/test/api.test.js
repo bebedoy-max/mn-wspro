@@ -491,3 +491,22 @@ test('ganti kata sandi worker', { skip }, async () => {
   assert.equal((await call('PUT', '/api/me/password', { old_password: 'rahasia1', new_password: 'baru1234' }, tok)).status, 200);
   assert.equal((await call('POST', '/api/auth/login', { username: 'usdtguy', password: 'baru1234' })).status, 200);
 });
+
+test('nomor WhatsApp pengirim dicatat per pesan', { skip }, async () => {
+  const admin = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await call('PUT', '/api/admin/settings', { delay_min: 15 }, admin);
+  const reg = await call('POST', '/api/auth/register', { username: 'pengirim', password: 'rahasia1' });
+  const tok = reg.body.token;
+  assert.equal((await call('PUT', '/api/me/wa', { wa_phone: 'abc' }, tok)).status, 400);
+  const wa = await call('PUT', '/api/me/wa', { wa_phone: '0812-3456-7890', wa_business_phone: '085511112222', active: 'business' }, tok);
+  assert.deepEqual(wa.body, { wa_phone: '6281234567890', wa_business_phone: '6285511112222', wa_active: 'business' });
+  assert.equal((await call('GET', '/api/me', null, tok)).body.user.wa_active, 'business');
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'Pengirim', message: 'Halo', targets: '089900001111' }, admin)).body;
+  await call('POST', `/api/admin/campaigns/${camp.campaign?.id ?? camp.id}/status`, { status: 'running' }, admin);
+  const c = (await call('POST', '/api/tasks/claim', null, tok)).body;
+  assert.ok(c.task, JSON.stringify(c));
+  await call('POST', `/api/tasks/${c.task.id}/report`, { status: 'sent' }, tok);
+  const detail = (await call('GET', `/api/admin/users/${reg.body.user.id}`, null, admin)).body;
+  assert.equal(detail.user.wa_business_phone, '6285511112222');
+  assert.equal(detail.sends[0].sender_phone, '6285511112222');
+});

@@ -1,5 +1,5 @@
 // Halaman WhatsApp (pengganti "Perangkat" WS Pro web): WhatsApp di HP ini, izin, START/STOP, status & log langsung.
-import { $, esc, icon, num, rp, toast } from '/admin/js/lib.js';
+import { $, api, esc, icon, num, rp, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from '../bridge.js';
 import { store, toggleBlast } from '../app.js';
 
@@ -20,7 +20,8 @@ export default async function blast(el) {
   function render() {
     const st = bridge.state() || {};
     const me = store.me;
-    const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff]);
+    const u = me.user;
+    const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -33,6 +34,15 @@ export default async function blast(el) {
               <button type="button" class="wa-opt ${st.waPackage === pkg ? 'active' : ''}" data-pkg="${pkg}" ${st.running ? 'disabled' : ''}>
                 <span class="radio"></span><div><b>${label}</b><span>${ok ? 'Terpasang' : 'Belum terpasang'}</span></div></button>`).join('')}
           </div>
+          ${(() => {
+            const biz = st.waPackage === 'com.whatsapp.w4b';
+            const cur = biz ? u.wa_business_phone : u.wa_phone;
+            return `<div class="panel-body wa-num">
+              <label>Nomor ${biz ? 'WA Business' : 'WhatsApp'} di HP ini
+                <div class="wa-num-row"><input id="waNum" inputmode="tel" autocomplete="tel" placeholder="Contoh: 081234567890" value="${esc(cur || '')}" ${st.running ? 'disabled' : ''}>
+                <button type="button" class="sm" data-act="savenum" ${st.running ? 'disabled' : ''}>Simpan</button></div></label>
+              <p class="hint">${cur ? 'Nomor pengirim ini tercatat di laporan admin.' : '<span class="warn">Wajib diisi sebelum START.</span> Dicatat sebagai nomor pengirim di laporan admin.'}</p></div>`;
+          })()}
         </section>
 
         <section class="panel">
@@ -72,7 +82,18 @@ export default async function blast(el) {
     if (b?.dataset.act === 'autooff') return;
     if (!b) return;
     e.preventDefault();
-    if (b.dataset.pkg) { bridge.setWaPackage(b.dataset.pkg); lastSig = ''; render(); return; }
+    if (b.dataset.pkg) {
+      bridge.setWaPackage(b.dataset.pkg);
+      api('PUT', '/me/wa', { active: b.dataset.pkg === 'com.whatsapp.w4b' ? 'business' : 'normal' }).then((r) => Object.assign(store.me.user, r)).catch(() => {});
+      lastSig = ''; render(); return;
+    }
+    if (b.dataset.act === 'savenum') {
+      const biz = (bridge.state() || {}).waPackage === 'com.whatsapp.w4b';
+      api('PUT', '/me/wa', { [biz ? 'wa_business_phone' : 'wa_phone']: $('#waNum').value, active: biz ? 'business' : 'normal' })
+        .then((r) => { Object.assign(store.me.user, r); toast('Nomor WhatsApp tersimpan'); lastSig = ''; render(); })
+        .catch((ex) => toast(ex.message, 'bad'));
+      return;
+    }
     ({ a11y: bridge.openAccessibility, appinfo: bridge.openAppInfo, battery: bridge.openBattery, toggle: toggleBlast,
       a11yoff: () => { bridge.disableAccessibility(); toast('Aksesibilitas dimatikan. Aplikasi bank sudah bisa dibuka.'); } })[b.dataset.act]?.();
     setTimeout(() => { lastSig = ''; render(); }, 300);
