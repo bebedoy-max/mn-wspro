@@ -194,13 +194,18 @@ class BlastAccessibilityService : AccessibilityService() {
         while (SystemClock.elapsedRealtime() < openDeadline) {
             delay(700)
             val root = waRoot(pkg) ?: continue
-            screen.findInvalidNumberText(root)?.let {
-                invalidText = it
-                screen.dismissDialog(root)
-                return@let
+            val send = screen.findSendButton(root)
+            if (send == null) {
+                // Tanpa tombol Kirim: mungkin dialog "nomor tidak terdaftar". Teks chat/pesan
+                // tidak ikut diperiksa di sini, jadi isi pesan tidak bisa memicu salah deteksi.
+                val err = screen.findInvalidNumberText(root)
+                if (err != null) {
+                    invalidText = err
+                    screen.dismissDialog(root)
+                    break
+                }
+                continue
             }
-            if (invalidText != null) break
-            val send = screen.findSendButton(root) ?: continue
             delay(Random.nextLong(500, 1500)) // jeda kecil seperti manusia
             if (screen.click(send)) {
                 clicked = true
@@ -227,6 +232,8 @@ class BlastAccessibilityService : AccessibilityService() {
         val waitMs = Random.nextLong(minS * 1000L, maxS * 1000L + 1)
         val end = SystemClock.elapsedRealtime() + waitMs
         var best: Tick? = null
+        // Beri waktu pesan baru tampil di paling bawah, agar centang pesan lama di chat yang sama tidak terbaca.
+        delay(1500)
         Engine.status("Terkirim ke ${task.phone}, memantau centang (jeda ${waitMs / 1000} dtk)")
         while (true) {
             val left = end - SystemClock.elapsedRealtime()

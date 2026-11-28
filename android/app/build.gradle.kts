@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -56,7 +58,7 @@ val generateB64Resources = tasks.register("generateB64Resources") {
             dir.listFiles()?.filter { it.name.endsWith(".b64") }?.forEach { f ->
                 val target = File(File(out, dir.name), f.name.removeSuffix(".b64"))
                 target.parentFile.mkdirs()
-                target.writeBytes(java.util.Base64.getDecoder().decode(f.readText().replace(Regex("\\s"), "")))
+                target.writeBytes(Base64.getDecoder().decode(f.readText().replace(Regex("\\s"), "")))
             }
         }
     }
