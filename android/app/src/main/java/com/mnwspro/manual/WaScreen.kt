@@ -26,6 +26,18 @@ class WaScreen(private val pkg: String) {
         }
     }
 
+    /** Kolom ketik pesan di layar chat (tanda chat sudah terbuka). */
+    fun findEntry(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        byId(root, "entry").firstOrNull { it.isVisibleToUser }?.let { return it }
+        return findFirst(root) { n -> n.className?.toString() == "android.widget.EditText" && n.isVisibleToUser }
+    }
+
+    /** Layar pilih penerima "Send to..." (muncul bila WhatsApp mengabaikan nomor tujuan). */
+    fun isContactPicker(root: AccessibilityNodeInfo): Boolean = findFirst(root) { n ->
+        val t = n.text?.toString()?.trim()?.lowercase() ?: return@findFirst false
+        t.length <= 20 && PICKER_WORDS.any { t.startsWith(it) }
+    } != null
+
     /** Pesan galat WhatsApp: nomor tidak valid / tidak terdaftar. */
     fun findInvalidNumberText(root: AccessibilityNodeInfo): String? {
         var found: String? = null
@@ -108,6 +120,7 @@ class WaScreen(private val pkg: String) {
     companion object {
         private val SEND_WORDS = setOf("send", "kirim", "enviar", "envoyer", "senden", "भेजें")
         private val OK_WORDS = setOf("ok", "oke", "baik", "aceptar")
+        private val PICKER_WORDS = listOf("send to", "kirim ke", "enviar a", "envoyer à")
         private val INVALID_WORDS = listOf(
             "invalid", "tidak valid", "isn't on whatsapp", "is not on whatsapp", "not on whatsapp",
             "tidak ada di whatsapp", "tidak terdaftar di whatsapp", "tidak menggunakan whatsapp",

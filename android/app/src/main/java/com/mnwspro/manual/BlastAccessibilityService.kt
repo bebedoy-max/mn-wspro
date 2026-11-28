@@ -211,7 +211,31 @@ class BlastAccessibilityService : AccessibilityService() {
         }
 
         try {
-            if (image != null) openImageChat(pkg, task, image) else openChat(pkg, task)
+            if (image != null) {
+                // Nomor yang belum tersimpan di kontak: WhatsApp mengabaikan nomor tujuan pada
+                // berbagi gambar dan membuka layar "Send to...". Buka chat nomor itu dulu lewat link
+                // (WhatsApp memeriksa & mengenali nomornya), baru gambar dibagikan ke chat tersebut.
+                openChat(pkg, task, withText = false)
+                when (val r = waitChatOpen(pkg, screen)) {
+                    "ok" -> {}
+                    null -> {
+                        Engine.status("${task.phone}: chat tidak terbuka")
+                        Engine.update { it.copy(failed = it.failed + 1) }
+                        report(task, "failed", "Chat tidak terbuka")
+                        return Outcome.FAILED
+                    }
+                    else -> {
+                        Engine.status("${task.phone} tidak terdaftar di WhatsApp")
+                        Engine.update { it.copy(failed = it.failed + 1) }
+                        report(task, "invalid", r.take(120))
+                        return Outcome.INVALID
+                    }
+                }
+                delay(Random.nextLong(600, 1200))
+                openImageChat(pkg, task, image)
+            } else {
+                openChat(pkg, task)
+            }
         } catch (e: ActivityNotFoundException) {
             Engine.status("Berhenti: aplikasi WhatsApp tidak ditemukan")
             report(task, "failed", "WhatsApp tidak terpasang")
@@ -220,6 +244,7 @@ class BlastAccessibilityService : AccessibilityService() {
 
         // 1) Tunggu chat terbuka lalu tekan Kirim (maks 25 dtk).
         var clicked = false
+        var picker = false
         var invalidText: String? = null
         val openDeadline = SystemClock.elapsedRealtime() + 25_000
         while (SystemClock.elapsedRealtime() < openDeadline) {
@@ -233,6 +258,12 @@ class BlastAccessibilityService : AccessibilityService() {
                 if (err != null) {
                     invalidText = err
                     screen.dismissDialog(root)
+                    break
+                }
+                if (image != null && screen.isContactPicker(root)) {
+                    // Jangan pilih penerima sendiri: tutup layar ini agar tidak terkirim ke orang lain.
+                    picker = true
+                    performGlobalAction(GLOBAL_ACTION_BACK)
                     break
                 }
                 continue
@@ -249,6 +280,12 @@ class BlastAccessibilityService : AccessibilityService() {
             Engine.update { it.copy(failed = it.failed + 1) }
             report(task, "invalid", invalidText?.take(120))
             return Outcome.INVALID
+        }
+        if (picker) {
+            Engine.status("${task.phone}: WhatsApp membuka layar pilih kontak, gambar tidak dikirim")
+            Engine.update { it.copy(failed = it.failed + 1) }
+            report(task, "failed", "WhatsApp menolak kirim gambar ke nomor ini (layar pilih kontak)")
+            return Outcome.FAILED
         }
         if (!clicked) {
             Engine.status("${task.phone}: tombol Kirim tidak ditemukan")
@@ -330,8 +367,24 @@ class BlastAccessibilityService : AccessibilityService() {
         startActivity(intent)
     }
 
-    private fun openChat(pkg: String, task: Task) {
-        val uri = Uri.parse("https://api.whatsapp.com/send?phone=${task.phone}&text=${Uri.encode(task.message)}")
+    /** Tunggu layar chat terbuka: "ok", teks galat nomor tidak terdaftar, atau null bila habis waktu. */
+    private suspend fun waitChatOpen(pkg: String, screen: WaScreen): String? {
+        val deadline = SystemClock.elapsedRealtime() + 25_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            delay(700)
+            val root = waRoot(pkg) ?: continue
+            screen.findInvalidNumberText(root)?.let { err ->
+                screen.dismissDialog(root)
+                return err
+            }
+            if (screen.findEntry(root) != null) return "ok"
+        }
+        return null
+    }
+
+    private fun openChat(pkg: String, task: Task, withText: Boolean = true) {
+        val text = if (withText) "&text=${Uri.encode(task.message)}" else ""
+        val uri = Uri.parse("https://api.whatsapp.com/send?phone=${task.phone}$text")
         val intent = Intent(Intent.ACTION_VIEW, uri).apply {
             setPackage(pkg)
             // Bersihkan tumpukan WhatsApp agar setiap pesan membuka chat baru yang bersih.
