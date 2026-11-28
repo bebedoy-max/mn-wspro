@@ -2,7 +2,8 @@ import { pool, tx } from './db.js';
 import { HttpError } from './errors.js';
 import { renderMessage } from './message.js';
 import { getSettings } from './settings.js';
-import { getAccount } from './payout.js';
+import { getAccount, providerEnabled } from './payout.js';
+import { currentRate, minUsdt, networkFee, quote } from './usdt.js';
 
 export const RANK = { sent: 1, delivered: 2, read: 3 };
 export const REPORT_STATUSES = ['sent', 'delivered', 'read', 'unconfirmed', 'failed', 'invalid'];
@@ -138,11 +139,13 @@ export async function reportTask(userId, targetId, status, reason) {
     const reward = s.reward_per_message;
     if ((RANK[next] ?? 0) >= RANK[s.reward_on] && reward > 0) {
       const ins = await c.query(
-        `insert into reward_ledger (user_id, target_id, amount) values ($1, $2, $3)
-         on conflict (target_id) do nothing returning amount`,
+        `insert into reward_ledger (user_id, target_id, amount, kind) values ($1, $2, $3, 'message')
+         on conflict (target_id, kind, user_id) do nothing returning amount`,
         [userId, t.id, reward],
       );
       rewarded = ins.rows[0]?.amount ?? 0;
+      // Komisi referral sekali per pesan, naik ke upline sampai referral_levels (maks 3).
+      if (ins.rows[0]) await creditReferral(c, s, userId, t.id);
     }
 
     await c.query(
@@ -179,23 +182,80 @@ export async function getTodayStats(userId) {
   return rows[0];
 }
 
+/** Komisi Rp tetap per pesan untuk upline level 1..3 (pengaturan referral_rate_l1..3). */
+async function creditReferral(c, s, userId, targetId) {
+  const rates = [s.referral_rate_l1, s.referral_rate_l2, s.referral_rate_l3].slice(0, s.referral_levels);
+  let current = userId;
+  for (let level = 1; level <= rates.length; level++) {
+    const { rows } = await c.query(
+      `select u.referred_by as upline, up.active from users u left join users up on up.id = u.referred_by where u.id = $1`, [current],
+    );
+    const upline = rows[0]?.upline;
+    if (!upline) break;
+    if (rates[level - 1] > 0 && rows[0].active) {
+      await c.query(
+        `insert into reward_ledger (user_id, target_id, amount, kind, source_user_id, level)
+         values ($1, $2, $3, 'referral', $4, $5) on conflict (target_id, kind, user_id) do nothing`,
+        [upline, targetId, rates[level - 1], userId, level],
+      );
+    }
+    current = upline;
+  }
+}
+
+/** Rincian penarikan sebelum diajukan: biaya, jumlah transfer, dan (untuk USDT) kurs & jumlah USDT. */
+export async function withdrawQuote(userId, amount, db = pool) {
+  const s = await getSettings(db);
+  const acc = await getAccount(userId, db);
+  const amt = Math.round(Number(amount) || 0);
+  const out = { amount: amt, fee: s.withdraw_fee, transfer: Math.max(0, amt - s.withdraw_fee), account: acc };
+  if (acc?.kind === 'usdt') {
+    const r = await currentRate(s);
+    if (!r) return { ...out, usdt_error: 'Kurs USDT belum tersedia. Coba lagi nanti.' };
+    Object.assign(out, quote(amt, s.withdraw_fee, r.rate, networkFee(s, acc.network)), {
+      network: acc.network, min_usdt: minUsdt(s, acc.network), rate_source: r.source,
+    });
+  }
+  return out;
+}
+
 /** Ajukan penarikan ke rekening tersimpan. Jumlah: minimal pengaturan admin, maksimal saldo. */
 export async function requestWithdrawal(userId, { amount }) {
   const s = await getSettings();
   const amt = Math.round(Number(amount));
   if (!Number.isFinite(amt) || amt <= 0) throw new HttpError(400, 'Jumlah tidak valid');
   if (amt < s.min_withdraw) throw new HttpError(400, `Minimal penarikan Rp${s.min_withdraw.toLocaleString('id-ID')}`);
+  if (amt <= s.withdraw_fee) throw new HttpError(400, `Jumlah harus lebih besar dari biaya penarikan Rp${s.withdraw_fee.toLocaleString('id-ID')}`);
   return tx(async (c) => {
     await c.query('select id from users where id = $1 for update', [userId]);
     const acc = await getAccount(userId, c);
     if (!acc) throw new HttpError(400, 'Isi rekening penarikan dulu');
-    if (!acc.active) throw new HttpError(400, `${acc.provider} sudah tidak tersedia. Ganti rekening penarikan dulu.`);
+    if (!acc.active || !providerEnabled(acc, s)) throw new HttpError(400, `${acc.provider} sedang tidak tersedia. Ganti rekening penarikan dulu.`);
+    if (s.max_withdrawals_per_day > 0) {
+      const { rows } = await c.query(
+        `select count(*) as n from withdrawals where user_id = $1 and status <> 'rejected'
+           and created_at >= (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta')`, [userId],
+      );
+      if (rows[0].n >= s.max_withdrawals_per_day) throw new HttpError(400, `Batas penarikan ${s.max_withdrawals_per_day}x per hari sudah tercapai`);
+    }
     const { balance } = await getBalance(userId, c);
     if (amt > balance) throw new HttpError(400, `Maksimal penarikan sesuai saldo: Rp${Math.floor(balance).toLocaleString('id-ID')}`);
+    let usdt = {};
+    if (acc.kind === 'usdt') {
+      const r = await currentRate(s);
+      if (!r) throw new HttpError(400, 'Kurs USDT belum tersedia. Coba lagi nanti.');
+      const q = quote(amt, s.withdraw_fee, r.rate, networkFee(s, acc.network));
+      if (q.usdt < minUsdt(s, acc.network)) {
+        throw new HttpError(400, `Minimal diterima ${minUsdt(s, acc.network)} USDT (jumlah ini menjadi ${q.usdt.toFixed(2)} USDT)`);
+      }
+      usdt = { network: acc.network, rate: q.rate, netFee: q.network_fee, amount: q.usdt };
+    }
     const { rows } = await c.query(
-      `insert into withdrawals (user_id, amount, method, account) values ($1, $2, $3, $4)
-       returning id, amount, method, account, status, created_at`,
-      [userId, amt, acc.provider, `${acc.account_number} a.n. ${acc.account_name}`],
+      `insert into withdrawals (user_id, amount, method, account, fee, usdt_network, usdt_rate, usdt_network_fee, usdt_amount)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       returning id, amount, method, account, status, created_at, fee, usdt_network, usdt_rate, usdt_amount`,
+      [userId, amt, acc.provider, acc.kind === 'usdt' ? acc.account_number : `${acc.account_number} a.n. ${acc.account_name}`,
+        s.withdraw_fee, usdt.network ?? null, usdt.rate ?? null, usdt.netFee ?? null, usdt.amount ?? null],
     );
     return rows[0];
   });

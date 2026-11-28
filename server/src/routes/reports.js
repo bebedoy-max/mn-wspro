@@ -99,7 +99,7 @@ const REPORTS = {
          coalesce(r.amount, 0) as reward, t.fail_reason, t.message
        from targets t join campaigns c on c.id = t.campaign_id
        left join users u on u.id = t.claimed_by
-       left join reward_ledger r on r.target_id = t.id
+       left join reward_ledger r on r.target_id = t.id and r.kind = 'message'
        where t.status not in ('pending', 'claimed') and ${IN_RANGE('coalesce(t.sent_at, t.claimed_at)')}
        order by coalesce(t.sent_at, t.claimed_at) limit ${MAX_ROWS}`,
       [q.from, q.to],

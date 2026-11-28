@@ -87,7 +87,7 @@ monitorRouter.get('/dashboard', wrap(async (_req, res) => {
              u.username, c.name as campaign_name, r.amount as reward
       from targets t join campaigns c on c.id = t.campaign_id
       left join users u on u.id = t.claimed_by
-      left join reward_ledger r on r.target_id = t.id
+      left join reward_ledger r on r.target_id = t.id and r.kind = 'message'
       where t.status not in ('pending', 'claimed') and coalesce(t.sent_at, t.claimed_at) > now() - interval '60 minutes'
       order by coalesce(t.sent_at, t.claimed_at) desc limit 500`),
   ]);
@@ -202,7 +202,7 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
       from targets where claimed_by = $1`, [id]),
     pool.query(`
       select t.phone, t.status, coalesce(t.sent_at, t.claimed_at) as at, c.name as campaign_name, r.amount as reward
-      from targets t join campaigns c on c.id = t.campaign_id left join reward_ledger r on r.target_id = t.id
+      from targets t join campaigns c on c.id = t.campaign_id left join reward_ledger r on r.target_id = t.id and r.kind = 'message'
       where t.claimed_by = $1 and t.status <> 'pending'
       order by coalesce(t.sent_at, t.claimed_at) desc nulls last limit 15`, [id]),
     pool.query(`select id, amount, method, account, status, note, created_at, processed_at
@@ -210,7 +210,13 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
     getAccount(id),
     getBalance(id),
   ]);
-  res.json({ user: rows[0], stats: stats.rows[0], sends: sends.rows, withdrawals: wds.rows, payout_account: account, balance });
+  const { rows: ref } = await pool.query(
+    `select u.referral_code, up.username as upline,
+       (select count(*) from users d where d.referred_by = u.id) as team_l1,
+       (select coalesce(sum(amount), 0) from reward_ledger where kind = 'referral' and user_id = u.id)::numeric as referral_bonus
+     from users u left join users up on up.id = u.referred_by where u.id = $1`, [id],
+  );
+  res.json({ user: rows[0], stats: stats.rows[0], sends: sends.rows, withdrawals: wds.rows, payout_account: account, balance, referral: ref[0] });
 }));
 
 // ---------- Penarikan ----------
@@ -248,4 +254,10 @@ monitorRouter.get('/withdrawals', wrap(async (req, res) => {
     return { ...r, account_number: number, account_name: holder || '' };
   });
   res.json({ items, total: count.rows[0].n, page, size: PAGE_SIZE, summary: summary.rows[0] });
+}));
+
+// Kurs USDT saat ini (untuk tampilan pengaturan admin).
+monitorRouter.get('/usdt/rate', wrap(async (_req, res) => {
+  const { currentRate } = await import('../usdt.js');
+  res.json({ rate: await currentRate(await getSettings()) });
 }));

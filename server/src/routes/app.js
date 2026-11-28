@@ -9,7 +9,7 @@ import { getSettings, publicSettings } from '../settings.js';
 import { getAccount, listProviders, saveAccount } from '../payout.js';
 import { latestRelease, publicRelease } from '../releases.js';
 import {
-  claimTask, getBalance, getTodayStats, reportTask, requestWithdrawal,
+  claimTask, getBalance, getTodayStats, reportTask, requestWithdrawal, withdrawQuote,
 } from '../tasks.js';
 
 export const appRouter = Router();
@@ -34,10 +34,18 @@ appRouter.post('/auth/register', wrap(async (req, res) => {
   if (!s.allow_register) throw new HttpError(403, 'Pendaftaran ditutup. Hubungi admin.');
   const { username, password } = validateCredentials(req.body?.username, req.body?.password);
   const hash = await hashPassword(password);
+  // Kode referral opsional (dari link /app/?ref=KODE); kode salah ditolak agar upline tidak hilang diam-diam.
+  const code = String(req.body?.referral_code ?? '').trim().toUpperCase();
+  let referredBy = null;
+  if (code) {
+    const { rows: ref } = await pool.query('select id from users where referral_code = $1 and active', [code]);
+    if (!ref[0]) throw new HttpError(400, 'Kode referral tidak ditemukan');
+    referredBy = ref[0].id;
+  }
   try {
     const { rows } = await pool.query(
-      `insert into users (username, password_hash) values ($1, $2) returning id, username, role`,
-      [username, hash],
+      `insert into users (username, password_hash, referred_by) values ($1, $2, $3) returning id, username, role`,
+      [username, hash, referredBy],
     );
     res.status(201).json({ token: signToken(rows[0]), user: rows[0] });
   } catch (err) {
@@ -52,10 +60,74 @@ appRouter.get('/me', wrap(async (req, res) => {
   const [s, balance, today, payoutAccount, release] = await Promise.all([
     getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), getAccount(req.user.id), latestRelease(),
   ]);
+  const { rows: extra } = await pool.query(
+    `select u.referral_code, u.created_at, u.last_claim_at,
+       (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
+       (select count(*) from withdrawals where user_id = u.id and status <> 'rejected'
+          and created_at >= (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta')) as withdrawals_today
+     from users u where u.id = $1`, [req.user.id],
+  );
   res.json({
-    user: req.user, ...balance, today, payout_account: payoutAccount, settings: publicSettings(s),
+    user: { ...req.user, ...extra[0] }, ...balance, today, payout_account: payoutAccount, settings: publicSettings(s),
     app_release: publicRelease(release),
   });
+}));
+
+appRouter.put('/me/password', wrap(async (req, res) => {
+  const { rows } = await pool.query('select password_hash from users where id = $1', [req.user.id]);
+  if (!(await checkPassword(String(req.body?.old_password ?? ''), rows[0].password_hash))) {
+    throw new HttpError(400, 'Kata sandi lama salah');
+  }
+  const { password } = validateCredentials(req.user.username, req.body?.new_password);
+  await pool.query('update users set password_hash = $2 where id = $1', [req.user.id, await hashPassword(password)]);
+  res.json({ ok: true });
+}));
+
+// Peringkat harian (WIB): pesan berbayar hari ini.
+appRouter.get('/rank', wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `with day as (select (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta') as start),
+     r as (select user_id, count(*) as msgs from reward_ledger, day where kind = 'message' and created_at >= day.start group by user_id)
+     select u.id, u.username, r.msgs, rank() over (order by r.msgs desc) as pos
+     from r join users u on u.id = r.user_id order by r.msgs desc, u.username`,
+  );
+  const me = rows.find((r) => r.id === req.user.id);
+  res.json({ top: rows.slice(0, 10).map(({ id, ...r }) => ({ ...r, me: id === req.user.id })), me: me ? { pos: me.pos, msgs: me.msgs } : null, total: rows.length });
+}));
+
+// Referral: kode, tarif komisi, ringkasan tim, dan daftar anggota (level 1-3).
+appRouter.get('/referral', wrap(async (req, res) => {
+  const s = await getSettings();
+  const { rows: me } = await pool.query('select referral_code from users where id = $1', [req.user.id]);
+  const { rows: team } = await pool.query(
+    `with recursive tree as (
+       select id, username, created_at, 1 as level from users where referred_by = $1
+       union all
+       select u.id, u.username, u.created_at, t.level + 1 from users u join tree t on u.referred_by = t.id where t.level < 3)
+     select t.username, t.level, t.created_at,
+       (select count(*) from targets where claimed_by = t.id and sent_at is not null) as messages,
+       (select coalesce(sum(amount), 0) from reward_ledger where kind = 'referral' and user_id = $1 and source_user_id = t.id)::numeric as bonus
+     from tree t order by t.created_at desc limit 200`, [req.user.id],
+  );
+  const { rows: tot } = await pool.query(
+    `select coalesce(sum(amount), 0)::numeric as bonus, count(*) as messages from reward_ledger where kind = 'referral' and user_id = $1`,
+    [req.user.id],
+  );
+  res.json({
+    code: me[0].referral_code,
+    levels: s.referral_levels,
+    rates: [s.referral_rate_l1, s.referral_rate_l2, s.referral_rate_l3].slice(0, s.referral_levels),
+    active: s.referral_levels > 0 && s.referral_rate_l1 > 0,
+    total_team: team.length,
+    team_messages: team.reduce((a, t) => a + Number(t.messages), 0),
+    total_bonus: tot[0].bonus,
+    bonus_messages: tot[0].messages,
+    team,
+  });
+}));
+
+appRouter.get('/withdrawals/quote', wrap(async (req, res) => {
+  res.json(await withdrawQuote(req.user.id, req.query.amount));
 }));
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {
@@ -73,7 +145,7 @@ appRouter.get('/history', wrap(async (req, res) => {
     `select t.id, t.phone, t.status, t.sent_at, t.fail_reason, c.name as campaign_name,
             r.amount as reward
      from targets t join campaigns c on c.id = t.campaign_id
-     left join reward_ledger r on r.target_id = t.id
+     left join reward_ledger r on r.target_id = t.id and r.kind = 'message'
      where t.claimed_by = $1 and t.status <> 'claimed'
      order by coalesce(t.sent_at, t.claimed_at) desc nulls last limit 50`,
     [req.user.id],
@@ -83,7 +155,8 @@ appRouter.get('/history', wrap(async (req, res) => {
 
 appRouter.get('/withdrawals', wrap(async (req, res) => {
   const { rows } = await pool.query(
-    `select id, amount, method, account, status, note, created_at, processed_at
+    `select id, amount, method, account, status, note, created_at, processed_at, fee,
+       usdt_network, usdt_rate, usdt_amount, txid
      from withdrawals where user_id = $1 order by created_at desc limit 50`,
     [req.user.id],
   );
@@ -91,7 +164,7 @@ appRouter.get('/withdrawals', wrap(async (req, res) => {
 }));
 
 appRouter.get('/payout/providers', wrap(async (_req, res) => {
-  res.json({ items: await listProviders() });
+  res.json({ items: await listProviders({ forWorker: true }) });
 }));
 
 appRouter.put('/payout/account', wrap(async (req, res) => {

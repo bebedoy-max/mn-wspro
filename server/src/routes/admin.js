@@ -12,6 +12,7 @@ import { reportsRouter } from './reports.js';
 import { monitorRouter } from './monitor.js';
 import { listProviders, saveProviders } from '../payout.js';
 import { latestRelease, uploadRelease } from '../releases.js';
+import { isOnchain, LABEL, normalizeTxid, verifyTransfer } from '../usdt.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
@@ -353,13 +354,40 @@ adminRouter.post('/withdrawals/:id', wrap(async (req, res) => {
   const id = idParam(req);
   const status = req.body?.status;
   if (!['approved', 'rejected'].includes(status)) throw new HttpError(400, 'Status harus approved atau rejected');
-  const { rows } = await pool.query(
-    `update withdrawals set status = $2, note = $3, processed_at = now()
-     where id = $1 and status = 'pending' returning *`,
-    [id, status, req.body?.note ? String(req.body.note).slice(0, 200) : null],
-  );
-  if (!rows[0]) throw new HttpError(409, 'Penarikan tidak ditemukan atau sudah diproses');
-  res.json({ withdrawal: rows[0] });
+  const note = req.body?.note ? String(req.body.note).slice(0, 200) : null;
+  const { rows: cur } = await pool.query('select * from withdrawals where id = $1', [id]);
+  const w = cur[0];
+  if (!w || w.status !== 'pending') throw new HttpError(409, 'Penarikan tidak ditemukan atau sudah diproses');
+
+  let txid = null;
+  if (status === 'approved' && w.usdt_network) {
+    // USDT on-chain wajib TxID yang lolos verifikasi; Binance Pay cukup Order ID (opsional).
+    const s = await getSettings();
+    const raw = String(req.body?.txid ?? '').trim();
+    if (isOnchain(w.usdt_network) || raw) {
+      if (!raw) throw new HttpError(400, `Isi TxID transfer ${LABEL[w.usdt_network]}`);
+      if (isOnchain(w.usdt_network) && s.usdt_verify_required) {
+        const v = await verifyTransfer(w.usdt_network, raw, w.account, Number(w.usdt_amount), s);
+        if (!v.ok) throw new HttpError(400, v.reason);
+        txid = v.txid;
+      } else {
+        txid = normalizeTxid(w.usdt_network, raw);
+        if (!txid) throw new HttpError(400, `Format ${w.usdt_network === 'binance' ? 'Order ID' : 'TxID'} tidak valid`);
+      }
+    }
+  }
+  try {
+    const { rows } = await pool.query(
+      `update withdrawals set status = $2, note = $3, txid = $4, processed_at = now()
+       where id = $1 and status = 'pending' returning *`,
+      [id, status, note, txid],
+    );
+    if (!rows[0]) throw new HttpError(409, 'Penarikan tidak ditemukan atau sudah diproses');
+    res.json({ withdrawal: rows[0] });
+  } catch (err) {
+    if (err.code === '23505') throw new HttpError(409, 'TxID ini sudah dipakai untuk penarikan lain');
+    throw err;
+  }
 }));
 
 // ---------- Pengaturan ----------

@@ -390,3 +390,104 @@ test('dasbor monitoring, daftar pengguna, dan penarikan admin', { skip }, async 
   const paused = (await call('POST', '/api/admin/campaigns/pause-all', null, T)).body;
   assert.equal(typeof paused.paused, 'number');
 });
+
+test('referral: komisi per pesan downline sampai 2 level', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await call('PUT', '/api/admin/settings', { referral_levels: 2, referral_rate_l1: 30, referral_rate_l2: 10, reward_per_message: 100 }, T);
+  const up = (await call('POST', '/api/auth/register', { username: 'upline1', password: 'rahasia1' })).body.token;
+  const code1 = (await call('GET', '/api/referral', null, up)).body.code;
+  assert.match(code1, /^[A-Z2-9]{7}$/);
+  assert.equal((await call('POST', '/api/auth/register', { username: 'xx_bad', password: 'rahasia1', referral_code: 'ZZZZZZZ' })).status, 400);
+  const mid = (await call('POST', '/api/auth/register', { username: 'mid1', password: 'rahasia1', referral_code: code1.toLowerCase() })).body.token;
+  const code2 = (await call('GET', '/api/referral', null, mid)).body.code;
+  const leaf = (await call('POST', '/api/auth/register', { username: 'leaf1', password: 'rahasia1', referral_code: code2 })).body.token;
+
+  // leaf mengirim 1 pesan -> leaf Rp100, mid (L1) Rp30, upline (L2) Rp10.
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'Ref Test', message: 'Halo', targets: '087700000001' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  await pool.query('update users set last_claim_at = null');
+  const task = (await call('POST', '/api/tasks/claim', null, leaf)).body.task;
+  assert.equal(task.reward, 100);
+  await call('POST', `/api/tasks/${task.id}/report`, { status: 'sent' }, leaf);
+  await call('POST', `/api/tasks/${task.id}/report`, { status: 'delivered' }, leaf); // tidak dobel
+  assert.equal((await call('GET', '/api/me', null, leaf)).body.balance, 100);
+  assert.equal((await call('GET', '/api/me', null, mid)).body.balance, 30);
+  assert.equal((await call('GET', '/api/me', null, up)).body.balance, 10);
+  const r = (await call('GET', '/api/referral', null, up)).body;
+  assert.equal(r.total_team, 2);
+  assert.deepEqual(r.team.map((t) => [t.username, t.level]).sort(), [['leaf1', 2], ['mid1', 1]]);
+  assert.equal(Number(r.total_bonus), 10);
+  assert.deepEqual(r.rates, [30, 10]);
+  // Peringkat harian.
+  const rank = (await call('GET', '/api/rank', null, leaf)).body;
+  assert.ok(rank.me && rank.me.msgs >= 1);
+  // Detail live blast hanya menghitung reward pesan (bukan komisi).
+  const d = (await call('GET', '/api/admin/dashboard', null, T)).body;
+  const row = d.live_blasts.find((x) => x.phone === '6287700000001');
+  assert.equal(row.reward, 100);
+});
+
+test('penarikan USDT / Binance Pay: kurs, biaya, minimal, TxID', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await call('PUT', '/api/admin/settings', {
+    usdt_enabled: true, usdt_rate_mode: 'manual', usdt_rate_manual: 16000, usdt_fee_trc20: 1, usdt_min: 2, usdt_min_binance: 1,
+    withdraw_fee: 2000, min_withdraw: 10000, max_withdrawals_per_day: 1, usdt_verify_required: true,
+  }, T);
+  const u = (await call('POST', '/api/auth/register', { username: 'usdtguy', password: 'rahasia1' })).body.token;
+  const uid = (await call('GET', '/api/me', null, u)).body.user.id;
+  await pool.query(`insert into reward_ledger (user_id, target_id, amount, kind)
+    select $1, id, 50000, 'message' from targets where id = (select max(id) from targets)
+    on conflict do nothing`, [uid]);
+  const prov = (await call('GET', '/api/payout/providers', null, u)).body.items;
+  const trc = prov.find((p) => p.network === 'trc20');
+  const bin = prov.find((p) => p.network === 'binance');
+  assert.ok(trc && bin);
+  assert.equal((await call('PUT', '/api/payout/account', { provider_id: trc.id, account_number: '0x1234' }, u)).status, 400);
+  const addr = 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE';
+  assert.equal((await call('PUT', '/api/payout/account', { provider_id: trc.id, account_number: addr }, u)).status, 200);
+
+  // Rincian: (50000 - 2000) / 16000 - 1 = 2.00 USDT.
+  const q = (await call('GET', '/api/withdrawals/quote?amount=50000', null, u)).body;
+  assert.equal(q.usdt, 2);
+  assert.equal(q.fee, 2000);
+  assert.equal((await call('POST', '/api/withdrawals', { amount: 40000 }, u)).status, 400); // 1.5 USDT < minimal 2
+  const wd = await call('POST', '/api/withdrawals', { amount: 50000 }, u);
+  assert.equal(wd.status, 201, JSON.stringify(wd.body));
+  assert.equal(Number(wd.body.usdt_amount), 2);
+  assert.equal(Number(wd.body.usdt_rate), 16000);
+  assert.equal(wd.body.usdt_network, 'trc20');
+  // Batas 1x per hari.
+  const again = await call('POST', '/api/withdrawals', { amount: 10000 }, u);
+  assert.equal(again.status, 400);
+
+  // Admin: TxID wajib & format dicek (verifikasi on-chain dimatikan untuk tes tanpa internet).
+  assert.equal((await call('POST', `/api/admin/withdrawals/${wd.body.id}`, { status: 'approved' }, T)).status, 400);
+  await call('PUT', '/api/admin/settings', { usdt_verify_required: false, max_withdrawals_per_day: 0 }, T);
+  assert.equal((await call('POST', `/api/admin/withdrawals/${wd.body.id}`, { status: 'approved', txid: 'abc' }, T)).status, 400);
+  const txid = 'a'.repeat(64);
+  const ok = await call('POST', `/api/admin/withdrawals/${wd.body.id}`, { status: 'approved', txid }, T);
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.withdrawal.txid, txid);
+
+  // Binance Pay: Binance ID 6-12 angka, setujui tanpa TxID.
+  await pool.query(`insert into reward_ledger (user_id, target_id, amount, kind)
+    select $1, id, 30000, 'referral' from targets where id = (select max(id) from targets)
+    on conflict do nothing`, [uid]);
+  assert.equal((await call('PUT', '/api/payout/account', { provider_id: bin.id, account_number: '12ab' }, u)).status, 400);
+  assert.equal((await call('PUT', '/api/payout/account', { provider_id: bin.id, account_number: '123456789' }, u)).status, 200);
+  const wb = await call('POST', '/api/withdrawals', { amount: 18000 }, u); // (18000-2000)/16000 - 0 = 1 USDT
+  assert.equal(wb.status, 201, JSON.stringify(wb.body));
+  assert.equal(Number(wb.body.usdt_amount), 1);
+  assert.equal((await call('POST', `/api/admin/withdrawals/${wb.body.id}`, { status: 'approved' }, T)).status, 200);
+
+  // USDT dimatikan -> metode USDT hilang dari daftar worker.
+  await call('PUT', '/api/admin/settings', { usdt_enabled: false, withdraw_fee: 0 }, T);
+  assert.equal((await call('GET', '/api/payout/providers', null, u)).body.items.some((p) => p.kind === 'usdt'), false);
+});
+
+test('ganti kata sandi worker', { skip }, async () => {
+  const tok = (await call('POST', '/api/auth/login', { username: 'usdtguy', password: 'rahasia1' })).body.token;
+  assert.equal((await call('PUT', '/api/me/password', { old_password: 'salah', new_password: 'baru1234' }, tok)).status, 400);
+  assert.equal((await call('PUT', '/api/me/password', { old_password: 'rahasia1', new_password: 'baru1234' }, tok)).status, 200);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'usdtguy', password: 'baru1234' })).status, 200);
+});

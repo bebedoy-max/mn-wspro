@@ -14,7 +14,37 @@ export const DEFAULTS = {
   allow_register: true,
   min_withdraw: 10000,
   max_unconfirmed_streak: 5,
+  // Penarikan
+  withdraw_fee: 0, // Rp, dipotong dari jumlah yang diajukan
+  max_withdrawals_per_day: 0, // 0 = tanpa batas
+  payout_local_enabled: true, // bank & e-wallet
+  // USDT / Binance Pay
+  usdt_enabled: false,
+  usdt_networks: ['trc20', 'bep20', 'erc20', 'binance'],
+  usdt_rate_mode: 'manual', // manual | auto (Indodax + selisih)
+  usdt_rate_manual: 0,
+  usdt_rate_spread: 1.5, // persen di atas harga Indodax
+  usdt_min: 10, // USDT minimal diterima (jaringan on-chain)
+  usdt_min_binance: 2,
+  usdt_fee_trc20: 1,
+  usdt_fee_bep20: 0.3,
+  usdt_fee_erc20: 3,
+  usdt_fee_binance: 0,
+  usdt_verify_required: true,
+  tronscan_api_key: '',
+  // Referral (komisi Rp per pesan yang dikirim downline)
+  referral_levels: 1,
+  referral_rate_l1: 0,
+  referral_rate_l2: 0,
+  referral_rate_l3: 0,
 };
+
+const NETWORKS = ['trc20', 'bep20', 'erc20', 'binance'];
+const num = (v, d, lo, hi) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
+};
+const bool = (v, d) => (v === true || v === 'true' ? true : v === false || v === 'false' ? false : d);
 
 const int = (v, d) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : d);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -36,6 +66,26 @@ export function normalizeSettings(raw) {
     allow_register: s.allow_register === true || s.allow_register === 'true',
     min_withdraw: Math.max(0, int(s.min_withdraw, DEFAULTS.min_withdraw)),
     max_unconfirmed_streak: clamp(int(s.max_unconfirmed_streak, DEFAULTS.max_unconfirmed_streak), 1, 100),
+    withdraw_fee: clamp(int(s.withdraw_fee, 0), 0, 10_000_000),
+    max_withdrawals_per_day: clamp(int(s.max_withdrawals_per_day, 0), 0, 100),
+    payout_local_enabled: bool(s.payout_local_enabled, true),
+    usdt_enabled: bool(s.usdt_enabled, false),
+    usdt_networks: (Array.isArray(s.usdt_networks) ? s.usdt_networks : DEFAULTS.usdt_networks).filter((n) => NETWORKS.includes(n)),
+    usdt_rate_mode: s.usdt_rate_mode === 'auto' ? 'auto' : 'manual',
+    usdt_rate_manual: clamp(int(s.usdt_rate_manual, 0), 0, 1_000_000),
+    usdt_rate_spread: num(s.usdt_rate_spread, 1.5, 0, 50),
+    usdt_min: num(s.usdt_min, 10, 0, 100_000),
+    usdt_min_binance: num(s.usdt_min_binance, 2, 0, 100_000),
+    usdt_fee_trc20: num(s.usdt_fee_trc20, 1, 0, 100),
+    usdt_fee_bep20: num(s.usdt_fee_bep20, 0.3, 0, 100),
+    usdt_fee_erc20: num(s.usdt_fee_erc20, 3, 0, 100),
+    usdt_fee_binance: num(s.usdt_fee_binance, 0, 0, 100),
+    usdt_verify_required: bool(s.usdt_verify_required, true),
+    tronscan_api_key: String(s.tronscan_api_key ?? '').trim().slice(0, 100),
+    referral_levels: clamp(int(s.referral_levels, 1), 0, 3),
+    referral_rate_l1: clamp(int(s.referral_rate_l1, 0), 0, 1_000_000),
+    referral_rate_l2: clamp(int(s.referral_rate_l2, 0), 0, 1_000_000),
+    referral_rate_l3: clamp(int(s.referral_rate_l3, 0), 0, 1_000_000),
   };
 }
 
@@ -68,5 +118,15 @@ export function publicSettings(s) {
     reward_per_message: s.reward_per_message,
     min_withdraw: s.min_withdraw,
     max_unconfirmed_streak: s.max_unconfirmed_streak,
+    withdraw_fee: s.withdraw_fee,
+    max_withdrawals_per_day: s.max_withdrawals_per_day,
+    payout_local_enabled: s.payout_local_enabled,
+    usdt_enabled: s.usdt_enabled,
+    usdt_networks: s.usdt_enabled ? s.usdt_networks : [],
+    usdt_min: s.usdt_min,
+    usdt_min_binance: s.usdt_min_binance,
+    usdt_fees: { trc20: s.usdt_fee_trc20, bep20: s.usdt_fee_bep20, erc20: s.usdt_fee_erc20, binance: s.usdt_fee_binance },
+    referral_levels: s.referral_levels,
+    referral_rates: [s.referral_rate_l1, s.referral_rate_l2, s.referral_rate_l3].slice(0, s.referral_levels),
   };
 }
