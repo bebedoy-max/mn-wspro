@@ -139,6 +139,71 @@ test('alur admin -> blaster -> reward', { skip }, async () => {
   const users = (await call('GET', '/api/admin/users', null, admin)).body.items;
   const budiRow = users.find((u) => u.username === 'budi');
   assert.equal(budiRow.balance, 100);
-  await call('PATCH', `/api/admin/users/${budiRow.id}`, { active: false }, admin);
-  assert.equal((await call('GET', '/api/me', null, budi)).status, 403);
+  // Blacklist oleh super admin: tugas yang sedang diklaim kembali ke antrean, login ditolak dengan alasan.
+  await call('PATCH', `/api/admin/users/${budiRow.id}`, { blacklist: true, reason: 'spam' }, admin);
+  const blocked = await call('GET', '/api/me', null, budi);
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.body.error, 'Akun diblacklist: spam');
+  const relog = await call('POST', '/api/auth/login', { username: 'budi', password: 'rahasia1' });
+  assert.equal(relog.body.error, 'Akun diblacklist: spam');
+  // Buka blacklist + reset kata sandi.
+  await call('PATCH', `/api/admin/users/${budiRow.id}`, { blacklist: false, password: 'sandiBaru1' }, admin);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'budi', password: 'sandiBaru1' })).status, 200);
+});
+
+test('peran super admin, admin, dan laporan', { skip }, async () => {
+  const sa = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body;
+  assert.equal(sa.user.role, 'superadmin');
+  const T = sa.token;
+
+  // Super admin membuat admin biasa; admin biasa login ke halaman admin.
+  assert.equal((await call('POST', '/api/admin/users', { username: 'adm1', password: 'rahasia1', role: 'admin' }, T)).status, 201);
+  const adm = (await call('POST', '/api/auth/login', { username: 'adm1', password: 'rahasia1' })).body.token;
+
+  // Admin biasa: tidak bisa Pengaturan, tidak bisa membuat admin, tidak bisa mengubah peran.
+  assert.equal((await call('GET', '/api/admin/settings', null, adm)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/settings', { delay_min: 20 }, adm)).status, 403);
+  assert.equal((await call('POST', '/api/admin/users', { username: 'adm2', password: 'rahasia1', role: 'admin' }, adm)).status, 403);
+  const blaster = (await call('POST', '/api/admin/users', { username: 'blaster9', password: 'rahasia1' }, adm));
+  assert.equal(blaster.status, 201);
+  const bid = blaster.body.user.id;
+  assert.equal((await call('POST', `/api/admin/users/${bid}/role`, { role: 'admin' }, adm)).status, 403);
+
+  // Admin biasa tidak bisa mengubah akun super admin.
+  const users = (await call('GET', '/api/admin/users', null, adm)).body.items;
+  const saId = users.find((u) => u.username === 'admin').id;
+  assert.equal((await call('PATCH', `/api/admin/users/${saId}`, { password: 'baru12345' }, adm)).status, 403);
+  // Blacklist & reset kata sandi khusus super admin.
+  assert.equal((await call('PATCH', `/api/admin/users/${bid}`, { password: 'baru12345' }, adm)).status, 403);
+  assert.equal((await call('PATCH', `/api/admin/users/${bid}`, { blacklist: true }, adm)).status, 403);
+  assert.equal((await call('PATCH', `/api/admin/users/${bid}`, { password: 'baru12345' }, T)).status, 200);
+  assert.equal((await call('PATCH', `/api/admin/users/${saId}`, { blacklist: true }, T)).status, 400);
+
+  // Super admin: angkat blaster -> admin -> super admin; maksimal 2 super admin.
+  assert.equal((await call('POST', `/api/admin/users/${bid}/role`, { role: 'admin' }, T)).body.user.role, 'admin');
+  assert.equal((await call('POST', `/api/admin/users/${bid}/role`, { role: 'superadmin' }, T)).body.user.role, 'superadmin');
+  const admId = users.find((u) => u.username === 'adm1').id;
+  const third = await call('POST', `/api/admin/users/${admId}/role`, { role: 'superadmin' }, T);
+  assert.equal(third.status, 409);
+  assert.match(third.body.error, /maksimal 2/);
+  // Turunkan kembali ke blaster; tidak bisa mengubah peran sendiri.
+  assert.equal((await call('POST', `/api/admin/users/${bid}/role`, { role: 'blaster' }, T)).body.user.role, 'blaster');
+  assert.equal((await call('POST', `/api/admin/users/${saId}/role`, { role: 'admin' }, T)).status, 400);
+
+  // Laporan: ringkasan + unduhan Excel.
+  const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  const sum = (await call('GET', `/api/admin/reports/summary?from=${today}&to=${today}`, null, adm)).body;
+  assert.equal(sum.total.sent, 1);
+  assert.equal(sum.total.reward, 100);
+  assert.equal(sum.rows.find((r) => r.username === 'budi').sent, 1);
+  for (const type of ['blaster', 'detail', 'withdrawals', 'users', 'campaign']) {
+    const res = await fetch(`${base}/api/admin/reports/export?type=${type}&from=${today}&to=${today}&campaign_id=1`,
+      { headers: { authorization: `Bearer ${adm}` } });
+    assert.equal(res.status, 200, type);
+    assert.match(res.headers.get('content-type'), /spreadsheetml/);
+    const buf = Buffer.from(await res.arrayBuffer());
+    assert.equal(buf.subarray(0, 2).toString(), 'PK', type); // file xlsx = zip
+  }
+  assert.equal((await call('GET', '/api/admin/reports/export?type=x', null, adm)).status, 400);
+  assert.equal((await call('GET', `/api/admin/reports/summary?from=${today}&to=2000-01-01`, null, adm)).status, 400);
 });

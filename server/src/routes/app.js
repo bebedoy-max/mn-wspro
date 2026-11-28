@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { HttpError, wrap } from '../errors.js';
 import {
-  checkPassword, hashPassword, requireAuth, signToken, validateCredentials,
+  blockedMessage, checkPassword, hashPassword, requireAuth, signToken, validateCredentials,
 } from '../auth.js';
 import { getSettings, publicSettings } from '../settings.js';
 import {
@@ -16,14 +16,14 @@ appRouter.post('/auth/login', wrap(async (req, res) => {
   const username = String(req.body?.username ?? '').trim();
   const password = String(req.body?.password ?? '');
   const { rows } = await pool.query(
-    'select id, username, role, active, password_hash from users where lower(username) = lower($1)',
+    'select id, username, role, active, blacklist_reason, password_hash from users where lower(username) = lower($1)',
     [username],
   );
   const user = rows[0];
   if (!user || !(await checkPassword(password, user.password_hash))) {
     throw new HttpError(401, 'Username atau kata sandi salah');
   }
-  if (!user.active) throw new HttpError(403, 'Akun dinonaktifkan admin');
+  if (!user.active) throw new HttpError(403, blockedMessage(user));
   res.json({ token: signToken(user), user: { id: user.id, username: user.username, role: user.role } });
 }));
 

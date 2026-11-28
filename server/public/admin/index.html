@@ -28,8 +28,10 @@
         <button data-tab="campaigns">Kampanye</button>
         <button data-tab="users">Pengguna</button>
         <button data-tab="withdrawals">Penarikan</button>
-        <button data-tab="settings">Pengaturan</button>
+        <button data-tab="reports">Laporan</button>
+        <button data-tab="settings" data-super>Pengaturan</button>
       </nav>
+      <span id="whoami" class="muted"></span>
       <button id="logout" class="ghost">Keluar</button>
     </header>
 
@@ -68,12 +70,49 @@
           <form id="userForm" class="row">
             <input name="username" placeholder="username" required>
             <input name="password" placeholder="kata sandi" required>
-            <select name="role"><option value="blaster">Blaster</option><option value="admin">Admin</option></select>
+            <select name="role" data-super><option value="blaster">Blaster</option><option value="admin">Admin</option></select>
             <button type="submit">Tambah</button>
             <p class="error" data-error></p>
           </form>
         </details>
+        <div class="row">
+          <input id="userSearch" placeholder="Cari username…">
+          <select id="userRoleFilter">
+            <option value="">Semua peran</option>
+            <option value="blaster">Blaster</option>
+            <option value="admin">Admin</option>
+            <option value="superadmin">Super Admin</option>
+          </select>
+          <button class="ghost" data-export="users">Unduh Excel</button>
+        </div>
+        <p class="hint" data-super>Super admin: ubah peran lewat kolom Peran (super admin maksimal 2 akun), blacklist, dan reset kata sandi.</p>
         <div class="table-wrap"><table id="userTable"></table></div>
+      </section>
+
+      <section data-panel="reports" class="hidden">
+        <div class="card">
+          <div class="row">
+            <label>Dari tanggal <input type="date" id="repFrom"></label>
+            <label>Sampai tanggal <input type="date" id="repTo"></label>
+            <button id="repShow">Tampilkan</button>
+          </div>
+          <div class="row" style="margin:0">
+            <button class="ghost" data-range="0">Hari ini</button>
+            <button class="ghost" data-range="1">Kemarin</button>
+            <button class="ghost" data-range="7">7 hari</button>
+            <button class="ghost" data-range="30">30 hari</button>
+          </div>
+        </div>
+        <div id="repStats" class="stats"></div>
+        <h2>Unduh laporan (Excel)</h2>
+        <div class="row">
+          <button class="ghost" data-export="blaster">Rekap per blaster</button>
+          <button class="ghost" data-export="detail">Detail pengiriman</button>
+          <button class="ghost" data-export="withdrawals">Penarikan</button>
+        </div>
+        <p class="hint">Laporan per kampanye: tombol "Unduh laporan" di menu Kampanye.</p>
+        <h2>Rekap per blaster</h2>
+        <div class="table-wrap"><table id="repTable"></table></div>
       </section>
 
       <section data-panel="withdrawals" class="hidden">

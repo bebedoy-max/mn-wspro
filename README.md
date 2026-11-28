@@ -56,6 +56,23 @@ mati atau akun WhatsApp dibatasi.
 Pesan mendukung variabel `{nama}` (kolom dari daftar nomor) dan spintax `{Halo|Hai|Pagi}`, yang dipilih
 acak untuk setiap pesan.
 
+## Peran & laporan
+
+| | Super Admin (maks 2) | Admin |
+|---|---|---|
+| Kampanye, penarikan, laporan | ✅ | ✅ |
+| Membuat akun blaster | ✅ | ✅ |
+| Ubah peran (blaster ↔ admin ↔ super admin) | ✅ | ❌ |
+| Blacklist / buka blacklist, reset kata sandi | ✅ | ❌ |
+| Menu Pengaturan | ✅ | ❌ |
+
+- Batas 2 super admin ditegakkan di database (trigger `users_superadmin_limit`, migrasi 002). Super admin
+  tidak bisa mengubah peran atau mem-blacklist akunnya sendiri. Admin pertama otomatis menjadi super admin.
+- `npm run create-admin` membuat atau memulihkan akun **super admin**.
+- Blacklist: akun tidak bisa login (pesan berisi alasan), dan nomor yang sedang ia kerjakan kembali ke antrean.
+- **Laporan** (Excel, tanggal WIB): rekap per blaster, detail pengiriman, penarikan, daftar pengguna
+  (menu Pengguna), dan laporan per kampanye (menu Kampanye).
+
 ## Menjalankan server
 
 ### Dengan Docker (paling mudah)
@@ -78,7 +95,7 @@ cd server
 cp .env.example .env             # isi DATABASE_URL dan JWT_SECRET
 npm install
 npm run migrate                  # menjalankan db/migrations/*.sql yang belum pernah dijalankan
-npm run create-admin -- admin sandiAdminAnda
+npm run create-admin -- admin sandiAdminAnda   # super admin
 npm start
 ```
 

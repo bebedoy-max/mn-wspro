@@ -54,7 +54,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
-    if (data.user.role !== 'admin') throw new Error('Akun ini bukan admin. Blaster memakai aplikasi Android.');
+    if (!['admin', 'superadmin'].includes(data.user.role)) throw new Error('Akun ini bukan admin. Blaster memakai aplikasi Android.');
     token = data.token;
     try { localStorage.setItem(TOKEN_KEY, token); } catch { /* abaikan */ }
     start();
@@ -147,6 +147,7 @@ loaders.campaigns = async () => {
           <button class="small ghost" data-act="add">+ Nomor</button>
           <button class="small ghost" data-act="edit">Ubah</button>
           ${Number(c.failed) + Number(c.unconfirmed) ? '<button class="small ghost" data-act="requeue">Antre ulang gagal</button>' : ''}
+          <button class="small ghost" data-act="report">Unduh laporan</button>
           <button class="small ghost" data-act="delete">Hapus</button>
         </div>
       </div>
@@ -198,6 +199,7 @@ $('#campaignList').addEventListener('click', async (e) => {
         if (!confirm('Kembalikan nomor gagal & tanpa centang ke antrean? Nomor tanpa centang bisa menerima pesan dua kali.')) return;
         alert(`${(await api('POST', `/admin/campaigns/${id}/requeue`, { statuses: ['failed', 'unconfirmed'] })).requeued} nomor diantrekan ulang.`);
         break;
+      case 'report': download({ type: 'campaign', campaign_id: id }, btn); return;
       case 'delete':
         if (!confirm(`Hapus kampanye "${c.name}" beserta semua nomornya?`)) return;
         await api('DELETE', `/admin/campaigns/${id}`);
@@ -226,22 +228,52 @@ function openTargets(c) {
 $('#targetsFilter').addEventListener('change', () => loadTargets().catch((ex) => alert(ex.message)));
 
 // ---------- Pengguna ----------
+const ROLE = { superadmin: 'Super Admin', admin: 'Admin', blaster: 'Blaster' };
+let me = null; // { id, username, role }
+const isSuper = () => me?.role === 'superadmin';
+let userItems = [];
+
+function renderUsers() {
+  const q = $('#userSearch').value.trim().toLowerCase();
+  const rf = $('#userRoleFilter').value;
+  const rows = userItems.filter((u) => (!q || u.username.toLowerCase().includes(q)) && (!rf || u.role === rf));
+  const headers = ['Username', 'Peran', 'Status', 'Terkirim', 'Total reward', 'Saldo', 'Terakhir kirim'];
+  if (isSuper()) headers.push('');
+  table($('#userTable'), headers,
+    rows.map((u) => {
+      const self = me && u.id === me.id;
+      const role = isSuper() && !self
+        ? `<select class="small" data-act="role">${Object.entries(ROLE).reverse()
+          .map(([v, l]) => `<option value="${v}"${v === u.role ? ' selected' : ''}>${l}</option>`).join('')}</select>`
+        : `${ROLE[u.role] || u.role}${self ? ' (Anda)' : ''}`;
+      const status = u.active
+        ? 'Aktif'
+        : `<span class="badge failed" title="${esc(u.blacklist_reason || '')}">Blacklist</span>${u.blacklist_reason ? ` <span class="muted">${esc(u.blacklist_reason)}</span>` : ''}`;
+      const actions = isSuper()
+        ? `${self ? '' : `<button class="small ghost" data-act="blacklist" data-active="${u.active}">${u.active ? 'Blacklist' : 'Buka blacklist'}</button>`}
+           <button class="small ghost" data-act="password">Reset sandi</button>`
+        : '';
+      return `<tr data-id="${u.id}" data-name="${esc(u.username)}"><td>${esc(u.username)}</td><td>${role}</td><td>${status}</td>
+        <td>${num(u.sent)}</td><td>${rp(u.earned)}</td><td>${rp(u.balance)}</td><td>${time(u.last_claim_at)}</td>
+        ${isSuper() ? `<td class="actions">${actions}</td>` : ''}</tr>`;
+    }));
+}
+
 loaders.users = async () => {
-  const { items } = await api('GET', '/admin/users');
-  table($('#userTable'), ['Username', 'Peran', 'Status', 'Terkirim', 'Total reward', 'Saldo', 'Terakhir kirim', ''],
-    items.map((u) => `<tr data-id="${u.id}"><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Blaster'}</td>
-      <td>${u.active ? 'Aktif' : '<span class="badge failed">Nonaktif</span>'}</td><td>${num(u.sent)}</td>
-      <td>${rp(u.earned)}</td><td>${rp(u.balance)}</td><td>${time(u.last_claim_at)}</td>
-      <td class="actions"><button class="small ghost" data-act="toggle" data-active="${u.active}">${u.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-      <button class="small ghost" data-act="password">Ganti sandi</button></td></tr>`));
+  userItems = (await api('GET', '/admin/users')).items;
+  renderUsers();
 };
+$('#userSearch').addEventListener('input', renderUsers);
+$('#userRoleFilter').addEventListener('change', renderUsers);
 
 $('#userForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target;
   $('[data-error]', f).textContent = '';
   try {
-    await api('POST', '/admin/users', { username: f.username.value, password: f.password.value, role: f.role.value });
+    await api('POST', '/admin/users', {
+      username: f.username.value, password: f.password.value, role: isSuper() ? f.role.value : 'blaster',
+    });
     f.reset();
     loaders.users();
   } catch (ex) {
@@ -249,24 +281,105 @@ $('#userForm').addEventListener('submit', async (e) => {
   }
 });
 
+function randomPassword() {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const buf = new Uint32Array(8);
+  crypto.getRandomValues(buf);
+  return [...buf].map((n) => chars[n % chars.length]).join('');
+}
+
+$('#userTable').addEventListener('change', async (e) => {
+  const sel = e.target.closest('select[data-act="role"]');
+  if (!sel) return;
+  const tr = sel.closest('tr');
+  const role = sel.value;
+  if (!confirm(`Ubah peran "${tr.dataset.name}" menjadi ${ROLE[role]}?`)) { loaders.users(); return; }
+  try {
+    await api('POST', `/admin/users/${tr.dataset.id}/role`, { role });
+  } catch (ex) {
+    alert(ex.message);
+  }
+  loaders.users();
+});
+
 $('#userTable').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-act]');
   if (!btn) return;
-  const id = btn.closest('tr').dataset.id;
+  const tr = btn.closest('tr');
+  const id = tr.dataset.id;
   try {
-    if (btn.dataset.act === 'toggle') {
-      await api('PATCH', `/admin/users/${id}`, { active: btn.dataset.active !== 'true' });
+    if (btn.dataset.act === 'blacklist') {
+      if (btn.dataset.active === 'true') {
+        const reason = prompt(`Blacklist "${tr.dataset.name}"? Akun tidak bisa login dan nomor yang sedang dikerjakan kembali ke antrean.\n\nAlasan:`);
+        if (reason === null) return;
+        await api('PATCH', `/admin/users/${id}`, { blacklist: true, reason });
+      } else {
+        if (!confirm(`Buka blacklist "${tr.dataset.name}"?`)) return;
+        await api('PATCH', `/admin/users/${id}`, { blacklist: false });
+      }
     } else {
-      const password = prompt('Kata sandi baru (min 6 karakter):');
+      const password = prompt(`Kata sandi baru untuk "${tr.dataset.name}" (min 6 karakter):`, randomPassword());
       if (!password) return;
       await api('PATCH', `/admin/users/${id}`, { password });
-      alert('Kata sandi diganti.');
+      alert(`Kata sandi "${tr.dataset.name}" direset menjadi:\n\n${password}\n\nBerikan ke pemilik akun.`);
     }
     loaders.users();
   } catch (ex) {
     alert(ex.message);
   }
 });
+
+// ---------- Laporan ----------
+const wibDate = (offsetDays = 0) => new Date(Date.now() + 7 * 3600_000 - offsetDays * 86400_000).toISOString().slice(0, 10);
+$('#repFrom').value = wibDate();
+$('#repTo').value = wibDate();
+
+loaders.reports = async () => {
+  const from = $('#repFrom').value;
+  const to = $('#repTo').value;
+  const d = await api('GET', `/admin/reports/summary?from=${from}&to=${to}`);
+  const t = d.total;
+  $('#repStats').innerHTML = [
+    ['Terkirim (centang 1+)', num(t.sent)], ['Centang 2', num(t.delivered)], ['Dibaca', num(t.read)],
+    ['Tanpa centang', num(t.unconfirmed)], ['Gagal', num(t.failed)], ['Tidak terdaftar', num(t.invalid)],
+    ['Reward', rp(t.reward)], ['Penarikan dibayar', rp(t.paid)],
+  ].map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
+  table($('#repTable'), ['Blaster', 'Terkirim', 'Centang 2', 'Dibaca', 'Tanpa centang', 'Gagal', 'Tidak terdaftar', 'Reward', 'Dibayar'],
+    d.rows.map((r) => `<tr><td>${esc(r.username)}</td><td>${num(r.sent)}</td><td>${num(r.delivered)}</td><td>${num(r.read)}</td>
+      <td>${num(r.unconfirmed)}</td><td>${num(r.failed)}</td><td>${num(r.invalid)}</td><td>${rp(r.reward)}</td><td>${rp(r.paid)}</td></tr>`));
+};
+$('#repShow').addEventListener('click', () => loaders.reports().catch((ex) => alert(ex.message)));
+$$('[data-range]').forEach((b) => b.addEventListener('click', () => {
+  const n = Number(b.dataset.range);
+  $('#repFrom').value = wibDate(n === 1 ? 1 : Math.max(0, n - 1));
+  $('#repTo').value = n === 1 ? wibDate(1) : wibDate();
+  loaders.reports().catch((ex) => alert(ex.message));
+}));
+
+async function download(params, btn) {
+  const old = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan…'; }
+  try {
+    const res = await fetch('/api/admin/reports/export?' + new URLSearchParams(params), {
+      headers: { authorization: 'Bearer ' + token },
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Gagal mengunduh');
+    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] || 'laporan.xlsx';
+    const url = URL.createObjectURL(await res.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (ex) {
+    alert(ex.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  }
+}
+$$('[data-export]').forEach((b) => b.addEventListener('click', () => download({
+  type: b.dataset.export, from: $('#repFrom').value, to: $('#repTo').value,
+}, b)));
 
 // ---------- Penarikan ----------
 loaders.withdrawals = async () => {
@@ -324,7 +437,18 @@ $('#settingsForm').addEventListener('submit', async (e) => {
 });
 
 // ---------- Mulai ----------
-function start() {
+async function start() {
+  try {
+    me = (await api('GET', '/me')).user;
+  } catch (ex) {
+    logout();
+    $('#loginError').textContent = ex.message;
+    return;
+  }
+  if (!['admin', 'superadmin'].includes(me.role)) { logout(); return; }
+  $$('[data-super]').forEach((el) => el.classList.toggle('hidden', !isSuper()));
+  $('#whoami').textContent = `${me.username} · ${ROLE[me.role]}`;
+  if (!isSuper() && current === 'settings') current = 'dashboard';
   $('#login').classList.add('hidden');
   $('#shell').classList.remove('hidden');
   show(current);

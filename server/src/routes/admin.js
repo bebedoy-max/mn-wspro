@@ -2,12 +2,16 @@
 import { Router } from 'express';
 import { pool, tx } from '../db.js';
 import { HttpError, wrap } from '../errors.js';
-import { hashPassword, requireAdmin, requireAuth, validateCredentials } from '../auth.js';
+import {
+  hashPassword, isStaff, requireAdmin, requireAuth, requireSuperAdmin, validateCredentials,
+} from '../auth.js';
 import { parseTargets } from '../message.js';
 import { getSettings, saveSettings } from '../settings.js';
+import { reportsRouter } from './reports.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
+adminRouter.use('/reports', reportsRouter);
 
 const idParam = (req) => {
   const id = Number(req.params.id);
@@ -199,7 +203,7 @@ adminRouter.get('/campaigns/:id/targets', wrap(async (req, res) => {
 // ---------- Pengguna ----------
 adminRouter.get('/users', wrap(async (_req, res) => {
   const { rows } = await pool.query(`
-    select u.id, u.username, u.role, u.active, u.last_claim_at, u.last_seen_at, u.created_at,
+    select u.id, u.username, u.role, u.active, u.blacklist_reason, u.blacklisted_at, u.last_claim_at, u.last_seen_at, u.created_at,
       coalesce(e.earned, 0)::numeric as earned,
       coalesce(e.earned, 0) - coalesce(w.withdrawn, 0) as balance,
       coalesce(s.sent, 0) as sent
@@ -213,9 +217,26 @@ adminRouter.get('/users', wrap(async (_req, res) => {
   res.json({ items: rows });
 }));
 
+const ROLES = ['blaster', 'admin', 'superadmin'];
+
+/** Admin biasa hanya boleh mengelola akun blaster; super admin boleh semua akun. */
+async function loadTarget(req) {
+  const id = idParam(req);
+  const { rows } = await pool.query('select id, role from users where id = $1', [id]);
+  if (!rows[0]) throw new HttpError(404, 'Akun tidak ditemukan');
+  if (req.user.role !== 'superadmin' && isStaff(rows[0].role)) {
+    throw new HttpError(403, 'Hanya super admin yang bisa mengubah akun admin');
+  }
+  return rows[0];
+}
+
 adminRouter.post('/users', wrap(async (req, res) => {
   const { username, password } = validateCredentials(req.body?.username, req.body?.password);
-  const role = req.body?.role === 'admin' ? 'admin' : 'blaster';
+  const role = req.body?.role || 'blaster';
+  if (!ROLES.includes(role)) throw new HttpError(400, 'Peran tidak dikenal');
+  if (role !== 'blaster' && req.user.role !== 'superadmin') {
+    throw new HttpError(403, 'Hanya super admin yang bisa membuat akun admin');
+  }
   try {
     const { rows } = await pool.query(
       `insert into users (username, password_hash, role) values ($1, $2, $3) returning id, username, role, active`,
@@ -228,17 +249,53 @@ adminRouter.post('/users', wrap(async (req, res) => {
   }
 }));
 
-adminRouter.patch('/users/:id', wrap(async (req, res) => {
-  const id = idParam(req);
-  if (id === req.user.id && req.body?.active === false) throw new HttpError(400, 'Tidak bisa menonaktifkan akun sendiri');
-  if (req.body?.active !== undefined) {
-    await pool.query('update users set active = $2 where id = $1', [id, !!req.body.active]);
+// Blacklist / buka blacklist / reset kata sandi: khusus super admin.
+adminRouter.patch('/users/:id', requireSuperAdmin, wrap(async (req, res) => {
+  const target = await loadTarget(req);
+  const body = req.body ?? {};
+  if (body.blacklist !== undefined) {
+    if (target.id === req.user.id) throw new HttpError(400, 'Tidak bisa mem-blacklist akun sendiri');
+    if (body.blacklist) {
+      const reason = String(body.reason ?? '').trim().slice(0, 200) || null;
+      await tx(async (c) => {
+        await c.query(
+          `update users set active = false, blacklist_reason = $2, blacklisted_at = now(), blacklisted_by = $3
+           where id = $1`,
+          [target.id, reason, req.user.id],
+        );
+        // Nomor yang sedang dikerjakan akun ini kembali ke antrean.
+        await c.query(
+          `update targets set status = 'pending', claimed_by = null, claimed_at = null
+           where claimed_by = $1 and status = 'claimed'`,
+          [target.id],
+        );
+      });
+    } else {
+      await pool.query(
+        `update users set active = true, blacklist_reason = null, blacklisted_at = null, blacklisted_by = null
+         where id = $1`,
+        [target.id],
+      );
+    }
   }
-  if (req.body?.password) {
-    const { password } = validateCredentials('placeholder', req.body.password);
-    await pool.query('update users set password_hash = $2 where id = $1', [id, await hashPassword(password)]);
+  if (body.password) {
+    const { password } = validateCredentials('placeholder', body.password);
+    await pool.query('update users set password_hash = $2 where id = $1', [target.id, await hashPassword(password)]);
   }
   res.json({ ok: true });
+}));
+
+// Angkat / turunkan peran: blaster <-> admin <-> super admin (maks 2, dijaga trigger database).
+adminRouter.post('/users/:id/role', requireSuperAdmin, wrap(async (req, res) => {
+  const id = idParam(req);
+  const role = req.body?.role;
+  if (!ROLES.includes(role)) throw new HttpError(400, 'Peran tidak dikenal');
+  if (id === req.user.id) throw new HttpError(400, 'Tidak bisa mengubah peran akun sendiri');
+  const { rows } = await pool.query(
+    'update users set role = $2 where id = $1 returning id, username, role', [id, role],
+  );
+  if (!rows[0]) throw new HttpError(404, 'Akun tidak ditemukan');
+  res.json({ user: rows[0] });
 }));
 
 // ---------- Penarikan ----------
@@ -266,10 +323,10 @@ adminRouter.post('/withdrawals/:id', wrap(async (req, res) => {
 }));
 
 // ---------- Pengaturan ----------
-adminRouter.get('/settings', wrap(async (_req, res) => {
+adminRouter.get('/settings', requireSuperAdmin, wrap(async (_req, res) => {
   res.json({ settings: await getSettings() });
 }));
 
-adminRouter.put('/settings', wrap(async (req, res) => {
+adminRouter.put('/settings', requireSuperAdmin, wrap(async (req, res) => {
   res.json({ settings: await saveSettings(req.body ?? {}) });
 }));

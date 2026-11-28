@@ -42,12 +42,13 @@ export async function requireAuth(req, _res, next) {
     }
     const { rows } = await pool.query(
       `update users set last_seen_at = now() where id = $1
-       returning id, username, role, active`,
+       returning id, username, role, active, blacklist_reason`,
       [payload.sub],
     );
     const user = rows[0];
     if (!user) throw new HttpError(401, 'Akun tidak ditemukan');
-    if (!user.active) throw new HttpError(403, 'Akun dinonaktifkan admin');
+    if (!user.active) throw new HttpError(403, blockedMessage(user));
+    delete user.blacklist_reason;
     req.user = user;
     next();
   } catch (err) {
@@ -55,7 +56,20 @@ export async function requireAuth(req, _res, next) {
   }
 }
 
+export const STAFF_ROLES = ['superadmin', 'admin'];
+export const isStaff = (role) => STAFF_ROLES.includes(role);
+
+export function blockedMessage(user) {
+  return user.blacklist_reason ? `Akun diblacklist: ${user.blacklist_reason}` : 'Akun diblacklist admin';
+}
+
+/** Admin atau super admin. */
 export function requireAdmin(req, _res, next) {
-  if (req.user?.role !== 'admin') return next(new HttpError(403, 'Khusus admin'));
+  if (!isStaff(req.user?.role)) return next(new HttpError(403, 'Khusus admin'));
+  next();
+}
+
+export function requireSuperAdmin(req, _res, next) {
+  if (req.user?.role !== 'superadmin') return next(new HttpError(403, 'Khusus super admin'));
   next();
 }

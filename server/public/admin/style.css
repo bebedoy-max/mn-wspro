@@ -105,3 +105,5 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
   header { gap: 10px; }
   header nav { order: 3; flex-basis: 100%; }
 }
+select.small { width: auto; padding: 4px 8px; font-size: 12px; }
+#whoami { font-size: 13px; white-space: nowrap; }
