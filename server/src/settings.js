@@ -7,7 +7,8 @@ export const DEFAULTS = {
   delay_min: 15,
   delay_max: 30,
   reward_on: 'sent',
-  reward_per_message: 0,
+  reward_per_message: 0, // pesan dengan gambar
+  reward_per_message_text: null, // pesan tanpa gambar; null = sama dengan dengan gambar
   claim_timeout_sec: 300,
   max_attempts: 3,
   default_country: '62',
@@ -60,6 +61,7 @@ export function normalizeSettings(raw) {
     delay_max: delayMax,
     reward_on: REWARD_ON.includes(s.reward_on) ? s.reward_on : DEFAULTS.reward_on,
     reward_per_message: clamp(int(s.reward_per_message, DEFAULTS.reward_per_message), 0, 1_000_000),
+    reward_per_message_text: clamp(int(s.reward_per_message_text ?? s.reward_per_message, DEFAULTS.reward_per_message), 0, 1_000_000),
     claim_timeout_sec: clamp(int(s.claim_timeout_sec, DEFAULTS.claim_timeout_sec), 60, 3600),
     max_attempts: clamp(int(s.max_attempts, DEFAULTS.max_attempts), 1, 10),
     default_country: cc || DEFAULTS.default_country,
@@ -116,6 +118,7 @@ export function publicSettings(s) {
     delay_max: s.delay_max,
     reward_on: s.reward_on,
     reward_per_message: s.reward_per_message,
+    reward_per_message_text: s.reward_per_message_text,
     min_withdraw: s.min_withdraw,
     max_unconfirmed_streak: s.max_unconfirmed_streak,
     withdraw_fee: s.withdraw_fee,

@@ -30,7 +30,8 @@ export default async function settings(el) {
     } else if (state.tab === 'money') {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
         ${panel({ title: 'Reward', desc: 'Berlaku untuk semua kampanye; tidak perlu diisi lagi saat membuat kampanye.',
-          body: `${field('reward_per_message', 'Harga per pesan (Rp)', 'type="number" min="0" step="1"', 'Reward yang masuk ke saldo blaster untuk setiap pesan yang berhasil')}
+          body: `<div class="form-2">${field('reward_per_message', 'Harga per pesan dengan gambar (Rp)', 'type="number" min="0" step="1"', 'Worker memilih "Pakai gambar"')}
+            ${field('reward_per_message_text', 'Harga per pesan tanpa gambar (Rp)', 'type="number" min="0" step="1"', 'Worker memilih "Tanpa gambar", atau kampanye tanpa gambar')}</div>
             <label>Reward diberikan saat<select name="reward_on"><option value="sent">Centang 1 (terkirim)</option>
             <option value="delivered">Centang 2 (diterima)</option><option value="read">Centang biru (dibaca)</option></select></label>
             ${field('min_withdraw', 'Minimal penarikan (Rp)', 'type="number" min="0"')}

@@ -9,9 +9,13 @@ export const RANK = { sent: 1, delivered: 2, read: 3 };
 export const REPORT_STATUSES = ['sent', 'delivered', 'read', 'unconfirmed', 'failed', 'invalid'];
 
 // image_sha/image_mime terisi bila kampanye bergambar; aplikasi mengunduhnya dari /api/media/<sha>.
-const TASK_COLUMNS = `t.id, t.phone, t.message, c.id as campaign_id, c.name as campaign_name, c.reward,
-  (select sha256 from campaign_images where campaign_id = c.id) as image_sha,
-  (select mime from campaign_images where campaign_id = c.id) as image_mime`;
+// Gambar hanya dikirim bila tugas diklaim dengan pilihan "pakai gambar" (t.with_image).
+const TASK_COLUMNS = `t.id, t.phone, t.message, c.id as campaign_id, c.name as campaign_name, t.with_image,
+  case when t.with_image then (select sha256 from campaign_images where campaign_id = c.id) end as image_sha,
+  case when t.with_image then (select mime from campaign_images where campaign_id = c.id) end as image_mime`;
+
+/** Tarif reward per pesan: dengan gambar atau tanpa gambar (Pengaturan > Reward & Penarikan). */
+export const rewardFor = (s, withImage) => (withImage ? s.reward_per_message : s.reward_per_message_text);
 
 /**
  * Ambil satu nomor target untuk blaster.
@@ -23,7 +27,7 @@ export async function claimTask(userId) {
   const s = await getSettings();
   return tx(async (c) => {
     const { rows: urows } = await c.query(
-      `select id, active, extract(epoch from (now() - last_claim_at))::float as since
+      `select id, active, send_image, extract(epoch from (now() - last_claim_at))::float as since
        from users where id = $1 for update`,
       [userId],
     );
@@ -32,7 +36,7 @@ export async function claimTask(userId) {
 
     // Tugas yang belum dilaporkan (misal aplikasi tertutup) dilanjutkan, bukan diganti baru.
     // Harga per pesan global (Pengaturan > Reward & Penarikan).
-    const withReward = (task) => ({ ...task, reward: s.reward_per_message });
+    const withReward = ({ with_image: img, ...task }) => ({ ...task, reward: rewardFor(s, img) });
     const open = await c.query(
       `select ${TASK_COLUMNS} from targets t join campaigns c on c.id = t.campaign_id
        where t.claimed_by = $1 and t.status = 'claimed' and c.status = 'running'
@@ -68,9 +72,10 @@ export async function claimTask(userId) {
     await c.query(
       `update targets set status = 'claimed', claimed_by = $1, claimed_at = now(),
          attempts = attempts + 1, message = $2, fail_reason = null,
+         with_image = $4 and exists (select 1 from campaign_images where campaign_id = targets.campaign_id),
          sender_phone = (select case when wa_active = 'business' then wa_business_phone else wa_phone end from users where id = $1)
        where id = $3`,
-      [userId, message, pick.id],
+      [userId, message, pick.id, u.send_image],
     );
     await c.query('update users set last_claim_at = now() where id = $1', [userId]);
 
@@ -95,7 +100,7 @@ export async function reportTask(userId, targetId, status, reason) {
   const s = await getSettings();
   return tx(async (c) => {
     const { rows } = await c.query(
-      `select t.id, t.status, t.claimed_by, t.attempts, t.campaign_id
+      `select t.id, t.status, t.claimed_by, t.attempts, t.campaign_id, t.with_image
        from targets t where t.id = $1 for update`,
       [targetId],
     );
@@ -137,7 +142,7 @@ export async function reportTask(userId, targetId, status, reason) {
     }
 
     let rewarded = 0;
-    const reward = s.reward_per_message;
+    const reward = rewardFor(s, t.with_image);
     if ((RANK[next] ?? 0) >= RANK[s.reward_on] && reward > 0) {
       const ins = await c.query(
         `insert into reward_ledger (user_id, target_id, amount, kind) values ($1, $2, $3, 'message')

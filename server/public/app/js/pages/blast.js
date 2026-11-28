@@ -21,7 +21,7 @@ export default async function blast(el) {
     const st = bridge.state() || {};
     const me = store.me;
     const u = me.user;
-    const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone]);
+    const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone, u.send_image]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -46,6 +46,16 @@ export default async function blast(el) {
         </section>
 
         <section class="panel">
+          <div class="panel-head"><div><h2>Kirim pesan</h2><p>Pilih sebelum START. Reward mengikuti pilihan kamu.</p></div></div>
+          <div class="panel-body wa-pick">
+            ${[[true, 'Pakai gambar', me.settings.reward_per_message], [false, 'Tanpa gambar', me.settings.reward_per_message_text]].map(([v, label, r]) => `
+              <button type="button" class="wa-opt ${(u.send_image !== false) === v ? 'active' : ''}" data-img="${v}" ${st.running ? 'disabled' : ''}>
+                <span class="radio"></span><div><b>${label}</b><span>${rp(r)}/pesan</span></div></button>`).join('')}
+          </div>
+          <p class="hint" style="padding:0 16px 14px;margin:0">${u.send_image !== false ? 'Gambar kampanye ikut dikirim bersama pesan.' : 'Hanya teks yang dikirim, gambar kampanye dilewati.'}</p>
+        </section>
+
+        <section class="panel">
           <div class="panel-head"><div><h2>Izin HP</h2><p>Wajib aktif agar aplikasi bisa menekan tombol Kirim.</p></div></div>
           <div class="panel-body">
             <div class="perm ${st.a11y ? 'ok' : 'bad'}">${icon(st.a11y ? 'check' : 'alert')}
@@ -60,7 +70,7 @@ export default async function blast(el) {
         </section>
 
         <button class="big-start ${st.running ? 'stop' : ''}" data-act="toggle">${icon(st.running ? 'pause' : 'play')} ${st.running ? 'STOP' : 'START'}</button>
-        <p class="hint center">Jarak kirim acak ${me.settings.delay_min}–${me.settings.delay_max} detik per pesan · reward ${rp(me.settings.reward_per_message)}/pesan</p>
+        <p class="hint center">Jarak kirim acak ${me.settings.delay_min}–${me.settings.delay_max} detik per pesan · reward ${rp(u.send_image === false ? me.settings.reward_per_message_text : me.settings.reward_per_message)}/pesan</p>
 
         <section class="panel">
           <div class="panel-head"><div><h2 id="bStatus">-</h2><p id="bSession"></p></div></div>
@@ -78,10 +88,16 @@ export default async function blast(el) {
     if (e.target.dataset?.act === 'autooff') { bridge.setAutoA11yOff(e.target.checked); lastSig = ''; render(); }
   });
   el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-act],[data-pkg]');
+    const b = e.target.closest('[data-act],[data-pkg],[data-img]');
     if (b?.dataset.act === 'autooff') return;
     if (!b) return;
     e.preventDefault();
+    if (b.dataset.img) {
+      api('PUT', '/me/wa', { send_image: b.dataset.img === 'true' })
+        .then((r) => { Object.assign(store.me.user, r); lastSig = ''; render(); })
+        .catch((ex) => toast(ex.message, 'bad'));
+      return;
+    }
     if (b.dataset.pkg) {
       bridge.setWaPackage(b.dataset.pkg);
       api('PUT', '/me/wa', { active: b.dataset.pkg === 'com.whatsapp.w4b' ? 'business' : 'normal' }).then((r) => Object.assign(store.me.user, r)).catch(() => {});

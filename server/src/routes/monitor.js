@@ -119,7 +119,7 @@ monitorRouter.get('/dashboard', wrap(async (_req, res) => {
     finance: finance.rows[0],
     settings: {
       delay_min: s.delay_min, delay_max: s.delay_max, reward_on: s.reward_on, min_withdraw: s.min_withdraw,
-      reward_per_message: s.reward_per_message,
+      reward_per_message: s.reward_per_message, reward_per_message_text: s.reward_per_message_text,
     },
     live_blasters: liveRows,
     live_blasts: recent.rows,
@@ -135,7 +135,7 @@ monitorRouter.post('/campaigns/pause-all', wrap(async (_req, res) => {
 // ---------- Pengguna ----------
 const USER_COLUMNS = `
   u.id, u.username, u.role, u.active, u.blacklist_reason, u.blacklisted_at, u.last_claim_at, u.last_seen_at, u.created_at,
-  u.wa_phone, u.wa_business_phone, u.wa_active,
+  u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image,
   coalesce(e.earned, 0)::numeric as earned,
   coalesce(e.earned, 0) - coalesce(w.withdrawn, 0) as balance,
   coalesce(wp.pending, 0)::numeric as wd_pending,
@@ -202,7 +202,7 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
         count(*) filter (where status = 'invalid') as invalid
       from targets where claimed_by = $1`, [id]),
     pool.query(`
-      select t.phone, t.sender_phone, t.status, coalesce(t.sent_at, t.claimed_at) as at, c.name as campaign_name, r.amount as reward
+      select t.phone, t.sender_phone, t.with_image, t.status, coalesce(t.sent_at, t.claimed_at) as at, c.name as campaign_name, r.amount as reward
       from targets t join campaigns c on c.id = t.campaign_id left join reward_ledger r on r.target_id = t.id and r.kind = 'message'
       where t.claimed_by = $1 and t.status <> 'pending'
       order by coalesce(t.sent_at, t.claimed_at) desc nulls last limit 15`, [id]),

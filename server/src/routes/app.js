@@ -62,7 +62,7 @@ appRouter.get('/me', wrap(async (req, res) => {
     getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), getAccount(req.user.id), latestRelease(),
   ]);
   const { rows: extra } = await pool.query(
-    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active,
+    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image,
        (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
        (select count(*) from targets t join campaigns c on c.id = t.campaign_id
           where c.status = 'running' and t.status = 'pending') as queue_running,
@@ -97,8 +97,12 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
     vals.push(b.active);
     sets.push(`wa_active = $${vals.length}`);
   }
+  if (b.send_image !== undefined) {
+    vals.push(b.send_image === true || b.send_image === 'true');
+    sets.push(`send_image = $${vals.length}`);
+  }
   if (sets.length) await pool.query(`update users set ${sets.join(', ')} where id = $1`, vals);
-  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active from users where id = $1', [req.user.id]);
+  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image from users where id = $1', [req.user.id]);
   res.json(rows[0]);
 }));
 

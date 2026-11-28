@@ -44,7 +44,7 @@ test('alur admin -> blaster -> reward', { skip }, async () => {
   assert.ok(admin);
 
   // Harga per pesan global.
-  await call('PUT', '/api/admin/settings', { reward_per_message: 100 }, admin);
+  await call('PUT', '/api/admin/settings', { reward_per_message: 100, reward_per_message_text: 100 }, admin);
   const reg = await call('POST', '/api/auth/register', { username: 'budi', password: 'rahasia1' });
   assert.equal(reg.status, 201);
   const budi = reg.body.token;
@@ -393,7 +393,7 @@ test('dasbor monitoring, daftar pengguna, dan penarikan admin', { skip }, async 
 
 test('referral: komisi per pesan downline sampai 2 level', { skip }, async () => {
   const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
-  await call('PUT', '/api/admin/settings', { referral_levels: 2, referral_rate_l1: 30, referral_rate_l2: 10, reward_per_message: 100 }, T);
+  await call('PUT', '/api/admin/settings', { referral_levels: 2, referral_rate_l1: 30, referral_rate_l2: 10, reward_per_message: 100, reward_per_message_text: 100 }, T);
   const up = (await call('POST', '/api/auth/register', { username: 'upline1', password: 'rahasia1' })).body.token;
   const code1 = (await call('GET', '/api/referral', null, up)).body.code;
   assert.match(code1, /^[A-Z2-9]{7}$/);
@@ -499,7 +499,7 @@ test('nomor WhatsApp pengirim dicatat per pesan', { skip }, async () => {
   const tok = reg.body.token;
   assert.equal((await call('PUT', '/api/me/wa', { wa_phone: 'abc' }, tok)).status, 400);
   const wa = await call('PUT', '/api/me/wa', { wa_phone: '0812-3456-7890', wa_business_phone: '085511112222', active: 'business' }, tok);
-  assert.deepEqual(wa.body, { wa_phone: '6281234567890', wa_business_phone: '6285511112222', wa_active: 'business' });
+  assert.deepEqual(wa.body, { wa_phone: '6281234567890', wa_business_phone: '6285511112222', wa_active: 'business', send_image: true });
   assert.equal((await call('GET', '/api/me', null, tok)).body.user.wa_active, 'business');
   const camp = (await call('POST', '/api/admin/campaigns', { name: 'Pengirim', message: 'Halo', targets: '089900001111' }, admin)).body;
   await call('POST', `/api/admin/campaigns/${camp.campaign?.id ?? camp.id}/status`, { status: 'running' }, admin);
@@ -509,4 +509,29 @@ test('nomor WhatsApp pengirim dicatat per pesan', { skip }, async () => {
   const detail = (await call('GET', `/api/admin/users/${reg.body.user.id}`, null, admin)).body;
   assert.equal(detail.user.wa_business_phone, '6285511112222');
   assert.equal(detail.sends[0].sender_phone, '6285511112222');
+});
+
+test('pilihan worker: dengan gambar / tanpa gambar, tarif reward berbeda', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const st = (await call('PUT', '/api/admin/settings', { reward_per_message: 1100, reward_per_message_text: 1000, reward_on: 'sent' }, T)).body.settings;
+  assert.equal(st.reward_per_message_text, 1000);
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  // Kampanye lain dijeda agar tugas datang dari kampanye bergambar ini.
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'Dua tarif', message: 'Halo', targets: '081200000001\n081200000002' }, T)).body.campaign;
+  await call('PUT', `/api/admin/campaigns/${c.id}/image`, { data: `data:image/png;base64,${png}` }, T);
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+
+  const a = (await call('POST', '/api/auth/register', { username: 'pakaigambar', password: 'rahasia1' })).body.token;
+  const b = (await call('POST', '/api/auth/register', { username: 'tanpagambar', password: 'rahasia1' })).body.token;
+  assert.equal((await call('PUT', '/api/me/wa', { send_image: false }, b)).body.send_image, false);
+
+  const ta = (await call('POST', '/api/tasks/claim', null, a)).body.task;
+  const tb = (await call('POST', '/api/tasks/claim', null, b)).body.task;
+  assert.ok(ta.image_sha);
+  assert.equal(ta.reward, 1100);
+  assert.equal(tb.image_sha, null);
+  assert.equal(tb.reward, 1000);
+  assert.equal((await call('POST', `/api/tasks/${ta.id}/report`, { status: 'sent' }, a)).body.rewarded, 1100);
+  assert.equal((await call('POST', `/api/tasks/${tb.id}/report`, { status: 'sent' }, b)).body.rewarded, 1000);
 });

@@ -82,7 +82,7 @@ export default async function dashboard(el) {
       title: 'Pengaturan & keuangan', actions: isSuper() ? '<a class="ghost sm btn" href="#/settings">Ubah</a>' : '',
       body: `<div class="kv-list">
         <div class="kv"><span>Jeda kirim</span><b>${s.delay_min}–${s.delay_max} dtk</b></div>
-        <div class="kv"><span>Harga per pesan</span><b>${rp(s.reward_per_message)}</b></div>
+        <div class="kv"><span>Harga per pesan</span><b>${rp(s.reward_per_message)}${s.reward_per_message_text !== s.reward_per_message ? ` <span class="muted small">· ${rp(s.reward_per_message_text)} tanpa gambar</span>` : ''}</b></div>
         <div class="kv"><span>Reward diberikan saat</span><b>${rewardOn}</b></div>
         <div class="kv"><span>Minimal penarikan</span><b>${rp(s.min_withdraw)}</b></div>
         <div class="kv"><span>Reward hari ini</span><b>${rp(f.reward_today)}</b></div>
