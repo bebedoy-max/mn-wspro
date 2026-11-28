@@ -40,7 +40,19 @@ data class Me(
     val minWithdraw: Double,
     val maxUnconfirmedStreak: Int,
     val payoutAccount: PayoutAccount?,
+    val appRelease: AppRelease?,
 )
+
+/** APK terbaru yang diunggah admin. */
+data class AppRelease(
+    val versionCode: Int,
+    val versionName: String,
+    val notes: String,
+    val sizeBytes: Long,
+    val forceUpdate: Boolean,
+) {
+    val isNewer get() = versionCode > BuildConfig.VERSION_CODE
+}
 
 data class PayoutAccount(
     val providerId: Long,
@@ -128,8 +140,24 @@ class Api(private val prefs: Prefs) {
             minWithdraw = s.optDouble("min_withdraw", 0.0),
             maxUnconfirmedStreak = s.optInt("max_unconfirmed_streak", 5),
             payoutAccount = r.optJSONObject("payout_account")?.let(::parseAccount),
+            appRelease = r.optJSONObject("app_release")?.let(::parseRelease),
         )
     }
+
+    private fun parseRelease(o: JSONObject) = AppRelease(
+        versionCode = o.optInt("version_code"),
+        versionName = o.optString("version_name"),
+        notes = o.optString("notes"),
+        sizeBytes = o.optLong("size"),
+        forceUpdate = o.optBoolean("force_update"),
+    )
+
+    /** Versi APK terbaru (tanpa login) untuk pemeriksa latar belakang. */
+    suspend fun latestRelease(): AppRelease? =
+        request("GET", "/app/version").optJSONObject("release")?.let(::parseRelease)
+
+    /** Alamat unduh APK terbaru (dibuka di browser; memasang langsung menimpa versi lama). */
+    fun apkUrl(release: AppRelease) = "${prefs.serverUrl}/apk?v=${release.versionCode}"
 
     private fun parseAccount(a: JSONObject) = PayoutAccount(
         providerId = a.optLong("provider_id"),

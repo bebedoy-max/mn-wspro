@@ -517,7 +517,60 @@ $('#providerSave').addEventListener('click', async () => {
   }
 });
 
+// ---------- Aplikasi (APK) ----------
+const mb = (n) => (Number(n || 0) / 1048576).toFixed(1) + ' MB';
+async function loadApk() {
+  $('#apkLink').textContent = location.origin + '/apk';
+  $('#apkLink').href = '/apk';
+  const { release: r } = await api('GET', '/admin/app-release');
+  $('#apkCurrent').innerHTML = r
+    ? `Versi aktif: <b>${esc(r.version_name)}</b> (build ${r.version_code}) · ${mb(r.size)} · diunggah ${time(r.created_at)}${r.force_update ? ' · <span class="badge failed">wajib</span>' : ''}`
+    : 'Belum ada APK yang diunggah.';
+  $('#apkNotes').value = r?.notes || '';
+  $('#apkForce').checked = !!r?.force_update;
+}
+$('#apkUpload').addEventListener('click', async () => {
+  const btn = $('#apkUpload');
+  const file = $('#apkFile').files[0];
+  $('#apkOk').textContent = '';
+  $('#apkErr').textContent = '';
+  if (!file) { $('#apkErr').textContent = 'Pilih file APK dulu.'; return; }
+  btn.disabled = true;
+  btn.textContent = 'Mengunggah...';
+  try {
+    const data = await new Promise((ok, fail) => {
+      const rd = new FileReader();
+      rd.onload = () => ok(rd.result);
+      rd.onerror = () => fail(new Error('Gagal membaca file'));
+      rd.readAsDataURL(file);
+    });
+    const { release: r } = await api('PUT', '/admin/app-release', {
+      data, notes: $('#apkNotes').value, force_update: $('#apkForce').checked,
+    });
+    $('#apkFile').value = '';
+    $('#apkOk').textContent = `APK versi ${r.version_name} (build ${r.version_code}) aktif. Blaster akan mendapat notifikasi update.`;
+    await loadApk();
+  } catch (ex) {
+    $('#apkErr').textContent = ex.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Unggah APK';
+  }
+});
+$('#apkSaveMeta').addEventListener('click', async () => {
+  $('#apkOk').textContent = '';
+  $('#apkErr').textContent = '';
+  try {
+    await api('PATCH', '/admin/app-release', { notes: $('#apkNotes').value, force_update: $('#apkForce').checked });
+    $('#apkOk').textContent = 'Tersimpan.';
+    await loadApk();
+  } catch (ex) {
+    $('#apkErr').textContent = ex.message;
+  }
+});
+
 loaders.settings = async () => {
+  loadApk().catch((ex) => { $('#apkErr').textContent = ex.message; });
   loadProviders().catch((ex) => { $('#providerErr').textContent = ex.message; });
   const { settings } = await api('GET', '/admin/settings');
   const f = $('#settingsForm');

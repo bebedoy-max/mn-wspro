@@ -7,6 +7,19 @@ plugins {
 
 val serverUrl = (project.findProperty("SERVER_URL") as String?)?.trimEnd('/') ?: "https://mn.wspro.io"
 
+// Nomor build naik otomatis di GitHub Actions (100 + nomor run) agar setiap APK baru selalu
+// "lebih baru" dan bisa dipasang sebagai update. Build lokal memakai angka di bawah.
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100) ?: 5
+
+// Kunci tanda tangan TETAP (dari GitHub Secrets) -> update bisa dipasang tanpa uninstall.
+// MNW_KEYSTORE_B64 = isi file .jks dalam base64, MNW_KEYSTORE_PASSWORD, MNW_KEY_ALIAS, MNW_KEY_PASSWORD.
+val releaseKeystore: File? = System.getenv("MNW_KEYSTORE_B64")?.takeIf { it.isNotBlank() }?.let { b64 ->
+    layout.buildDirectory.file("release.jks").get().asFile.apply {
+        parentFile.mkdirs()
+        writeBytes(Base64.getMimeDecoder().decode(b64))
+    }
+}
+
 android {
     namespace = "com.mnwspro.manual"
     compileSdk = 34
@@ -15,8 +28,8 @@ android {
         applicationId = "com.mnwspro.manual"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = buildNumber
+        versionName = "1.3.0"
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"$serverUrl\"")
     }
 
@@ -25,8 +38,21 @@ android {
         viewBinding = true
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("MNW_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MNW_KEY_ALIAS")?.ifBlank { null } ?: "mnwspro"
+                keyPassword = System.getenv("MNW_KEY_PASSWORD")?.ifBlank { null } ?: System.getenv("MNW_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // Tanpa kunci (build lokal / secret belum diisi) APK release memakai kunci debug.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -71,4 +97,5 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 }

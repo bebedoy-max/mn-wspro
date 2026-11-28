@@ -113,14 +113,28 @@ Tes: `TEST_DATABASE_URL=postgres://.../db_tes_kosong npm test`. Isi database tes
 
 ## Membangun APK
 
-- **GitHub Actions** (tanpa install apa pun): tab **Actions → Build APK → Run workflow**, isi alamat
-  server, lalu unduh APK dari bagian *Artifacts*. Alamat server bawaan juga bisa diatur lewat variabel
+- **GitHub Actions** (tanpa install apa pun): setiap push ke `android/` membangun APK release bertanda
+  tangan; unduh dari *Artifacts* lalu unggah di Pengaturan admin. Bisa juga **Actions → Build APK → Run workflow**. Alamat server bawaan juga bisa diatur lewat variabel
   repo `SERVER_URL`. Blaster tetap bisa mengganti alamat server di layar login.
 - **Android Studio**: buka folder `android/` lalu Run. Atau dari terminal:
   `cd android && ./gradlew assembleDebug -PSERVER_URL=https://server-anda.com`
 
 Font dan ikon disimpan sebagai base64 di `android/app/b64/` (dan `server/src/assets.js`), lalu
 dikembalikan ke file aslinya saat build. Dengan begitu file biner tidak rusak saat sinkronisasi Git ke hosting.
+
+## Rilis & update APK
+
+- **Unggah APK baru:** admin (super admin) > Pengaturan > *Aplikasi (APK) blaster*. Server membaca versi dari
+  file APK (harus lebih baru dari versi aktif), menyimpannya di database, dan menyajikannya di link tetap
+  **`https://<server>/apk`** (dipakai juga untuk blaster baru).
+- **Notifikasi update di aplikasi:** dicek tiap 30 menit di latar belakang (WorkManager), saat aplikasi dibuka,
+  dan selama blast. Tombol *Update sekarang* membuka unduhan `/apk` di browser; APK dipasang menimpa versi lama.
+  Opsi *Update wajib* mengunci START sampai blaster update.
+- **Tanpa uninstall:** APK release ditandatangani kunci tetap dari GitHub Secrets (`MNW_KEYSTORE_B64`,
+  `MNW_KEYSTORE_PASSWORD`, `MNW_KEY_ALIAS`, `MNW_KEY_PASSWORD`). Nomor build otomatis = 100 + nomor run
+  GitHub Actions, jadi setiap build selalu lebih baru. **Simpan cadangan file keystore**: bila hilang, update
+  tidak bisa dipasang dan semua blaster harus install ulang.
+- Aplikasi sengaja tidak memakai izin pemasang (`REQUEST_INSTALL_PACKAGES`) karena memicu peringatan Play Protect.
 
 ## Panduan untuk blaster
 

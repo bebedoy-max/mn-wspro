@@ -7,6 +7,7 @@ import {
 } from '../auth.js';
 import { getSettings, publicSettings } from '../settings.js';
 import { getAccount, listProviders, saveAccount } from '../payout.js';
+import { latestRelease, publicRelease } from '../releases.js';
 import {
   claimTask, getBalance, getTodayStats, reportTask, requestWithdrawal,
 } from '../tasks.js';
@@ -48,10 +49,13 @@ appRouter.post('/auth/register', wrap(async (req, res) => {
 appRouter.use(requireAuth);
 
 appRouter.get('/me', wrap(async (req, res) => {
-  const [s, balance, today, payoutAccount] = await Promise.all([
-    getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), getAccount(req.user.id),
+  const [s, balance, today, payoutAccount, release] = await Promise.all([
+    getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), getAccount(req.user.id), latestRelease(),
   ]);
-  res.json({ user: req.user, ...balance, today, payout_account: payoutAccount, settings: publicSettings(s) });
+  res.json({
+    user: req.user, ...balance, today, payout_account: payoutAccount, settings: publicSettings(s),
+    app_release: publicRelease(release),
+  });
 }));
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {

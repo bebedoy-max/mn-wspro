@@ -6,6 +6,7 @@ import { errorHandler } from './errors.js';
 import { appRouter } from './routes/app.js';
 import { adminRouter } from './routes/admin.js';
 import { mediaHandler } from './media.js';
+import { downloadHandler, versionHandler } from './releases.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,11 +14,16 @@ export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', true);
+  // Unggah APK (base64) butuh batas lebih besar; rute lain tetap 20 MB.
+  app.use('/api/admin/app-release', express.json({ limit: '120mb' }));
   app.use(express.json({ limit: '20mb' }));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   // Gambar kampanye, publik berdasarkan hash isi (sha256) agar bisa diunduh aplikasi & <img> admin.
   app.get('/api/media/:sha', mediaHandler);
+  // Versi APK terbaru & unduhan (publik): blaster cukup membuka https://<server>/apk.
+  app.get('/api/app/version', versionHandler);
+  app.get('/apk', downloadHandler);
   app.use('/api/admin', adminRouter);
   app.use('/api', appRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Tidak ditemukan' }));

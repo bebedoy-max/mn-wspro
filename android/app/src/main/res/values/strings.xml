@@ -63,4 +63,13 @@
     <string name="loading">Memuat...</string>
     <string name="wd_submit">Ajukan</string>
     <string name="wd_sent">Penarikan diajukan. Admin akan memproses.</string>
+    <string name="update_channel">Update aplikasi</string>
+    <string name="update_notif_title">Update Manual WS Pro tersedia</string>
+    <string name="update_notif_text">Versi %1$s siap dipasang. Ketuk untuk update.</string>
+    <string name="update_now">Update sekarang</string>
+    <string name="update_card">Update tersedia: versi %1$s (%2$s)</string>
+    <string name="update_force">Versi %1$s wajib dipasang sebelum bisa melanjutkan blast.</string>
+    <string name="update_howto">Setelah unduhan selesai, buka file APK lalu tekan Instal / Update. Tidak perlu uninstall, saldo dan akun tetap aman.</string>
+    <string name="update_required_start">Pasang update dulu sebelum menekan START.</string>
+    <string name="app_version">Versi %1$s (build %2$d)</string>
 </resources>

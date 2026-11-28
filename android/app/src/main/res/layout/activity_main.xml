@@ -95,6 +95,34 @@
             android:orientation="vertical"
             android:visibility="gone">
 
+            <!-- Kartu update APK (muncul bila admin mengunggah versi baru). -->
+            <LinearLayout
+                android:id="@+id/updateCard"
+                style="@style/Card"
+                android:layout_marginTop="0dp"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/update_bg"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/updateText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/updateNotes"
+                    style="@style/Label"
+                    android:layout_marginTop="4dp" />
+
+                <Button
+                    android:id="@+id/updateButton"
+                    style="@style/Primary"
+                    android:layout_height="48dp"
+                    android:text="@string/update_now" />
+            </LinearLayout>
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -257,6 +285,13 @@
                 style="@style/Label"
                 android:layout_marginTop="8dp"
                 android:text="@string/tips" />
+
+            <TextView
+                android:id="@+id/versionText"
+                style="@style/Label"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:textSize="11sp" />
         </LinearLayout>
     </FrameLayout>
 </androidx.core.widget.NestedScrollView>

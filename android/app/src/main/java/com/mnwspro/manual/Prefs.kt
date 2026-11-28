@@ -22,6 +22,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_WA, WA_PACKAGE) ?: WA_PACKAGE
         set(value) = sp.edit().putString(KEY_WA, value).apply()
 
+    /** versionCode terakhir yang sudah diberitahukan (agar notifikasi update tidak berulang). */
+    var notifiedVersion: Int
+        get() = sp.getInt(KEY_NOTIFIED, 0)
+        set(value) = sp.edit().putInt(KEY_NOTIFIED, value).apply()
+
     fun clearSession() {
         sp.edit().remove(KEY_TOKEN).remove(KEY_USER).apply()
     }
@@ -33,5 +38,6 @@ class Prefs(context: Context) {
         private const val KEY_TOKEN = "token"
         private const val KEY_USER = "user"
         private const val KEY_WA = "wa"
+        private const val KEY_NOTIFIED = "notified_version"
     }
 }

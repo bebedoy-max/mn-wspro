@@ -211,7 +211,7 @@ th{background:#0f4c47;color:#e8fffb}
     <li>HP Android 8 atau lebih baru</li>
     <li>WhatsApp atau WhatsApp Business <b>sudah login</b> di HP ini</li>
     <li>Internet stabil (WiFi / data) dan baterai cukup</li>
-    <li>Link download APK dari admin</li>
+    <li>Link download: <b>mn.wspro.io/apk</b></li>
     <li>Waktu sekitar 5 menit</li></ul></div>
   <div class="foot"><span>Manual WS Pro</span><span>Tampilan setelan bisa sedikit berbeda tergantung merek HP</span></div>
 </div>
@@ -220,7 +220,7 @@ th{background:#0f4c47;color:#e8fffb}
   <div class="ph-head"><img src="${LOGO}"><span>Bagian 1 — Download &amp; instal</span></div>
   <p class="legend">Kotak <b style="color:#ff2d55">merah</b> pada gambar = bagian yang perlu ditekan.</p>
   ${step(1, 'Download file APK', `<ol>
-    <li>Buka link download dari admin di <b>Chrome</b>.</li>
+    <li>Buka <b>https://mn.wspro.io/apk</b> di <b>Chrome</b> (atau link dari admin).</li>
     <li>Bila muncul peringatan "file dapat membahayakan", tekan <b>Tetap download</b>.</li>
     <li>Setelah selesai, tekan file <b>manual-wspro.apk</b> di notifikasi download (atau buka aplikasi <i>File / Download</i>).</li></ol>`,
     [downloadWarn], 'Download APK hanya dari link resmi admin. Jangan pasang APK kiriman orang lain.')}
@@ -314,7 +314,8 @@ th{background:#0f4c47;color:#e8fffb}
   <div class="ph-head"><img src="${LOGO}"><span>Masalah yang sering terjadi</span></div>
   <table>
     <tr><th style="width:38%">Masalah</th><th>Solusi</th></tr>
-    <tr><td>"Aplikasi tidak terpasang" saat update</td><td>Uninstall dulu aplikasi Manual WS Pro yang lama, lalu pasang APK baru. Setelah itu ulangi Bagian 3 (Aksesibilitas).</td></tr>
+    <tr><td>Ada notifikasi / kartu "Update tersedia"</td><td>Tekan <b>Update sekarang</b>, tunggu unduhan selesai, buka file APK lalu tekan <b>Update / Instal</b>. Tidak perlu uninstall; akun &amp; saldo tetap. Bila Aksesibilitas mati setelah update, nyalakan lagi (langkah 9).</td></tr>
+    <tr><td>"Aplikasi tidak terpasang" saat update</td><td>Terjadi bila aplikasi lama berasal dari versi uji coba lama. Uninstall sekali, pasang APK terbaru dari mn.wspro.io/apk, lalu ulangi Bagian 3. Update berikutnya tidak perlu uninstall lagi.</td></tr>
     <tr><td>Tombol Aksesibilitas abu-abu / "Controlled by restricted setting"</td><td>Lakukan langkah 7 lalu 8 (Izinkan setelan terbatas), kemudian langkah 9.</td></tr>
     <tr><td>Muncul "Aksesibilitas harus aktif" saat START</td><td>Aksesibilitas mati (sering terjadi setelah HP restart atau aplikasi dimatikan HP). Nyalakan lagi di langkah 9 dan pastikan langkah 10 sudah dilakukan.</td></tr>
     <tr><td>"Aplikasi WhatsApp yang dipilih belum terpasang"</td><td>Pilih jenis WhatsApp yang benar (WhatsApp / WA Business) di beranda, dan pastikan sudah login.</td></tr>

@@ -10,6 +10,7 @@ import { decodeImage } from '../media.js';
 import { getSettings, saveSettings } from '../settings.js';
 import { reportsRouter } from './reports.js';
 import { listProviders, saveProviders } from '../payout.js';
+import { latestRelease, uploadRelease } from '../releases.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
@@ -373,4 +374,22 @@ adminRouter.get('/payout-providers', requireSuperAdmin, wrap(async (_req, res) =
 
 adminRouter.put('/payout-providers', requireSuperAdmin, wrap(async (req, res) => {
   res.json({ items: await saveProviders(req.body?.items) });
+}));
+
+// ---------- Rilis APK (super admin) ----------
+adminRouter.get('/app-release', requireSuperAdmin, wrap(async (_req, res) => {
+  res.json({ release: await latestRelease() });
+}));
+
+adminRouter.put('/app-release', requireSuperAdmin, wrap(async (req, res) => {
+  res.json({ release: await uploadRelease(req.user.id, req.body ?? {}) });
+}));
+
+adminRouter.patch('/app-release', requireSuperAdmin, wrap(async (req, res) => {
+  const r = await latestRelease();
+  if (!r) throw new HttpError(404, 'Belum ada APK');
+  const notes = req.body?.notes !== undefined ? String(req.body.notes).trim().slice(0, 2000) || null : r.notes;
+  const force = req.body?.force_update !== undefined ? !!req.body.force_update : r.force_update;
+  await pool.query('update app_releases set notes = $2, force_update = $3 where id = $1', [r.id, notes, force]);
+  res.json({ release: await latestRelease() });
 }));

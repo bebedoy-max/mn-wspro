@@ -82,6 +82,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
         askNotificationPermission()
+        Updates.schedule(this)
+        b.versionText.text = getString(R.string.app_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+        b.updateButton.setOnClickListener { me?.appRelease?.let { startUpdate(it) } }
         render()
     }
 
@@ -147,6 +150,12 @@ class MainActivity : AppCompatActivity() {
             Engine.stop()
             return
         }
+        me?.appRelease?.let { r ->
+            if (r.isNewer && r.forceUpdate) {
+                alert(getString(R.string.update_required_start)) { startUpdate(r) }
+                return
+            }
+        }
         if (!isWhatsAppInstalled(prefs.waPackage)) {
             alert(getString(R.string.wa_missing))
             return
@@ -184,8 +193,50 @@ class MainActivity : AppCompatActivity() {
         renderMe()
     }
 
+    private var forceDialog: AlertDialog? = null
+
+    private fun renderUpdate(release: AppRelease?) {
+        val show = release != null && release.isNewer
+        b.updateCard.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show || release == null) {
+            forceDialog?.dismiss()
+            forceDialog = null
+            return
+        }
+        val size = if (release.sizeBytes > 0) "%.1f MB".format(release.sizeBytes / 1_048_576.0) else ""
+        b.updateText.text = getString(R.string.update_card, release.versionName, size)
+        b.updateNotes.text = listOf(release.notes, getString(R.string.update_howto)).filter { it.isNotBlank() }.joinToString("\n\n")
+        Updates.maybeNotify(this, release)
+        if (release.forceUpdate && forceDialog?.isShowing != true) {
+            if (Engine.state.value.running) Engine.stop()
+            forceDialog = MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.update_notif_title)
+                .setMessage(getString(R.string.update_force, release.versionName) + "\n\n" + getString(R.string.update_howto))
+                .setCancelable(false)
+                .setPositiveButton(R.string.update_now, null)
+                .create()
+                .also { d ->
+                    d.setOnShowListener {
+                        // Tombol tidak menutup dialog: blaster tetap harus update.
+                        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { startUpdate(release) }
+                    }
+                    d.show()
+                }
+        }
+    }
+
+    private fun startUpdate(release: AppRelease) {
+        if (Engine.state.value.running) Engine.stop()
+        try {
+            Updates.openDownload(this, release)
+        } catch (e: Exception) {
+            alert("Buka di browser: ${api.apkUrl(release)}")
+        }
+    }
+
     private fun renderMe() {
         val m = me ?: return
+        renderUpdate(m.appRelease)
         b.balanceText.text = rupiah(m.balance)
         b.todayText.text = getString(R.string.today_stats, m.todaySent, rupiah(m.todayReward))
         val rewardLabel = when (m.rewardOn) {

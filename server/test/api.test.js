@@ -301,3 +301,48 @@ test('daftar bank / e-wallet diatur super admin', { skip }, async () => {
   assert.equal(visible.some((p) => p.name === 'DANA'), false);
   assert.equal((await call('PUT', '/api/admin/payout-providers', { items: [{ kind: 'bank', name: 'X', digits_min: 9, digits_max: 5 }] }, T)).status, 400);
 });
+
+test('unggah APK, info versi, dan unduhan /apk', { skip }, async () => {
+  const { fakeApk } = await import('./fake-apk.js');
+  const { readApkInfo } = await import('../src/apk.js');
+  assert.deepEqual(readApkInfo(fakeApk()), { versionCode: 105, versionName: '1.3.0', packageName: 'com.mnwspro.manual' });
+
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const adm = (await call('POST', '/api/auth/login', { username: 'adm1', password: 'rahasia1' })).body.token;
+  const b64 = (buf) => buf.toString('base64');
+
+  assert.equal((await fetch(`${base}/apk`)).status, 404); // belum ada APK
+  assert.equal((await call('GET', '/api/app/version')).body.release, null);
+  assert.equal((await call('PUT', '/api/admin/app-release', { data: b64(fakeApk()) }, adm)).status, 403); // khusus super admin
+  assert.equal((await call('PUT', '/api/admin/app-release', { data: b64(Buffer.from('bukan apk')) }, T)).status, 400);
+  const wrongPkg = await call('PUT', '/api/admin/app-release', { data: b64(fakeApk({ pkg: 'com.lain.app' })) }, T);
+  assert.equal(wrongPkg.status, 400);
+  assert.match(wrongPkg.body.error, /bukan Manual WS Pro/);
+
+  const up = await call('PUT', '/api/admin/app-release', { data: `data:application/vnd.android.package-archive;base64,${b64(fakeApk())}`, notes: 'Perbaikan' }, T);
+  assert.equal(up.status, 200, JSON.stringify(up.body));
+  assert.equal(up.body.release.version_code, 105);
+
+  // Versi sama / lebih lama ditolak.
+  assert.equal((await call('PUT', '/api/admin/app-release', { data: b64(fakeApk({ versionCode: 105 })) }, T)).status, 409);
+
+  // Info versi publik + di /me untuk aplikasi.
+  const v = (await call('GET', '/api/app/version')).body.release;
+  assert.deepEqual([v.version_code, v.version_name, v.notes, v.force_update, v.url], [105, '1.3.0', 'Perbaikan', false, '/apk']);
+  const blasterTok = (await call('POST', '/api/auth/login', { username: 'sari', password: 'rahasia1' })).body.token;
+  assert.equal((await call('GET', '/api/me', null, blasterTok)).body.app_release.version_code, 105);
+
+  // Unduhan tetap.
+  const dl = await fetch(`${base}/apk`);
+  assert.equal(dl.status, 200);
+  assert.equal(dl.headers.get('content-type'), 'application/vnd.android.package-archive');
+  assert.match(dl.headers.get('content-disposition'), /manual-wspro-1\.3\.0\.apk/);
+  assert.ok(Buffer.from(await dl.arrayBuffer()).equals(fakeApk()));
+
+  // Ubah catatan & update wajib; versi baru menggantikan.
+  await call('PATCH', '/api/admin/app-release', { force_update: true, notes: 'Wajib' }, T);
+  assert.equal((await call('GET', '/api/app/version')).body.release.force_update, true);
+  await call('PUT', '/api/admin/app-release', { data: b64(fakeApk({ versionCode: 106, versionName: '1.3.1' })) }, T);
+  const v2 = (await call('GET', '/api/app/version')).body.release;
+  assert.deepEqual([v2.version_code, v2.force_update], [106, false]);
+});

@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'server/src/apk.js', '.github/workflows/android.yml']
   workflow_dispatch:
     inputs:
       server_url:
@@ -19,15 +19,33 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build APK debug
+      - name: Build APK release
         working-directory: android
         env:
           SERVER_URL: ${{ inputs.server_url || vars.SERVER_URL }}
+          MNW_KEYSTORE_B64: ${{ secrets.MNW_KEYSTORE_B64 }}
+          MNW_KEYSTORE_PASSWORD: ${{ secrets.MNW_KEYSTORE_PASSWORD }}
+          MNW_KEY_ALIAS: ${{ secrets.MNW_KEY_ALIAS }}
+          MNW_KEY_PASSWORD: ${{ secrets.MNW_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
+          if [ -z "$MNW_KEYSTORE_B64" ]; then
+            echo "::warning::Secret MNW_KEYSTORE_B64 belum diisi: APK ditandatangani kunci debug sementara, update tidak bisa dipasang tanpa uninstall."
+          fi
           if [ -n "$SERVER_URL" ]; then EXTRA="-PSERVER_URL=$SERVER_URL"; fi
-          ./gradlew assembleDebug --no-daemon $EXTRA
+          ./gradlew assembleRelease --no-daemon $EXTRA
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk ../dist/
+      - name: Cek versi APK terbaca server
+        run: |
+          node -e "
+            import('./server/src/apk.js').then(({ readApkInfo }) => {
+              const info = readApkInfo(require('fs').readFileSync('dist/app-release.apk'));
+              console.log('APK info:', info);
+              if (!info || !info.versionCode || !info.versionName || info.packageName !== 'com.mnwspro.manual') process.exit(1);
+              require('fs').renameSync('dist/app-release.apk', 'dist/manual-wspro-' + info.versionName + '-build' + info.versionCode + '.apk');
+            });"
       - uses: actions/upload-artifact@v4
         with:
           name: manual-wspro-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: dist/*.apk
