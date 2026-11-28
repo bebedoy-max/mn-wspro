@@ -48,7 +48,11 @@ async function route() {
   $$('dialog.modal').forEach((d) => d.close());
   current = def.key;
   renderNav(def.key);
-  const el = $('#page');
+  // Ganti #page dengan elemen baru agar pendengar klik halaman sebelumnya ikut terbuang
+  // (tanpa ini, setiap kunjungan menambah pendengar baru: satu klik membuka beberapa dialog).
+  const old = $('#page');
+  const el = old.cloneNode(false);
+  old.replaceWith(el);
   el.innerHTML = '<div class="loading">Memuat...</div>';
   window.scrollTo(0, 0);
   try {

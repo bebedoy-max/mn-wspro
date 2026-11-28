@@ -64,7 +64,10 @@ async function route() {
   current = page;
   renderNav();
   $('#gear').classList.toggle('active', page === 'settings');
-  const el = $('#page');
+  // Elemen baru per halaman agar pendengar klik halaman sebelumnya tidak menumpuk.
+  const old = $('#page');
+  const el = old.cloneNode(false);
+  old.replaceWith(el);
   el.innerHTML = '<div class="loading">Memuat...</div>';
   window.scrollTo(0, 0);
   try {
