@@ -2,12 +2,21 @@
  * Ubah nomor ke format internasional tanpa "+": 0812... -> 62812...
  * Mengembalikan null bila panjangnya tidak masuk akal.
  */
+/**
+ * Rapikan nomor ke format internasional tanpa "+".
+ *   +55 11 9...  / 0055...  -> dipakai apa adanya (sudah internasional)
+ *   0812...                 -> kode negara terpilih + 812...
+ *   62812... (diawali kode negara terpilih) -> apa adanya
+ *   812...                  -> kode negara terpilih + 812...
+ */
 export function normalizePhone(raw, defaultCountry = '62') {
-  let d = String(raw ?? '').replace(/\D/g, '');
+  const s = String(raw ?? '').trim();
+  let d = s.replace(/\D/g, '');
   if (!d) return null;
-  if (d.startsWith('00')) d = d.slice(2);
+  if (s.startsWith('+')) { /* sudah internasional */ }
+  else if (d.startsWith('00')) d = d.slice(2);
   else if (d.startsWith('0')) d = defaultCountry + d.slice(1);
-  else if (defaultCountry === '62' && d.startsWith('8') && d.length >= 9 && d.length <= 13) d = '62' + d;
+  else if (!d.startsWith(defaultCountry)) d = defaultCountry + d;
   if (d.length < 8 || d.length > 15) return null;
   return d;
 }

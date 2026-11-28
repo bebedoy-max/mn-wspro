@@ -116,7 +116,6 @@ export default async function settings(el) {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
         ${panel({ title: 'Pendaftaran', body: `<label class="check"><input name="allow_register" type="checkbox"> Izinkan blaster mendaftar sendiri dari aplikasi</label>
           <p class="hint">Bila dimatikan, akun blaster hanya bisa dibuat admin dari menu Pengguna.</p>` })}
-        ${panel({ title: 'Nomor target', body: field('default_country', 'Kode negara bawaan', '', '0812... otomatis menjadi 62812... saat nomor diimpor') })}
       </div>${save}</form>`;
     }
     fillForm();

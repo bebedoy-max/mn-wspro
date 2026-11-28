@@ -8,6 +8,11 @@ test('normalizePhone', () => {
   assert.equal(normalizePhone('+62 812 3456 7890'), '6281234567890');
   assert.equal(normalizePhone('81234567890'), '6281234567890');
   assert.equal(normalizePhone('0060123456789'), '60123456789');
+  // Kode negara terpilih (pemilih negara di dialog kampanye).
+  assert.equal(normalizePhone('5511949420558', '55'), '5511949420558');
+  assert.equal(normalizePhone('11949420558', '55'), '5511949420558');
+  assert.equal(normalizePhone('011949420558', '55'), '5511949420558');
+  assert.equal(normalizePhone('+55 11 94942-0558', '62'), '5511949420558');
   assert.equal(normalizePhone('123'), null);
   assert.equal(normalizePhone(''), null);
 });

@@ -87,9 +87,11 @@ function campaignInput(body, partial = false) {
   return out;
 }
 
-async function insertTargets(c, campaignId, text) {
-  const s = await getSettings(c);
-  const { targets, invalid, duplicates } = parseTargets(text, s.default_country);
+/** Kode negara dari pemilih negara di dialog kampanye (mis. "62", "55"); bawaan Indonesia. */
+const dialOf = (v) => { const d = String(v ?? '').replace(/\D/g, ''); return d.length >= 1 && d.length <= 4 ? d : '62'; };
+
+async function insertTargets(c, campaignId, text, country) {
+  const { targets, invalid, duplicates } = parseTargets(text, dialOf(country));
   let added = 0;
   for (let i = 0; i < targets.length; i += 500) {
     const chunk = targets.slice(i, i + 500);
@@ -117,7 +119,7 @@ adminRouter.post('/campaigns/preview', wrap(async (req, res) => {
   let vars = {};
   let known = [];
   if (req.body?.targets) {
-    const first = parseTargets(String(req.body.targets).split(/\r?\n/).slice(0, 3).join('\n'), s.default_country).targets[0];
+    const first = parseTargets(String(req.body.targets).split(/\r?\n/).slice(0, 3).join('\n'), dialOf(req.body.country)).targets[0];
     if (first) { vars = first.vars; known = Object.keys(first.vars); }
   } else if (req.body?.campaign_id) {
     const { rows } = await pool.query(
@@ -144,7 +146,7 @@ adminRouter.post('/campaigns', wrap(async (req, res) => {
       `insert into campaigns (name, message, reward) values ($1, $2, $3) returning *`,
       [input.name, input.message, input.reward],
     ).catch(uniqueName);
-    const imported = req.body?.targets ? await insertTargets(c, rows[0].id, req.body.targets) : { added: 0 };
+    const imported = req.body?.targets ? await insertTargets(c, rows[0].id, req.body.targets, req.body.country) : { added: 0 };
     return { campaign: rows[0], imported };
   });
   res.status(201).json(result);
@@ -172,7 +174,7 @@ adminRouter.post('/campaigns/:id/targets', wrap(async (req, res) => {
   const result = await tx(async (c) => {
     const { rows } = await c.query('select id, status from campaigns where id = $1 for update', [id]);
     if (!rows[0]) throw new HttpError(404, 'Kampanye tidak ditemukan');
-    const imported = await insertTargets(c, id, req.body?.targets);
+    const imported = await insertTargets(c, id, req.body?.targets, req.body?.country);
     if (rows[0].status === 'completed' && imported.added > 0) {
       await c.query(`update campaigns set status = 'paused', updated_at = now() where id = $1`, [id]);
     }

@@ -1,4 +1,5 @@
 // Kampanye: daftar kartu + progres, buat/ubah lewat dialog (alat spintax & variabel), gambar, nomor, laporan.
+import { countryPicker, normalizeLike } from '../country-picker.js';
 import {
   campaignFlow,  $, $$, api, badge, confirmBox, download, empty, esc, icon, modal, modalHead, num, pageHead, panel, rp, stat,
   table, tabs, time, toast,
@@ -188,6 +189,21 @@ async function prepareImage(file) {
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', 0.85);
 }
+/** Pemilih negara + contoh hasil nomor pertama (agar kode negara tidak salah). */
+function attachCountry(root, ta) {
+  const ex = $('[data-cexample]', root);
+  const show = () => {
+    const first = ta.value.split(/\r?\n/).map((l) => l.split(/[,;\t|]/)[0].trim()).find((v) => /\d{6,}/.test(v) && !/[a-z]{3,}/i.test(v));
+    const n = first ? normalizeLike(first, picker.dial) : null;
+    ex.innerHTML = first ? (n ? `Contoh hasil: <b class="mono">${esc(first)}</b> → <b class="mono">+${n}</b>` : `<span class="warn">Nomor "${esc(first)}" tidak valid</span>`)
+      : 'Nomor diawali 0 atau tanpa kode negara akan memakai kode negara di atas. Nomor diawali + tetap apa adanya.';
+  };
+  const picker = countryPicker($('[data-country]', root), show);
+  ta.addEventListener('input', show);
+  show();
+  return picker;
+}
+
 const uploadImage = async (id, file) => api('PUT', `/admin/campaigns/${id}/image`, { data: await prepareImage(file) });
 
 function pickImage(onFile) {
@@ -355,8 +371,10 @@ function newDialog(onDone) {
       <label>Gambar (opsional) <input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
       <p class="hint">Harga per pesan diatur sekali untuk semua kampanye di Pengaturan &gt; Reward &amp; Penarikan.</p>
       <img class="img-preview hidden" alt="">
+      <div class="cpick-row"><span>Kode negara nomor target</span><div data-country></div></div>
       <label>Nomor target
         <textarea name="targets" rows="5" placeholder="081234567890,Budi&#10;6281298765432,Sari&#10;atau CSV dengan judul: nomor,nama,kota"></textarea></label>
+      <p class="hint" data-cexample></p>
       <label class="file">atau unggah CSV/TXT <input type="file" accept=".csv,.txt" data-file></label>
       <p class="error" data-err></p></div>
       <aside class="wa-preview"></aside>
@@ -370,6 +388,7 @@ function newDialog(onDone) {
   f.message.addEventListener('input', preview.update);
   f.targets.addEventListener('input', () => { tools.refresh(); preview.update(); });
   readFileInto($('[data-file]', f), f.targets);
+  const picker = attachCountry(f, f.targets);
   f.image.addEventListener('change', () => {
     const img = $('.img-preview', f);
     img.classList.toggle('hidden', !f.image.files[0]);
@@ -383,7 +402,7 @@ function newDialog(onDone) {
     try {
       if (!(await confirmMessage(f.message.value, ctx()))) return;
       const r = await api('POST', '/admin/campaigns', {
-        name: f.name.value, message: f.message.value, targets: f.targets.value,
+        name: f.name.value, message: f.message.value, targets: f.targets.value, country: picker.dial,
       });
       let note = '';
       if (f.image.files[0]) {
@@ -459,14 +478,16 @@ async function editDialog(c, onDone) {
 
 function addTargetsDialog(c, onDone) {
   const d = modal(`${modalHead(`Tambah nomor: ${esc(c.name)}`)}
-    <div class="modal-body"><label>Nomor (satu per baris, boleh "nomor,nama" atau CSV dengan judul)
-      <textarea rows="8" data-t></textarea></label>
+    <div class="modal-body"><div class="cpick-row"><span>Kode negara nomor target</span><div data-country></div></div>
+      <label>Nomor (satu per baris, boleh "nomor,nama" atau CSV dengan judul)
+      <textarea rows="8" data-t></textarea></label><p class="hint" data-cexample></p>
       <label class="file">atau unggah CSV/TXT <input type="file" accept=".csv,.txt" data-file></label><p class="error" data-err></p></div>
     <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="button" data-save>Tambahkan</button></div>`);
   readFileInto($('[data-file]', d), $('[data-t]', d));
+  const picker = attachCountry(d, $('[data-t]', d));
   $('[data-save]', d).addEventListener('click', async () => {
     try {
-      const r = await api('POST', `/admin/campaigns/${c.id}/targets`, { targets: $('[data-t]', d).value });
+      const r = await api('POST', `/admin/campaigns/${c.id}/targets`, { targets: $('[data-t]', d).value, country: picker.dial });
       d.close();
       toast(importText(r));
       onDone();
