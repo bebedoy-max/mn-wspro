@@ -69,11 +69,12 @@ acak untuk setiap pesan.
 | Kampanye, penarikan, laporan | ✅ | ✅ |
 | Membuat akun blaster | ✅ | ✅ |
 | Ubah peran (blaster ↔ admin ↔ super admin) | ✅ | ❌ |
-| Blacklist / buka blacklist, reset kata sandi | ✅ | ❌ |
+| Blacklist / buka blacklist, reset kata sandi (bukan super admin lain) | ✅ | ❌ |
 | Menu Pengaturan | ✅ | ❌ |
 
 - Batas 2 super admin ditegakkan di database (trigger `users_superadmin_limit`, migrasi 002). Super admin
-  tidak bisa mengubah peran atau mem-blacklist akunnya sendiri. Admin pertama otomatis menjadi super admin.
+  tidak bisa mengubah peran atau mem-blacklist akunnya sendiri, dan sesama super admin saling terlindungi
+  (tidak bisa diturunkan, di-blacklist, atau direset sandinya oleh super admin lain). Admin pertama otomatis menjadi super admin.
 - `npm run create-admin` membuat atau memulihkan akun **super admin**.
 - Blacklist: akun tidak bisa login (pesan berisi alasan), dan nomor yang sedang ia kerjakan kembali ke antrean.
 - **Laporan** (Excel, tanggal WIB): rekap per blaster, detail pengiriman, penarikan, daftar pengguna

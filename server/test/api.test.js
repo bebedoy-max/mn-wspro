@@ -187,7 +187,14 @@ test('peran super admin, admin, dan laporan', { skip }, async () => {
   assert.equal(third.status, 409);
   assert.match(third.body.error, /maksimal 2/);
   // Turunkan kembali ke blaster; tidak bisa mengubah peran sendiri.
-  assert.equal((await call('POST', `/api/admin/users/${bid}/role`, { role: 'blaster' }, T)).body.user.role, 'blaster');
+  // Sesama super admin saling terlindungi: tidak bisa diturunkan, di-blacklist, atau direset sandinya.
+  const demote = await call('POST', `/api/admin/users/${bid}/role`, { role: 'blaster' }, T);
+  assert.equal(demote.status, 403);
+  assert.match(demote.body.error, /super admin lain/);
+  assert.equal((await call('PATCH', `/api/admin/users/${bid}`, { blacklist: true }, T)).status, 403);
+  assert.equal((await call('PATCH', `/api/admin/users/${bid}`, { password: 'baru12345' }, T)).status, 403);
+  // Reset sandi akun sendiri tetap boleh.
+  assert.equal((await call('PATCH', `/api/admin/users/${saId}`, { password: 'admin123' }, T)).status, 200);
   assert.equal((await call('POST', `/api/admin/users/${saId}/role`, { role: 'admin' }, T)).status, 400);
 
   // Laporan: ringkasan + unduhan Excel.

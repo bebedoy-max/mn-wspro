@@ -306,14 +306,16 @@ function renderUsers() {
   table($('#userTable'), headers,
     rows.map((u) => {
       const self = me && u.id === me.id;
-      const role = isSuper() && !self
+      // Super admin lain dilindungi: tidak bisa diubah peran, di-blacklist, atau direset sandinya.
+      const protectedRow = u.role === 'superadmin' && !self;
+      const role = isSuper() && !self && !protectedRow
         ? `<select class="small" data-act="role">${Object.entries(ROLE).reverse()
           .map(([v, l]) => `<option value="${v}"${v === u.role ? ' selected' : ''}>${l}</option>`).join('')}</select>`
         : `${ROLE[u.role] || u.role}${self ? ' (Anda)' : ''}`;
       const status = u.active
         ? 'Aktif'
         : `<span class="badge failed" title="${esc(u.blacklist_reason || '')}">Blacklist</span>${u.blacklist_reason ? ` <span class="muted">${esc(u.blacklist_reason)}</span>` : ''}`;
-      const actions = isSuper()
+      const actions = isSuper() && !protectedRow
         ? `${self ? '' : `<button class="small ghost" data-act="blacklist" data-active="${u.active}">${u.active ? 'Blacklist' : 'Buka blacklist'}</button>`}
            <button class="small ghost" data-act="password">Reset sandi</button>`
         : '';

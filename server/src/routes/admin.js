@@ -251,6 +251,10 @@ async function loadTarget(req) {
   if (req.user.role !== 'superadmin' && isStaff(rows[0].role)) {
     throw new HttpError(403, 'Hanya super admin yang bisa mengubah akun admin');
   }
+  // Sesama super admin saling terlindungi (akun sendiri tetap boleh reset sandi).
+  if (rows[0].role === 'superadmin' && rows[0].id !== req.user.id) {
+    throw new HttpError(403, 'Super admin tidak bisa mengubah akun super admin lain');
+  }
   return rows[0];
 }
 
@@ -315,9 +319,15 @@ adminRouter.post('/users/:id/role', requireSuperAdmin, wrap(async (req, res) => 
   const role = req.body?.role;
   if (!ROLES.includes(role)) throw new HttpError(400, 'Peran tidak dikenal');
   if (id === req.user.id) throw new HttpError(400, 'Tidak bisa mengubah peran akun sendiri');
+  // Peran super admin lain tidak bisa diturunkan (dicek di dalam update agar atomik).
   const { rows } = await pool.query(
-    'update users set role = $2 where id = $1 returning id, username, role', [id, role],
+    `update users set role = $2 where id = $1 and role <> 'superadmin'
+     returning id, username, role`, [id, role],
   );
+  if (!rows[0]) {
+    const { rowCount } = await pool.query('select 1 from users where id = $1', [id]);
+    if (rowCount) throw new HttpError(403, 'Super admin tidak bisa mengubah peran super admin lain');
+  }
   if (!rows[0]) throw new HttpError(404, 'Akun tidak ditemukan');
   res.json({ user: rows[0] });
 }));
