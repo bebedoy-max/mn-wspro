@@ -124,14 +124,11 @@ const REPORTS = {
     title: 'Laporan kampanye',
     columns: [
       ['Nomor', 'phone', 16], ['Status', 'status', 15, 'status'], ['Blaster', 'username', 18],
-      ['Terkirim (WIB)', 'sent_at', 20], ['Centang 2 (WIB)', 'delivered_at', 20], ['Dibaca (WIB)', 'read_at', 20],
-      ['Percobaan', 'attempts', 10], ['Reward (Rp)', 'reward', 12, 'money'], ['Catatan', 'fail_reason', 30], ['Pesan', 'message', 60],
+      ['Terkirim (WIB)', 'sent_at', 20], ['Pesan', 'message', 60],
     ],
     rows: async (q) => (await pool.query(
-      `select t.phone, t.status, u.username, ${WIB('t.sent_at')} as sent_at, ${WIB('t.delivered_at')} as delivered_at,
-         ${WIB('t.read_at')} as read_at, t.attempts, coalesce(r.amount, 0) as reward, t.fail_reason, t.message
+      `select t.phone, t.status, u.username, ${WIB('t.sent_at')} as sent_at, t.message
        from targets t left join users u on u.id = t.claimed_by
-       left join reward_ledger r on r.target_id = t.id
        where t.campaign_id = $1 order by t.id limit ${MAX_ROWS}`,
       [q.campaignId],
     )).rows,
