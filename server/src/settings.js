@@ -5,6 +5,7 @@ export const REWARD_ON = ['sent', 'delivered', 'read'];
 
 /** Kecepatan kirim pilihan blaster (jeda acak antar pesan, detik). */
 export const SPEEDS = {
+  nekad: { label: 'NEKAD', min: 7, max: 15 },
   barbar: { label: 'Barbar', min: 15, max: 30 },
   aman: { label: 'Aman', min: 30, max: 40 },
   aman_banget: { label: 'Aman Banget', min: 40, max: 60 },

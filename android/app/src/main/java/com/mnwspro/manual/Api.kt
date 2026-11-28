@@ -285,6 +285,6 @@ class Api(private val prefs: Prefs) {
 
     companion object {
         /** Jarak minimal antar pesan; aplikasi tidak pernah menunggu lebih singkat dari ini. */
-        const val MIN_DELAY_SECONDS = 15
+        const val MIN_DELAY_SECONDS = 7 // kecepatan tercepat (NEKAD 7-15 dtk); server juga menegakkan jeda minimal
     }
 }

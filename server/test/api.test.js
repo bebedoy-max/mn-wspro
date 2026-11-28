@@ -97,6 +97,10 @@ test('alur admin -> blaster -> reward', { skip }, async () => {
   assert.ok(w2.wait > 0 && w2.wait <= 15, JSON.stringify(w2));
   const meB = (await call('GET', '/api/me', null, budi)).body;
   assert.deepEqual([meB.settings.delay_min, meB.settings.delay_max], [15, 30]);
+  await call('PUT', '/api/me/wa', { send_speed: 'nekad' }, budi);
+  const meN = (await call('GET', '/api/me', null, budi)).body;
+  assert.deepEqual([meN.settings.delay_min, meN.settings.delay_max], [7, 15]);
+  assert.equal(Object.keys(meN.settings.speeds)[0], 'nekad');
   await call('PUT', '/api/me/wa', { send_speed: 'aman_banget' }, budi);
   const meC = (await call('GET', '/api/me', null, budi)).body;
   assert.deepEqual([meC.settings.delay_min, meC.settings.delay_max], [40, 60]);
