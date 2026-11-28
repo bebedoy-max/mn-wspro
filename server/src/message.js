@@ -84,7 +84,7 @@ export function renderMessage(template, vars = {}, rnd = Math.random) {
   for (let i = 0; i < 20 && /\{[^{}]*\}/.test(s); i++) {
     s = s.replace(/\{([^{}]*)\}/g, (_m, inner) => {
       if (inner.includes('|')) {
-        const opts = inner.split('|');
+        const opts = inner.split('|').map((o) => o.trim());
         return opts[Math.floor(rnd() * opts.length) % opts.length];
       }
       const key = inner.trim().toLowerCase();
@@ -93,4 +93,19 @@ export function renderMessage(template, vars = {}, rnd = Math.random) {
     });
   }
   return s.split(KEEP_OPEN).join('{').split(KEEP_CLOSE).join('}');
+}
+
+/**
+ * Placeholder {kata} di template yang bukan spintax dan bukan variabel yang dikenal.
+ * Contoh salah ketik: {HaloIHai} (huruf I, bukan garis |) akan dikosongkan saat dikirim.
+ */
+export function unknownPlaceholders(template, knownVars = []) {
+  const known = new Set(['nama', ...knownVars.map((k) => String(k).toLowerCase())]);
+  const out = new Set();
+  // Hanya placeholder terdalam tanpa '|' (variabel); spintax diperiksa terpisah.
+  for (const m of String(template ?? '').matchAll(/\{([^{}|]*)\}/g)) {
+    const key = m[1].trim().toLowerCase();
+    if (/^[a-z0-9_]+$/.test(key) && !known.has(key)) out.add(m[0]);
+  }
+  return [...out];
 }

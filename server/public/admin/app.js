@@ -93,6 +93,111 @@ loaders.dashboard = async () => {
       <td>${esc(r.campaign_name)}</td><td>${esc(r.phone)}</td><td>${badge(r.status)}</td><td class="muted">${esc(r.fail_reason || '')}</td></tr>`));
 };
 
+// ---------- Editor pesan: spintax & variabel ----------
+function insertAtCursor(ta, text) {
+  const start = ta.selectionStart ?? ta.value.length;
+  const end = ta.selectionEnd ?? start;
+  ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
+  ta.focus();
+  ta.selectionStart = ta.selectionEnd = start + text.length;
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/** Nama kolom variabel dari daftar nomor (judul CSV), selain kolom nomor. */
+function varsFromTargets(text) {
+  const first = String(text || '').split(/\r?\n/).map((l) => l.trim()).find(Boolean);
+  if (!first) return ['nama'];
+  const cols = first.split(/[,;\t|]/).map((c) => c.trim().replace(/^"(.*)"$/, '$1'));
+  if (cols.length > 1 && !/\d{6,}/.test(cols[0])) {
+    const vars = cols.map((c) => c.toLowerCase()).filter((c) => c && !/^(phone|nomor|no|hp|wa|number|telepon)$/.test(c) && /^[a-z0-9_]+$/.test(c));
+    return vars.length ? vars : ['nama'];
+  }
+  return ['nama'];
+}
+
+let spinTarget = null;
+function spinRow(value = '') {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `<input placeholder="Pilihan" maxlength="300"><button type="button" class="small ghost">Hapus</button>`;
+  row.querySelector('input').value = value;
+  row.querySelector('button').addEventListener('click', () => { row.remove(); updateSpinResult(); });
+  row.querySelector('input').addEventListener('input', updateSpinResult);
+  $('#spinOptions').appendChild(row);
+  return row;
+}
+function spinValues() {
+  return $$('#spinOptions input').map((i) => i.value.replace(/[{}|]/g, '').trim()).filter(Boolean);
+}
+function updateSpinResult() {
+  const v = spinValues();
+  $('#spinResult').textContent = v.length ? `{${v.join('|')}}` : '-';
+}
+function openSpin(ta) {
+  spinTarget = ta;
+  $('#spinOptions').innerHTML = '';
+  $('#spinErr').textContent = '';
+  const selected = ta.value.slice(ta.selectionStart, ta.selectionEnd).replace(/[{}|]/g, '').trim();
+  spinRow(selected);
+  spinRow();
+  updateSpinResult();
+  $('#spinDialog').showModal();
+  $('#spinOptions input').focus();
+}
+$('#spinAdd').addEventListener('click', () => spinRow().querySelector('input').focus());
+$('#spinInsert').addEventListener('click', () => {
+  const v = spinValues();
+  if (v.length < 2) { $('#spinErr').textContent = 'Isi minimal 2 pilihan.'; return; }
+  $('#spinDialog').close();
+  insertAtCursor(spinTarget, `{${v.join('|')}}`);
+});
+
+/** Tombol + Variasi, tombol variabel, dan Contoh hasil untuk satu kotak pesan. */
+function setupMsgTools(tools, ta, previewBox, context) {
+  let shown = null;
+  const render = () => {
+    const vars = context().vars || ['nama'];
+    // Gambar ulang hanya bila daftar variabel berubah (agar klik tombol tidak hilang).
+    if (shown === vars.join(',')) return;
+    shown = vars.join(',');
+    tools.innerHTML = `<button type="button" data-spin>+ Variasi (spintax)</button>
+      ${vars.map((v) => `<button type="button" class="var" data-var="${esc(v)}">{${esc(v)}}</button>`).join('')}
+      <button type="button" class="ghost" data-preview>Contoh hasil</button>`;
+  };
+  tools.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.hasAttribute('data-spin')) openSpin(ta);
+    else if (b.dataset.var) insertAtCursor(ta, `{${b.dataset.var}}`);
+    else if (b.hasAttribute('data-preview')) await showPreview(ta, previewBox, context);
+  });
+  tools.refresh = render;
+  render();
+}
+
+async function fetchPreview(message, context) {
+  const ctx = context();
+  return api('POST', '/admin/campaigns/preview', { message, targets: ctx.targets, campaign_id: ctx.campaignId });
+}
+
+async function showPreview(ta, box, context) {
+  try {
+    const r = await fetchPreview(ta.value, context);
+    box.classList.remove('hidden');
+    box.innerHTML = `<b>Contoh hasil pesan:</b><ol>${r.samples.map((x) => `<li>${esc(x) || '<i>(kosong)</i>'}</li>`).join('')}</ol>`
+      + (r.unknown.length ? `<p class="warn">⚠ ${r.unknown.map(esc).join(', ')} bukan variabel yang dikenal dan akan <b>dikosongkan</b>. Untuk variasi kata, pakai tombol <b>+ Variasi</b>.</p>` : '');
+  } catch (ex) {
+    alert(ex.message);
+  }
+}
+
+/** Sebelum menyimpan: konfirmasi bila ada placeholder yang tidak dikenal. */
+async function confirmMessage(message, context) {
+  const r = await fetchPreview(message, context);
+  if (!r.unknown.length) return true;
+  return confirm(`${r.unknown.join(', ')} bukan variabel yang dikenal dan akan dikosongkan saat dikirim (kemungkinan salah ketik spintax).\n\nTetap simpan?`);
+}
+
 // ---------- Kampanye ----------
 /** Kecilkan gambar (maks 1600 px) di browser agar hemat kuota blaster. Hasil: data URL. */
 async function prepareImage(file) {
@@ -130,8 +235,13 @@ $$('input[type=file][data-fill]').forEach((input) => input.addEventListener('cha
   const ta = input.form.elements[input.dataset.fill];
   const text = await file.text();
   ta.value = ta.value.trim() ? ta.value.trim() + '\n' + text : text;
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
   input.value = '';
 }));
+
+const newCtx = () => ({ targets: $('#campaignForm').targets.value, vars: varsFromTargets($('#campaignForm').targets.value) });
+setupMsgTools($('#newMsgTools'), $('#campaignForm').message, $('#newMsgPreview'), newCtx);
+$('#campaignForm').targets.addEventListener('input', () => $('#newMsgTools').refresh());
 
 $('#campaignForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -139,6 +249,7 @@ $('#campaignForm').addEventListener('submit', async (e) => {
   const err = $('[data-error]', f);
   err.textContent = '';
   try {
+    if (!(await confirmMessage(f.message.value, newCtx))) return;
     const r = await api('POST', '/admin/campaigns', {
       name: f.name.value, message: f.message.value, reward: Number(f.reward.value || 0), targets: f.targets.value,
     });
@@ -154,6 +265,8 @@ $('#campaignForm').addEventListener('submit', async (e) => {
     alert(importText(r.imported) + note);
     f.reset();
     $('.img-preview', f).classList.add('hidden');
+    $('#newMsgPreview').classList.add('hidden');
+    $('#newMsgTools').refresh();
     $('#newCampaign').open = false;
     loaders.campaigns();
   } catch (ex) {
@@ -232,14 +345,7 @@ $('#campaignList').addEventListener('click', async (e) => {
         alert(importText(await api('POST', `/admin/campaigns/${id}/targets`, { targets: text })));
         break;
       }
-      case 'edit': {
-        const message = prompt('Pesan:', c.message);
-        if (message === null) return;
-        const reward = prompt('Reward per pesan (Rp):', c.reward);
-        if (reward === null) return;
-        await api('PATCH', `/admin/campaigns/${id}`, { message, reward: Number(reward) });
-        break;
-      }
+      case 'edit': openEdit(c); return;
       case 'requeue':
         if (!confirm('Kembalikan nomor gagal & tanpa centang ke antrean? Nomor tanpa centang bisa menerima pesan dua kali.')) return;
         alert(`${(await api('POST', `/admin/campaigns/${id}/requeue`, { statuses: ['failed', 'unconfirmed'] })).requeued} nomor diantrekan ulang.`);
@@ -272,6 +378,39 @@ $('#campaignList').addEventListener('click', async (e) => {
     loaders.campaigns();
   } catch (ex) {
     alert(ex.message);
+  }
+});
+
+// ---------- Dialog ubah kampanye ----------
+let editCampaign = null;
+let editVars = ['nama'];
+const editCtx = () => ({ campaignId: editCampaign?.id, vars: editVars });
+setupMsgTools($('#editMsgTools'), $('#editMessage'), $('#editMsgPreview'), editCtx);
+async function openEdit(c) {
+  editCampaign = c;
+  $('#editTitle').textContent = `Ubah: ${c.name}`;
+  $('#editMessage').value = c.message;
+  $('#editReward').value = c.reward;
+  $('#editErr').textContent = '';
+  $('#editMsgPreview').classList.add('hidden');
+  editVars = ['nama'];
+  $('#editMsgTools').refresh();
+  $('#editDialog').showModal();
+  try {
+    editVars = (await fetchPreview('', editCtx)).variables;
+    $('#editMsgTools').refresh();
+  } catch { /* tetap pakai {nama} */ }
+}
+$('#editSave').addEventListener('click', async () => {
+  $('#editErr').textContent = '';
+  try {
+    const message = $('#editMessage').value;
+    if (!(await confirmMessage(message, editCtx))) return;
+    await api('PATCH', `/admin/campaigns/${editCampaign.id}`, { message, reward: Number($('#editReward').value || 0) });
+    $('#editDialog').close();
+    loaders.campaigns();
+  } catch (ex) {
+    $('#editErr').textContent = ex.message;
   }
 });
 

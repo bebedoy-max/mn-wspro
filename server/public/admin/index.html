@@ -47,11 +47,12 @@
           <summary>+ Kampanye baru</summary>
           <form id="campaignForm">
             <label>Nama <input name="name" maxlength="100" required></label>
-            <label>Pesan
-              <textarea name="message" rows="5" maxlength="4000" required
-                placeholder="{Halo|Hai} {nama}, ada promo spesial untuk kamu..."></textarea>
-            </label>
-            <p class="hint">Pakai <code>{nama}</code> (kolom dari daftar nomor) dan spintax <code>{Halo|Hai|Pagi}</code> agar tiap pesan berbeda.</p>
+            <label>Pesan</label>
+            <div class="msg-tools" id="newMsgTools"></div>
+            <textarea name="message" class="msg" rows="5" maxlength="4000" required
+              placeholder="Contoh: {Halo|Hai} {nama}, ada promo spesial untuk kamu..."></textarea>
+            <p class="hint">Pakai tombol <b>+ Variasi</b> agar tiap pesan sedikit berbeda (spintax), dan tombol variabel seperti <b>{nama}</b> untuk kolom dari daftar nomor. Cek dengan <b>Contoh hasil</b> sebelum menyimpan.</p>
+            <div class="msg-preview hidden" id="newMsgPreview"></div>
             <label>Gambar (opsional) <input name="image" type="file" accept="image/jpeg,image/png,image/webp" data-image-preview></label>
             <img class="img-preview hidden" alt="">
             <p class="hint">Bila diisi, pesan dikirim sebagai <b>gambar + caption</b> (teks di atas jadi caption, sebaiknya maks 1.000 karakter). Gambar otomatis dikecilkan maks 1600 px.</p>
@@ -209,6 +210,29 @@
       </select>
     </div>
     <div class="table-wrap"><table id="targetsTable"></table></div>
+  </dialog>
+
+  <dialog id="spinDialog">
+    <form method="dialog" class="dialog-head"><strong>Tambah variasi (spintax)</strong><button class="ghost">Tutup</button></form>
+    <p class="hint">Isi kata/kalimat pilihan. Setiap pesan akan memakai salah satunya secara acak.</p>
+    <div id="spinOptions"></div>
+    <div class="row" style="margin-top:8px">
+      <button type="button" class="ghost" id="spinAdd">+ Tambah pilihan</button>
+      <button type="button" id="spinInsert">Sisipkan ke pesan</button>
+    </div>
+    <p class="hint">Hasil: <code id="spinResult"></code></p>
+    <p class="error" id="spinErr"></p>
+  </dialog>
+
+  <dialog id="editDialog">
+    <form method="dialog" class="dialog-head"><strong id="editTitle">Ubah kampanye</strong><button class="ghost">Tutup</button></form>
+    <label>Pesan</label>
+    <div class="msg-tools" id="editMsgTools"></div>
+    <textarea id="editMessage" class="msg" rows="6" maxlength="4000"></textarea>
+    <div class="msg-preview hidden" id="editMsgPreview"></div>
+    <label>Reward per pesan (Rp) <input id="editReward" type="number" min="0" step="1"></label>
+    <div class="row"><button type="button" id="editSave">Simpan</button></div>
+    <p class="error" id="editErr"></p>
   </dialog>
 
   <input type="file" id="imagePicker" accept="image/jpeg,image/png,image/webp" hidden>

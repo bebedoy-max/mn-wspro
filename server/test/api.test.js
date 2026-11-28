@@ -346,3 +346,14 @@ test('unggah APK, info versi, dan unduhan /apk', { skip }, async () => {
   const v2 = (await call('GET', '/api/app/version')).body.release;
   assert.deepEqual([v2.version_code, v2.force_update], [106, false]);
 });
+
+test('pratinjau pesan spintax', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const r = (await call('POST', '/api/admin/campaigns/preview', {
+    message: '{Halo|Hai} {nama} dari {kota} {HaloIHai}', targets: 'nomor,nama,kota\n0811111111,Sari,Bandung',
+  }, T)).body;
+  assert.equal(r.samples.length, 3);
+  for (const x of r.samples) assert.match(x, /^(Halo|Hai) Sari dari Bandung $/);
+  assert.deepEqual(r.unknown, ['{HaloIHai}']);
+  assert.deepEqual(r.variables, ['nama', 'kota']);
+});

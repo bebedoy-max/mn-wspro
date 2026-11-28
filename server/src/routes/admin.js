@@ -5,7 +5,7 @@ import { HttpError, wrap } from '../errors.js';
 import {
   hashPassword, isStaff, requireAdmin, requireAuth, requireSuperAdmin, validateCredentials,
 } from '../auth.js';
-import { parseTargets } from '../message.js';
+import { parseTargets, renderMessage, unknownPlaceholders } from '../message.js';
 import { decodeImage } from '../media.js';
 import { getSettings, saveSettings } from '../settings.js';
 import { reportsRouter } from './reports.js';
@@ -102,6 +102,31 @@ const uniqueName = (err) => {
   if (err.code === '23505') throw new HttpError(409, 'Nama kampanye sudah dipakai');
   throw err;
 };
+
+// Pratinjau pesan: 3 contoh hasil spintax + variabel, dan placeholder yang tidak dikenal.
+// Body: { message, targets?: teks daftar nomor (baris pertama dipakai), campaign_id?: ambil variabel dari kampanye }.
+adminRouter.post('/campaigns/preview', wrap(async (req, res) => {
+  const message = String(req.body?.message ?? '');
+  const s = await getSettings();
+  let vars = {};
+  let known = [];
+  if (req.body?.targets) {
+    const first = parseTargets(String(req.body.targets).split(/\r?\n/).slice(0, 3).join('\n'), s.default_country).targets[0];
+    if (first) { vars = first.vars; known = Object.keys(first.vars); }
+  } else if (req.body?.campaign_id) {
+    const { rows } = await pool.query(
+      'select vars from targets where campaign_id = $1 order by id limit 1', [Number(req.body.campaign_id)],
+    );
+    if (rows[0]) { vars = rows[0].vars; known = Object.keys(rows[0].vars); }
+  }
+  if (!known.length) vars = { nama: 'Budi' }; // contoh bila daftar nomor belum diisi
+  const samples = [];
+  for (let i = 0; i < 6 && samples.length < 3; i++) {
+    const out = renderMessage(message, vars);
+    if (!samples.includes(out) || i >= 3) samples.push(out);
+  }
+  res.json({ samples, unknown: unknownPlaceholders(message, known), variables: ['nama', ...known.filter((k) => k !== 'nama')] });
+}));
 
 adminRouter.post('/campaigns', wrap(async (req, res) => {
   const input = campaignInput(req.body ?? {});

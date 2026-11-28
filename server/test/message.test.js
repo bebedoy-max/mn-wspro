@@ -39,3 +39,10 @@ test('normalizeSettings menjaga jarak minimal 15 dtk', () => {
   assert.equal(s.delay_max, 15);
   assert.equal(s.reward_on, 'sent');
 });
+
+test('spintax merapikan spasi & mendeteksi placeholder tidak dikenal', async () => {
+  const { unknownPlaceholders } = await import('../src/message.js');
+  assert.equal(renderMessage('{Halo | Hai} kak', {}, () => 0), 'Halo kak');
+  assert.deepEqual(unknownPlaceholders('{HaloIHai} {nama}, {Pagi|Siang} {kota}', ['kota']), ['{HaloIHai}']);
+  assert.deepEqual(unknownPlaceholders('{Halo|Hai} {nama}'), []);
+});

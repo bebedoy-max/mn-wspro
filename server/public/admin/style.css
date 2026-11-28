@@ -116,3 +116,15 @@ select.small { width: auto; padding: 4px 8px; font-size: 12px; }
 #providersCard { max-width: 720px; }
 #providerTable select { min-width: 112px; }
 #providerTable td { padding: 6px 8px; }
+
+/* Editor pesan: monospace agar garis | jelas berbeda dari huruf I. */
+textarea.msg, .campaign pre, #spinResult { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; font-size: 13px; }
+.msg-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.msg-tools button { padding: 5px 10px; font-size: 12px; }
+.msg-tools .var { background: var(--card2); color: var(--accent); border: 1px solid var(--line); font-weight: 500; }
+.msg-preview { background: var(--card2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin: 8px 0; }
+.msg-preview ol { margin: 4px 0; padding-left: 20px; }
+.msg-preview li { margin: 4px 0; white-space: pre-wrap; }
+.msg-preview .warn { color: var(--warn); }
+#spinOptions .row { margin-bottom: 6px; }
+#editDialog { width: min(640px, calc(100vw - 32px)); }
