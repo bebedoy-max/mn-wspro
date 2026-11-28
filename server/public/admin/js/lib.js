@@ -210,9 +210,9 @@ export const copyBtn = (text, label = 'Disalin') =>
 
 // ---------- Modal ----------
 /** Buka dialog modal; mengembalikan elemen dialog. Tombol [data-close] menutup. */
-export function modal(html, { wide = false, onClose } = {}) {
+export function modal(html, { wide = false, xwide = false, onClose } = {}) {
   const d = document.createElement('dialog');
-  d.className = `modal${wide ? ' wide' : ''}`;
+  d.className = `modal${wide ? ' wide' : ''}${xwide ? ' xwide' : ''}`;
   d.innerHTML = html;
   document.body.appendChild(d);
   d.addEventListener('click', (e) => {

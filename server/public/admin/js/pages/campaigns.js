@@ -27,6 +27,80 @@ function varsFromTargets(text) {
   return ['nama'];
 }
 
+/** Variabel baris pertama daftar nomor, untuk pratinjau (mis. {nama: 'Budi'}). */
+function firstTargetVars(text) {
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return { nama: 'Budi' };
+  const split = (l) => l.split(/[,;\t|]/).map((c) => c.trim().replace(/^"(.*)"$/, '$1'));
+  const first = split(lines[0]);
+  if (first.length > 1 && !/\d{6,}/.test(first[0])) {
+    const headers = first.map((h) => h.toLowerCase());
+    const row = lines[1] ? split(lines[1]) : [];
+    const out = {};
+    headers.forEach((h, i) => { if (!/^(phone|nomor|no|hp|wa|number|telepon)$/.test(h)) out[h] = row[i] ?? ''; });
+    return out;
+  }
+  return { nama: first[1] || 'Budi' };
+}
+
+/** Sama dengan renderMessage di server: spintax {a|b} dipilih acak (seed tetap), {variabel} diisi. */
+function renderLocal(template, vars, seed) {
+  let x = seed >>> 0;
+  const rnd = () => {
+    x = (x + 0x6d2b79f5) >>> 0;
+    let t = x;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const lower = {};
+  for (const [k, v] of Object.entries(vars || {})) lower[k.toLowerCase()] = v == null ? '' : String(v);
+  let s = String(template ?? '');
+  for (let i = 0; i < 20 && /\{[^{}]*\}/.test(s); i++) {
+    s = s.replace(/\{([^{}]*)\}/g, (_m, inner) => {
+      if (inner.includes('|')) { const o = inner.split('|').map((v) => v.trim()); return o[Math.floor(rnd() * o.length) % o.length]; }
+      const key = inner.trim().toLowerCase();
+      if (/^[a-z0-9_]+$/.test(key)) return lower[key] ?? '';
+      return `\u0000${inner}\u0001`;
+    });
+  }
+  return s.split('\u0000').join('{').split('\u0001').join('}');
+}
+
+/** Format WhatsApp sederhana: *tebal* _miring_ ~coret~ ```kode``` dan tautan. */
+function waFormat(text) {
+  return esc(text)
+    .replace(/```([\s\S]+?)```/g, '<code>$1</code>')
+    .replace(/(^|[\s(])\*(?!\s)([^*\n]+?)\*(?=[\s).,!?]|$)/g, '$1<b>$2</b>')
+    .replace(/(^|[\s(])_(?!\s)([^_\n]+?)_(?=[\s).,!?]|$)/g, '$1<i>$2</i>')
+    .replace(/(^|[\s(])~(?!\s)([^~\n]+?)~(?=[\s).,!?]|$)/g, '$1<s>$2</s>')
+    .replace(/(https?:\/\/[^\s<]+)/g, '<span class="wa-link">$1</span>');
+}
+
+/** Pratinjau WhatsApp langsung; panggil update() setiap pesan/variabel/gambar berubah. */
+function waPreview(root, getState) {
+  const box = $('.wa-preview', root);
+  let seed = Math.floor(Math.random() * 1e9);
+  const now = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  box.innerHTML = `<div class="wa-title"><i></i>Live preview WhatsApp</div>
+    <div class="wa-phone"><div class="wa-head"><span class="wa-ava">${icon('users')}</span><div><b data-wa-name>Budi</b><small>online</small></div>
+      <span class="wa-icons">${icon('phone')}</span></div>
+      <div class="wa-chat"><span class="wa-day">Hari ini</span><div class="wa-bubble" data-wa-bubble></div></div>
+      <div class="wa-input"><span>Ketik pesan</span><b>${icon('send')}</b></div></div>
+    <button type="button" class="ghost sm block" data-wa-shuffle>${icon('refresh')} Acak ulang variasi</button>`;
+  const update = () => {
+    const st = getState();
+    const text = renderLocal(st.message, st.vars, seed).trim();
+    $('[data-wa-name]', box).textContent = st.vars.nama || 'Penerima';
+    $('[data-wa-bubble]', box).innerHTML = `${st.image ? `<img src="${st.image}" alt="">` : ''}
+      <div class="wa-text">${text ? waFormat(text) : '<span class="wa-ph">Mulai ketik pesan untuk melihat preview...</span>'}</div>
+      <span class="wa-meta">${now()} <span class="wa-ticks">✓✓</span></span>`;
+  };
+  $('[data-wa-shuffle]', box).addEventListener('click', () => { seed = Math.floor(Math.random() * 1e9); update(); });
+  update();
+  return { update };
+}
+
 function openSpin(ta) {
   const selected = ta.value.slice(ta.selectionStart, ta.selectionEnd).replace(/[{}|]/g, '').trim();
   const d = modal(`${modalHead('Tambah variasi (spintax)', 'Setiap pesan memakai salah satu pilihan secara acak.')}
@@ -272,7 +346,7 @@ export default async function campaigns(el) {
 
 function newDialog(onDone) {
   const d = modal(`${modalHead('Kampanye baru', 'Disimpan sebagai draft; jalankan dari daftar kampanye.')}
-    <form class="modal-body" id="newForm">
+    <form class="modal-body with-preview" id="newForm"><div class="form-col">
       <label>Nama kampanye <input name="name" maxlength="100" required></label>
       <label>Pesan</label>
       <div class="msg-tools"></div>
@@ -287,18 +361,24 @@ function newDialog(onDone) {
       <label>Nomor target
         <textarea name="targets" rows="5" placeholder="081234567890,Budi&#10;6281298765432,Sari&#10;atau CSV dengan judul: nomor,nama,kota"></textarea></label>
       <label class="file">atau unggah CSV/TXT <input type="file" accept=".csv,.txt" data-file></label>
-      <p class="error" data-err></p>
+      <p class="error" data-err></p></div>
+      <aside class="wa-preview"></aside>
       <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="submit">Simpan draft</button></div>
-    </form>`, { wide: true });
+    </form>`, { wide: true, xwide: true });
   const f = $('#newForm', d);
   const ctx = () => ({ targets: f.targets.value, vars: varsFromTargets(f.targets.value) });
   const tools = messageTools(f, f.message, ctx);
-  f.targets.addEventListener('input', () => tools.refresh());
+  let imageUrl = '';
+  const preview = waPreview(f, () => ({ message: f.message.value, vars: firstTargetVars(f.targets.value), image: imageUrl }));
+  f.message.addEventListener('input', preview.update);
+  f.targets.addEventListener('input', () => { tools.refresh(); preview.update(); });
   readFileInto($('[data-file]', f), f.targets);
   f.image.addEventListener('change', () => {
     const img = $('.img-preview', f);
     img.classList.toggle('hidden', !f.image.files[0]);
-    if (f.image.files[0]) img.src = URL.createObjectURL(f.image.files[0]);
+    imageUrl = f.image.files[0] ? URL.createObjectURL(f.image.files[0]) : '';
+    if (imageUrl) img.src = imageUrl;
+    preview.update();
   });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -321,19 +401,29 @@ function newDialog(onDone) {
 
 async function editDialog(c, onDone) {
   const d = modal(`${modalHead(`Ubah: ${esc(c.name)}`)}
-    <div class="modal-body" id="editForm">
+    <div class="modal-body with-preview" id="editForm"><div class="form-col">
       <label>Pesan</label><div class="msg-tools"></div>
-      <textarea class="msg" rows="6" maxlength="4000" data-msg>${esc(c.message)}</textarea>
+      <textarea class="msg" rows="8" maxlength="4000" data-msg>${esc(c.message)}</textarea>
       <div class="msg-preview hidden"></div>
       <label>Reward per pesan (Rp) <input type="number" min="0" step="1" value="${Number(c.reward)}" data-reward></label>
-      <p class="error" data-err></p>
+      <p class="error" data-err></p></div>
+      <aside class="wa-preview"></aside>
     </div>
-    <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="button" data-save>Simpan</button></div>`, { wide: true });
+    <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="button" data-save>Simpan</button></div>`, { wide: true, xwide: true });
   const root = $('#editForm', d);
   let vars = ['nama'];
   const ctx = () => ({ campaignId: c.id, vars });
   const tools = messageTools(root, $('[data-msg]', d), ctx);
-  fetchPreview('', ctx()).then((r) => { vars = r.variables; tools.refresh(); }).catch(() => {});
+  let sampleVars = { nama: 'Budi' };
+  const preview = waPreview(root, () => ({ message: $('[data-msg]', d).value, vars: sampleVars, image: c.image_sha ? `/api/media/${c.image_sha}` : '' }));
+  $('[data-msg]', d).addEventListener('input', preview.update);
+  // Variabel & contoh isi diambil dari nomor pertama kampanye.
+  fetchPreview('', ctx()).then((r) => {
+    vars = r.variables;
+    if (r.sample_vars) sampleVars = r.sample_vars;
+    tools.refresh();
+    preview.update();
+  }).catch(() => {});
   $('[data-save]', d).addEventListener('click', async () => {
     try {
       const message = $('[data-msg]', d).value;

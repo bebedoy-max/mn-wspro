@@ -127,7 +127,10 @@ adminRouter.post('/campaigns/preview', wrap(async (req, res) => {
     const out = renderMessage(message, vars);
     if (!samples.includes(out) || i >= 3) samples.push(out);
   }
-  res.json({ samples, unknown: unknownPlaceholders(message, known), variables: ['nama', ...known.filter((k) => k !== 'nama')] });
+  res.json({
+    samples, unknown: unknownPlaceholders(message, known), variables: ['nama', ...known.filter((k) => k !== 'nama')],
+    sample_vars: known.length ? vars : null,
+  });
 }));
 
 adminRouter.post('/campaigns', wrap(async (req, res) => {
