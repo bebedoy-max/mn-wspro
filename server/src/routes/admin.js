@@ -1,0 +1,275 @@
+// API halaman admin.
+import { Router } from 'express';
+import { pool, tx } from '../db.js';
+import { HttpError, wrap } from '../errors.js';
+import { hashPassword, requireAdmin, requireAuth, validateCredentials } from '../auth.js';
+import { parseTargets } from '../message.js';
+import { getSettings, saveSettings } from '../settings.js';
+
+export const adminRouter = Router();
+adminRouter.use(requireAuth, requireAdmin);
+
+const idParam = (req) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) throw new HttpError(400, 'ID tidak valid');
+  return id;
+};
+
+const CAMPAIGN_STATS = `
+  select c.*,
+    count(t.id) as total,
+    count(t.id) filter (where t.status = 'pending') as pending,
+    count(t.id) filter (where t.status = 'claimed') as claimed,
+    count(t.id) filter (where t.status in ('sent', 'delivered', 'read')) as sent,
+    count(t.id) filter (where t.status in ('delivered', 'read')) as delivered,
+    count(t.id) filter (where t.status = 'read') as read,
+    count(t.id) filter (where t.status = 'unconfirmed') as unconfirmed,
+    count(t.id) filter (where t.status = 'failed') as failed,
+    count(t.id) filter (where t.status = 'invalid') as invalid
+  from campaigns c left join targets t on t.campaign_id = c.id`;
+
+adminRouter.get('/summary', wrap(async (_req, res) => {
+  const { rows } = await pool.query(`
+    with day as (select (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta') as start)
+    select
+      (select count(*) from campaigns where status = 'running') as campaigns_running,
+      (select count(*) from targets t join campaigns c on c.id = t.campaign_id
+         where c.status = 'running' and t.status = 'pending') as queue,
+      (select count(*) from users where role = 'blaster') as blasters,
+      (select count(*) from users where role = 'blaster' and last_claim_at > now() - interval '2 minutes') as blasters_active,
+      (select count(*) from targets, day where sent_at >= day.start) as sent_today,
+      (select count(*) from targets, day where delivered_at >= day.start) as delivered_today,
+      (select coalesce(sum(amount), 0)::numeric from reward_ledger, day where created_at >= day.start) as reward_today,
+      (select count(*) from withdrawals where status = 'pending') as withdrawals_pending`);
+  const { rows: recent } = await pool.query(`
+    select t.id, t.phone, t.status, t.sent_at, t.claimed_at, t.fail_reason, u.username, c.name as campaign_name
+    from targets t join campaigns c on c.id = t.campaign_id
+    left join users u on u.id = t.claimed_by
+    where t.claimed_at is not null
+    order by coalesce(t.sent_at, t.claimed_at) desc limit 30`);
+  res.json({ ...rows[0], recent });
+}));
+
+// ---------- Kampanye ----------
+adminRouter.get('/campaigns', wrap(async (_req, res) => {
+  const { rows } = await pool.query(`${CAMPAIGN_STATS} group by c.id order by c.id desc`);
+  res.json({ items: rows });
+}));
+
+function campaignInput(body, partial = false) {
+  const out = {};
+  if (!partial || body.name !== undefined) {
+    out.name = String(body.name ?? '').trim();
+    if (!out.name || out.name.length > 100) throw new HttpError(400, 'Nama kampanye wajib (maks 100 karakter)');
+  }
+  if (!partial || body.message !== undefined) {
+    out.message = String(body.message ?? '').trim();
+    if (!out.message || out.message.length > 4000) throw new HttpError(400, 'Pesan wajib (maks 4000 karakter)');
+  }
+  if (!partial || body.reward !== undefined) {
+    out.reward = Number(body.reward ?? 0);
+    if (!Number.isFinite(out.reward) || out.reward < 0) throw new HttpError(400, 'Reward tidak valid');
+  }
+  return out;
+}
+
+async function insertTargets(c, campaignId, text) {
+  const s = await getSettings(c);
+  const { targets, invalid, duplicates } = parseTargets(text, s.default_country);
+  let added = 0;
+  for (let i = 0; i < targets.length; i += 500) {
+    const chunk = targets.slice(i, i + 500);
+    const r = await c.query(
+      `insert into targets (campaign_id, phone, vars)
+       select $1, x.phone, x.vars from jsonb_to_recordset($2::jsonb) as x(phone text, vars jsonb)
+       on conflict (campaign_id, phone) do nothing`,
+      [campaignId, JSON.stringify(chunk)],
+    );
+    added += r.rowCount;
+  }
+  return { added, invalid: invalid.length, invalid_samples: invalid.slice(0, 5), duplicates: duplicates + (targets.length - added) };
+}
+
+const uniqueName = (err) => {
+  if (err.code === '23505') throw new HttpError(409, 'Nama kampanye sudah dipakai');
+  throw err;
+};
+
+adminRouter.post('/campaigns', wrap(async (req, res) => {
+  const input = campaignInput(req.body ?? {});
+  const result = await tx(async (c) => {
+    const { rows } = await c.query(
+      `insert into campaigns (name, message, reward) values ($1, $2, $3) returning *`,
+      [input.name, input.message, input.reward],
+    ).catch(uniqueName);
+    const imported = req.body?.targets ? await insertTargets(c, rows[0].id, req.body.targets) : { added: 0 };
+    return { campaign: rows[0], imported };
+  });
+  res.status(201).json(result);
+}));
+
+adminRouter.patch('/campaigns/:id', wrap(async (req, res) => {
+  const id = idParam(req);
+  const input = campaignInput(req.body ?? {}, true);
+  const sets = [];
+  const vals = [id];
+  for (const [k, v] of Object.entries(input)) {
+    vals.push(v);
+    sets.push(`${k} = $${vals.length}`);
+  }
+  if (!sets.length) throw new HttpError(400, 'Tidak ada perubahan');
+  const { rows } = await pool.query(
+    `update campaigns set ${sets.join(', ')}, updated_at = now() where id = $1 returning *`, vals,
+  ).catch(uniqueName);
+  if (!rows[0]) throw new HttpError(404, 'Kampanye tidak ditemukan');
+  res.json({ campaign: rows[0] });
+}));
+
+adminRouter.post('/campaigns/:id/targets', wrap(async (req, res) => {
+  const id = idParam(req);
+  const result = await tx(async (c) => {
+    const { rows } = await c.query('select id, status from campaigns where id = $1 for update', [id]);
+    if (!rows[0]) throw new HttpError(404, 'Kampanye tidak ditemukan');
+    const imported = await insertTargets(c, id, req.body?.targets);
+    if (rows[0].status === 'completed' && imported.added > 0) {
+      await c.query(`update campaigns set status = 'paused', updated_at = now() where id = $1`, [id]);
+    }
+    return imported;
+  });
+  res.json(result);
+}));
+
+adminRouter.post('/campaigns/:id/status', wrap(async (req, res) => {
+  const id = idParam(req);
+  const status = req.body?.status;
+  if (!['running', 'paused'].includes(status)) throw new HttpError(400, 'Status harus running atau paused');
+  const { rows } = await pool.query(
+    `update campaigns set status = $2, updated_at = now() where id = $1 returning *`, [id, status],
+  );
+  if (!rows[0]) throw new HttpError(404, 'Kampanye tidak ditemukan');
+  if (status === 'running') {
+    // Kampanye tanpa sisa antrean langsung selesai.
+    await pool.query(
+      `update campaigns set status = 'completed', updated_at = now()
+       where id = $1 and not exists (select 1 from targets where campaign_id = $1 and status in ('pending', 'claimed'))`,
+      [id],
+    );
+  }
+  res.json({ ok: true });
+}));
+
+adminRouter.post('/campaigns/:id/requeue', wrap(async (req, res) => {
+  const id = idParam(req);
+  const kinds = (Array.isArray(req.body?.statuses) ? req.body.statuses : ['failed'])
+    .filter((k) => ['failed', 'unconfirmed'].includes(k));
+  if (!kinds.length) throw new HttpError(400, 'Pilih status yang diantrekan ulang');
+  const r = await pool.query(
+    `update targets set status = 'pending', claimed_by = null, claimed_at = null, attempts = 0, fail_reason = null
+     where campaign_id = $1 and status = any($2::text[])`,
+    [id, kinds],
+  );
+  res.json({ requeued: r.rowCount });
+}));
+
+adminRouter.delete('/campaigns/:id', wrap(async (req, res) => {
+  const id = idParam(req);
+  const { rows } = await pool.query(
+    `select exists (select 1 from reward_ledger r join targets t on t.id = r.target_id where t.campaign_id = $1) as paid`,
+    [id],
+  );
+  if (rows[0].paid) throw new HttpError(409, 'Kampanye sudah memberi reward; jeda saja, jangan dihapus');
+  const r = await pool.query('delete from campaigns where id = $1', [id]);
+  if (!r.rowCount) throw new HttpError(404, 'Kampanye tidak ditemukan');
+  res.json({ ok: true });
+}));
+
+adminRouter.get('/campaigns/:id/targets', wrap(async (req, res) => {
+  const id = idParam(req);
+  const status = String(req.query.status || '');
+  const { rows } = await pool.query(
+    `select t.id, t.phone, t.status, t.attempts, t.sent_at, t.delivered_at, t.fail_reason, u.username
+     from targets t left join users u on u.id = t.claimed_by
+     where t.campaign_id = $1 and ($2 = '' or t.status = $2)
+     order by t.id limit 500`,
+    [id, status],
+  );
+  res.json({ items: rows });
+}));
+
+// ---------- Pengguna ----------
+adminRouter.get('/users', wrap(async (_req, res) => {
+  const { rows } = await pool.query(`
+    select u.id, u.username, u.role, u.active, u.last_claim_at, u.last_seen_at, u.created_at,
+      coalesce(e.earned, 0)::numeric as earned,
+      coalesce(e.earned, 0) - coalesce(w.withdrawn, 0) as balance,
+      coalesce(s.sent, 0) as sent
+    from users u
+    left join (select user_id, sum(amount) as earned from reward_ledger group by user_id) e on e.user_id = u.id
+    left join (select user_id, sum(amount) as withdrawn from withdrawals
+               where status in ('pending', 'approved') group by user_id) w on w.user_id = u.id
+    left join (select claimed_by, count(*) as sent from targets where sent_at is not null group by claimed_by) s
+      on s.claimed_by = u.id
+    order by u.id`);
+  res.json({ items: rows });
+}));
+
+adminRouter.post('/users', wrap(async (req, res) => {
+  const { username, password } = validateCredentials(req.body?.username, req.body?.password);
+  const role = req.body?.role === 'admin' ? 'admin' : 'blaster';
+  try {
+    const { rows } = await pool.query(
+      `insert into users (username, password_hash, role) values ($1, $2, $3) returning id, username, role, active`,
+      [username, await hashPassword(password), role],
+    );
+    res.status(201).json({ user: rows[0] });
+  } catch (err) {
+    if (err.code === '23505') throw new HttpError(409, 'Username sudah dipakai');
+    throw err;
+  }
+}));
+
+adminRouter.patch('/users/:id', wrap(async (req, res) => {
+  const id = idParam(req);
+  if (id === req.user.id && req.body?.active === false) throw new HttpError(400, 'Tidak bisa menonaktifkan akun sendiri');
+  if (req.body?.active !== undefined) {
+    await pool.query('update users set active = $2 where id = $1', [id, !!req.body.active]);
+  }
+  if (req.body?.password) {
+    const { password } = validateCredentials('placeholder', req.body.password);
+    await pool.query('update users set password_hash = $2 where id = $1', [id, await hashPassword(password)]);
+  }
+  res.json({ ok: true });
+}));
+
+// ---------- Penarikan ----------
+adminRouter.get('/withdrawals', wrap(async (req, res) => {
+  const status = String(req.query.status || '');
+  const { rows } = await pool.query(
+    `select w.*, u.username from withdrawals w join users u on u.id = w.user_id
+     where ($1 = '' or w.status = $1) order by w.created_at desc limit 200`,
+    [status],
+  );
+  res.json({ items: rows });
+}));
+
+adminRouter.post('/withdrawals/:id', wrap(async (req, res) => {
+  const id = idParam(req);
+  const status = req.body?.status;
+  if (!['approved', 'rejected'].includes(status)) throw new HttpError(400, 'Status harus approved atau rejected');
+  const { rows } = await pool.query(
+    `update withdrawals set status = $2, note = $3, processed_at = now()
+     where id = $1 and status = 'pending' returning *`,
+    [id, status, req.body?.note ? String(req.body.note).slice(0, 200) : null],
+  );
+  if (!rows[0]) throw new HttpError(409, 'Penarikan tidak ditemukan atau sudah diproses');
+  res.json({ withdrawal: rows[0] });
+}));
+
+// ---------- Pengaturan ----------
+adminRouter.get('/settings', wrap(async (_req, res) => {
+  res.json({ settings: await getSettings() });
+}));
+
+adminRouter.put('/settings', wrap(async (req, res) => {
+  res.json({ settings: await saveSettings(req.body ?? {}) });
+}));

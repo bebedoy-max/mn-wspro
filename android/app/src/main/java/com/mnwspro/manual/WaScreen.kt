@@ -1,0 +1,136 @@
+package com.mnwspro.manual
+
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
+
+/** Tingkat centang pesan di WhatsApp. */
+enum class Tick(val rank: Int, val apiStatus: String?) {
+    PENDING(0, null),   // ikon jam: belum keluar dari HP
+    SENT(1, "sent"),    // centang 1
+    DELIVERED(2, "delivered"), // centang 2
+    READ(3, "read"),    // centang 2 biru
+}
+
+/**
+ * Membaca dan menekan elemen layar WhatsApp lewat pohon aksesibilitas.
+ * ID elemen WhatsApp bisa berubah antar versi, jadi setiap pencarian punya cadangan
+ * berdasarkan deskripsi teks (beberapa bahasa).
+ */
+class WaScreen(private val pkg: String) {
+
+    fun findSendButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        byId(root, "send").firstOrNull { it.isVisibleToUser }?.let { return it }
+        return findFirst(root) { n ->
+            val d = n.contentDescription?.toString()?.trim()?.lowercase() ?: return@findFirst false
+            d in SEND_WORDS && n.isVisibleToUser
+        }
+    }
+
+    /** Pesan galat WhatsApp: nomor tidak valid / tidak terdaftar. */
+    fun findInvalidNumberText(root: AccessibilityNodeInfo): String? {
+        var found: String? = null
+        walk(root) { n ->
+            val t = n.text?.toString() ?: return@walk true
+            val low = t.lowercase()
+            if (INVALID_WORDS.any { low.contains(it) }) {
+                found = t
+                false
+            } else {
+                true
+            }
+        }
+        return found
+    }
+
+    fun dismissDialog(root: AccessibilityNodeInfo) {
+        val ok = root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull()
+            ?: findFirst(root) { n ->
+                val t = n.text?.toString()?.trim()?.lowercase()
+                t != null && t in OK_WORDS
+            }
+        ok?.let { click(it) }
+    }
+
+    /** Status centang dari pesan keluar paling bawah (pesan yang baru dikirim). */
+    fun lastOutgoingTick(root: AccessibilityNodeInfo): Tick? {
+        val candidates = byId(root, "status").toMutableList()
+        if (candidates.isEmpty()) {
+            walk(root) { n ->
+                if (tickFromDescription(n.contentDescription?.toString()) != null) candidates.add(n)
+                true
+            }
+        }
+        val rect = Rect()
+        val last = candidates.maxByOrNull { n -> n.getBoundsInScreen(rect); rect.bottom } ?: return null
+        return tickFromDescription(last.contentDescription?.toString())
+    }
+
+    fun click(node: AccessibilityNodeInfo): Boolean {
+        var n: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (n != null && depth < 6) {
+            if (n.isClickable && n.isEnabled) return n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            n = n.parent
+            depth++
+        }
+        return false
+    }
+
+    private fun byId(root: AccessibilityNodeInfo, id: String): List<AccessibilityNodeInfo> =
+        root.findAccessibilityNodeInfosByViewId("$pkg:id/$id") ?: emptyList()
+
+    private fun findFirst(root: AccessibilityNodeInfo, pred: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        var found: AccessibilityNodeInfo? = null
+        walk(root) { n ->
+            if (pred(n)) {
+                found = n
+                false
+            } else {
+                true
+            }
+        }
+        return found
+    }
+
+    /** Telusuri pohon; berhenti saat [visit] mengembalikan false. */
+    private fun walk(root: AccessibilityNodeInfo, visit: (AccessibilityNodeInfo) -> Boolean) {
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.addLast(root)
+        var seen = 0
+        while (stack.isNotEmpty() && seen < 3000) {
+            val n = stack.removeLast()
+            seen++
+            if (!visit(n)) return
+            for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let { stack.addLast(it) }
+        }
+    }
+
+    companion object {
+        private val SEND_WORDS = setOf("send", "kirim", "enviar", "envoyer", "senden", "भेजें")
+        private val OK_WORDS = setOf("ok", "oke", "baik", "aceptar")
+        private val INVALID_WORDS = listOf(
+            "invalid", "tidak valid", "isn't on whatsapp", "is not on whatsapp", "not on whatsapp",
+            "tidak ada di whatsapp", "tidak terdaftar di whatsapp", "tidak menggunakan whatsapp",
+            "no está en whatsapp", "no es válido",
+        )
+
+        // Urutan penting: periksa "dibaca" sebelum "terkirim", dst.
+        private val READ_WORDS = listOf("read", "dibaca", "leído", "lida", "lu", "gelesen", "पढ़ा")
+        private val DELIVERED_WORDS = listOf("delivered", "diterima", "entregado", "entregue", "distribué", "zugestellt", "डिलीवर")
+        private val SENT_WORDS = listOf("sent", "terkirim", "enviado", "envoyé", "gesendet", "भेजा")
+        private val PENDING_WORDS = listOf("pending", "tertunda", "menunggu", "pendiente", "pendente", "en attente")
+
+        fun tickFromDescription(desc: String?): Tick? {
+            val d = desc?.trim()?.lowercase() ?: return null
+            if (d.isEmpty()) return null
+            fun has(words: List<String>) = words.any { w -> d == w || d.split(' ', ',', '.').contains(w) }
+            return when {
+                has(READ_WORDS) -> Tick.READ
+                has(DELIVERED_WORDS) -> Tick.DELIVERED
+                has(SENT_WORDS) -> Tick.SENT
+                has(PENDING_WORDS) -> Tick.PENDING
+                else -> null
+            }
+        }
+    }
+}

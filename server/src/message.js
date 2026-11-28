@@ -1,0 +1,96 @@
+/**
+ * Ubah nomor ke format internasional tanpa "+": 0812... -> 62812...
+ * Mengembalikan null bila panjangnya tidak masuk akal.
+ */
+export function normalizePhone(raw, defaultCountry = '62') {
+  let d = String(raw ?? '').replace(/\D/g, '');
+  if (!d) return null;
+  if (d.startsWith('00')) d = d.slice(2);
+  else if (d.startsWith('0')) d = defaultCountry + d.slice(1);
+  else if (defaultCountry === '62' && d.startsWith('8') && d.length >= 9 && d.length <= 13) d = '62' + d;
+  if (d.length < 8 || d.length > 15) return null;
+  return d;
+}
+
+function splitCsvLine(line) {
+  return line.split(/[,;\t|]/).map((c) => c.trim().replace(/^"(.*)"$/, '$1'));
+}
+
+/**
+ * Baca daftar target dari teks: satu baris per nomor.
+ *   6281234567890
+ *   081234567890,Budi
+ * Atau CSV dengan baris judul, misal "phone,nama,kota" -> {nama} dan {kota} bisa dipakai di pesan.
+ */
+export function parseTargets(text, defaultCountry = '62') {
+  const lines = String(text ?? '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (!lines.length) return { targets: [], invalid: [], duplicates: 0 };
+
+  let headers = null;
+  const first = splitCsvLine(lines[0]);
+  if (first.length > 1 && !/\d{6,}/.test(first[0])) {
+    headers = first.map((h) => h.toLowerCase());
+    lines.shift();
+  }
+  const phoneCol = headers
+    ? Math.max(0, headers.findIndex((h) => /^(phone|nomor|no|hp|wa|number|telepon)$/.test(h)))
+    : 0;
+
+  const seen = new Set();
+  const targets = [];
+  const invalid = [];
+  let duplicates = 0;
+  for (const line of lines) {
+    const cols = splitCsvLine(line);
+    const phone = normalizePhone(cols[phoneCol], defaultCountry);
+    if (!phone) {
+      invalid.push(line);
+      continue;
+    }
+    if (seen.has(phone)) {
+      duplicates++;
+      continue;
+    }
+    seen.add(phone);
+    const vars = {};
+    if (headers) {
+      headers.forEach((h, i) => {
+        if (i !== phoneCol && h && cols[i] !== undefined) vars[h] = cols[i];
+      });
+    } else if (cols[1]) {
+      vars.nama = cols[1];
+    }
+    targets.push({ phone, vars });
+  }
+  return { targets, invalid, duplicates };
+}
+
+/**
+ * Isi template pesan:
+ *   {nama}            -> variabel dari daftar target (kosong bila tidak ada)
+ *   {Halo|Hai|Pagi}   -> spintax, dipilih acak agar tiap pesan sedikit berbeda
+ * Spintax boleh bersarang: {Halo|{Hai|Hei}}.
+ */
+export function renderMessage(template, vars = {}, rnd = Math.random) {
+  const lower = {};
+  for (const [k, v] of Object.entries(vars || {})) lower[k.toLowerCase()] = v == null ? '' : String(v);
+
+  const KEEP_OPEN = '\u0000';
+  const KEEP_CLOSE = '\u0001';
+  let s = String(template ?? '');
+  for (let i = 0; i < 20 && /\{[^{}]*\}/.test(s); i++) {
+    s = s.replace(/\{([^{}]*)\}/g, (_m, inner) => {
+      if (inner.includes('|')) {
+        const opts = inner.split('|');
+        return opts[Math.floor(rnd() * opts.length) % opts.length];
+      }
+      const key = inner.trim().toLowerCase();
+      if (/^[a-z0-9_]+$/.test(key)) return lower[key] ?? '';
+      return KEEP_OPEN + inner + KEEP_CLOSE; // bukan variabel/spintax: biarkan apa adanya
+    });
+  }
+  return s.split(KEEP_OPEN).join('{').split(KEEP_CLOSE).join('}');
+}

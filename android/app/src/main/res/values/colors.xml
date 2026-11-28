@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Palet "Kaset Teal" = tema bawaan WS Pro web (src/lib/app-theme-palettes.json). -->
+<resources>
+    <color name="bg">#0a2623</color>
+    <color name="surface">#0f3531</color>
+    <color name="surface2">#134440</color>
+    <color name="border">#2a7a70</color>
+    <color name="text">#e8fffb</color>
+    <color name="muted">#8fc9bf</color>
+    <color name="brand">#f2b33d</color>
+    <color name="on_brand">#1c1604</color>
+    <color name="accent">#7fe0cf</color>
+    <color name="hero1">#0f4c47</color>
+    <color name="hero2">#0a2623</color>
+    <color name="nav">#0f2f2b</color>
+    <color name="ok">#4fe0a0</color>
+    <color name="warn">#f2b94b</color>
+    <color name="danger">#ff6b8a</color>
+    <color name="on_danger">#2a0a14</color>
+</resources>

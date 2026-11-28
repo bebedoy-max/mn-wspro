@@ -1,0 +1,380 @@
+package com.mnwspro.manual
+
+import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+import kotlin.random.Random
+
+/**
+ * Inti otomatisasi. Layanan aksesibilitas dipakai karena:
+ *  1. hanya layanan inilah yang boleh membaca & menekan tombol di aplikasi WhatsApp, dan
+ *  2. Android mengizinkannya membuka aplikasi lain dari latar belakang.
+ *
+ * Siklus per pesan: ambil tugas -> buka chat WhatsApp berisi pesan -> tekan Kirim ->
+ * pantau centang selama jeda acak (min-maks dari server, minimal 15 dtk) -> lapor -> ulangi.
+ */
+class BlastAccessibilityService : AccessibilityService() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var job: Job? = null
+    private lateinit var prefs: Prefs
+    private lateinit var api: Api
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    private val stopReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            stopBlast()
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        prefs = Prefs(this)
+        api = Api(prefs)
+        Engine.service = this
+        createChannel()
+        ContextCompat.registerReceiver(
+            this, stopReceiver, IntentFilter(ACTION_STOP), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Layar dibaca dengan polling di dalam siklus, jadi event tidak perlu diproses.
+    }
+
+    override fun onInterrupt() {}
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        stopBlast()
+        Engine.service = null
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        stopBlast()
+        Engine.service = null
+        runCatching { unregisterReceiver(stopReceiver) }
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    fun startBlast() {
+        if (job?.isActive == true) return
+        job = scope.launch { runLoop() }
+    }
+
+    fun stopBlast() {
+        job?.cancel()
+        job = null
+    }
+
+    // ---------------------------------------------------------------- siklus utama
+
+    private suspend fun runLoop() {
+        Engine.update { it.copy(running = true, sent = 0, delivered = 0, failed = 0, reward = 0.0) }
+        Engine.status("Blast dimulai")
+        acquireWakeLock()
+        notify("Blast berjalan")
+        var unconfirmedStreak = 0
+        var me: Me? = null
+        var tasksSinceRefresh = 0
+        try {
+            while (coroutineContext.isActive) {
+                if (me == null || tasksSinceRefresh >= 10) {
+                    me = try {
+                        api.me()
+                    } catch (e: ApiException) {
+                        if (e.code == 401 || e.code == 403) {
+                            Engine.status("Berhenti: ${e.message}")
+                            break
+                        }
+                        Engine.status("Server: ${e.message}. Coba lagi 15 dtk")
+                        countdown(15)
+                        continue
+                    }
+                    tasksSinceRefresh = 0
+                }
+                val settings = me!!
+
+                val claim = try {
+                    api.claim()
+                } catch (e: ApiException) {
+                    if (e.code == 401 || e.code == 403) {
+                        Engine.status("Berhenti: ${e.message}")
+                        break
+                    }
+                    Engine.status("Server: ${e.message}. Coba lagi 15 dtk")
+                    countdown(15)
+                    continue
+                }
+
+                when (claim) {
+                    is Claim.Wait -> countdown(claim.seconds, "Menunggu jeda kirim")
+                    is Claim.None -> {
+                        Engine.status("Belum ada kampanye berjalan. Cek lagi 30 dtk")
+                        notify("Menunggu kampanye")
+                        countdown(30)
+                        me = null // segarkan pengaturan saat kampanye muncul
+                    }
+                    is Claim.Got -> {
+                        tasksSinceRefresh++
+                        val outcome = sendOne(claim.task, settings)
+                        if (outcome == Outcome.UNCONFIRMED) unconfirmedStreak++ else if (outcome == Outcome.SENT) unconfirmedStreak = 0
+                        if (outcome == Outcome.NO_WHATSAPP) break
+                        if (unconfirmedStreak >= settings.maxUnconfirmedStreak) {
+                            Engine.status(
+                                "Berhenti: $unconfirmedStreak pesan beruntun tanpa centang. " +
+                                    "Periksa internet / akun WhatsApp Anda.",
+                            )
+                            break
+                        }
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            Engine.status("Blast dihentikan")
+        } catch (e: Exception) {
+            Engine.status("Berhenti karena galat: ${e.message}")
+        } finally {
+            withContext(NonCancellable) {
+                releaseWakeLock()
+                Engine.update { it.copy(running = false, countdown = 0) }
+                cancelNotification()
+                bringAppToFront()
+            }
+        }
+    }
+
+    private enum class Outcome { SENT, UNCONFIRMED, FAILED, INVALID, NO_WHATSAPP }
+
+    private suspend fun sendOne(task: Task, me: Me): Outcome {
+        val pkg = prefs.waPackage
+        val screen = WaScreen(pkg)
+        Engine.status("[${task.campaignName}] membuka chat ${task.phone}")
+        notify("Mengirim ke ${task.phone}")
+
+        try {
+            openChat(pkg, task)
+        } catch (e: ActivityNotFoundException) {
+            Engine.status("Berhenti: aplikasi WhatsApp tidak ditemukan")
+            report(task, "failed", "WhatsApp tidak terpasang")
+            return Outcome.NO_WHATSAPP
+        }
+
+        // 1) Tunggu chat terbuka lalu tekan Kirim (maks 25 dtk).
+        var clicked = false
+        var invalidText: String? = null
+        val openDeadline = SystemClock.elapsedRealtime() + 25_000
+        while (SystemClock.elapsedRealtime() < openDeadline) {
+            delay(700)
+            val root = waRoot(pkg) ?: continue
+            screen.findInvalidNumberText(root)?.let {
+                invalidText = it
+                screen.dismissDialog(root)
+                return@let
+            }
+            if (invalidText != null) break
+            val send = screen.findSendButton(root) ?: continue
+            delay(Random.nextLong(500, 1500)) // jeda kecil seperti manusia
+            if (screen.click(send)) {
+                clicked = true
+                break
+            }
+        }
+
+        if (invalidText != null) {
+            Engine.status("${task.phone} tidak terdaftar di WhatsApp")
+            Engine.update { it.copy(failed = it.failed + 1) }
+            report(task, "invalid", invalidText?.take(120))
+            return Outcome.INVALID
+        }
+        if (!clicked) {
+            Engine.status("${task.phone}: tombol Kirim tidak ditemukan")
+            Engine.update { it.copy(failed = it.failed + 1) }
+            report(task, "failed", "Tombol kirim tidak ditemukan")
+            return Outcome.FAILED
+        }
+
+        // 2) Pantau centang selama jeda acak sebelum pesan berikutnya.
+        val minS = me.delayMin.coerceAtLeast(Api.MIN_DELAY_SECONDS)
+        val maxS = me.delayMax.coerceAtLeast(minS)
+        val waitMs = Random.nextLong(minS * 1000L, maxS * 1000L + 1)
+        val end = SystemClock.elapsedRealtime() + waitMs
+        var best: Tick? = null
+        Engine.status("Terkirim ke ${task.phone}, memantau centang (jeda ${waitMs / 1000} dtk)")
+        while (true) {
+            val left = end - SystemClock.elapsedRealtime()
+            if (left <= 0) break
+            val tick = waRoot(pkg)?.let { screen.lastOutgoingTick(it) }
+            if (tick != null && (best == null || tick.rank > best.rank)) {
+                val first = best == null || best.rank < Tick.SENT.rank
+                best = tick
+                tick.apiStatus?.let { status ->
+                    val r = report(task, status)
+                    if (first && tick.rank >= Tick.SENT.rank) Engine.update { it.copy(sent = it.sent + 1) }
+                    if (tick.rank >= Tick.DELIVERED.rank && r?.status in setOf("delivered", "read")) {
+                        Engine.update { it.copy(delivered = it.delivered + 1) }
+                    }
+                    if ((r?.rewarded ?: 0.0) > 0) Engine.update { it.copy(reward = it.reward + r!!.rewarded) }
+                }
+            }
+            Engine.update { it.copy(countdown = ((left + 999) / 1000).toInt()) }
+            delay(1000)
+        }
+        Engine.update { it.copy(countdown = 0) }
+
+        return if (best != null && best.rank >= Tick.SENT.rank) {
+            Engine.status("${task.phone}: ${tickLabel(best)}")
+            Outcome.SENT
+        } else {
+            val why = if (best == Tick.PENDING) "Masih ikon jam (tertunda)" else "Centang tidak terbaca"
+            Engine.status("${task.phone}: $why")
+            Engine.update { it.copy(failed = it.failed + 1) }
+            report(task, "unconfirmed", why)
+            Outcome.UNCONFIRMED
+        }
+    }
+
+    private fun tickLabel(t: Tick) = when (t) {
+        Tick.READ -> "dibaca (centang biru)"
+        Tick.DELIVERED -> "centang 2"
+        Tick.SENT -> "centang 1"
+        Tick.PENDING -> "tertunda"
+    }
+
+    private fun openChat(pkg: String, task: Task) {
+        val uri = Uri.parse("https://api.whatsapp.com/send?phone=${task.phone}&text=${Uri.encode(task.message)}")
+        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+            setPackage(pkg)
+            // Bersihkan tumpukan WhatsApp agar setiap pesan membuka chat baru yang bersih.
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+        startActivity(intent)
+    }
+
+    /** Akar layar WhatsApp yang sedang tampil, atau null bila yang tampil aplikasi lain. */
+    private fun waRoot(pkg: String): AccessibilityNodeInfo? {
+        rootInActiveWindow?.let { if (it.packageName?.toString() == pkg) return it }
+        return windows.firstNotNullOfOrNull { w -> w.root?.takeIf { it.packageName?.toString() == pkg } }
+    }
+
+    /** Lapor ke server, coba ulang sampai 3 kali bila jaringan bermasalah. */
+    private suspend fun report(task: Task, status: String, reason: String? = null): ReportResult? {
+        repeat(3) { attempt ->
+            try {
+                return api.report(task.id, status, reason)
+            } catch (e: ApiException) {
+                if (e.code in 400..499) {
+                    Engine.status("Lapor $status ditolak: ${e.message}")
+                    return null
+                }
+                if (attempt < 2) delay(2000L * (attempt + 1))
+            }
+        }
+        Engine.status("Gagal melapor status $status untuk ${task.phone}")
+        return null
+    }
+
+    private suspend fun countdown(seconds: Int, label: String? = null) {
+        if (label != null) Engine.status(label, log = false)
+        for (s in seconds downTo 1) {
+            Engine.update { it.copy(countdown = s) }
+            delay(1000)
+        }
+        Engine.update { it.copy(countdown = 0) }
+    }
+
+    // ---------------------------------------------------------------- layar & notifikasi
+
+    @SuppressLint("WakelockTimeout")
+    @Suppress("DEPRECATION")
+    private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock = pm.newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+            "mnwspro:blast",
+        ).apply {
+            setReferenceCounted(false)
+            acquire(6 * 60 * 60 * 1000L)
+        }
+    }
+
+    private fun releaseWakeLock() {
+        runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+        wakeLock = null
+    }
+
+    private fun bringAppToFront() {
+        runCatching {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            )
+        }
+    }
+
+    private fun createChannel() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, "Status blast", NotificationManager.IMPORTANCE_LOW),
+        )
+    }
+
+    private fun notify(text: String) {
+        val stop = PendingIntent.getBroadcast(
+            this, 1, Intent(ACTION_STOP).setPackage(packageName),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val open = PendingIntent.getActivity(
+            this, 2, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_wspro)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+            .addAction(0, "STOP", stop)
+            .build()
+        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n) }
+    }
+
+    private fun cancelNotification() {
+        getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
+    }
+
+    companion object {
+        const val ACTION_STOP = "com.mnwspro.manual.STOP"
+        private const val CHANNEL = "blast"
+        private const val NOTIF_ID = 7
+    }
+}

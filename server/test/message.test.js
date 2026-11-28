@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizePhone, parseTargets, renderMessage } from '../src/message.js';
+import { normalizeSettings } from '../src/settings.js';
+
+test('normalizePhone', () => {
+  assert.equal(normalizePhone('0812-3456-7890'), '6281234567890');
+  assert.equal(normalizePhone('+62 812 3456 7890'), '6281234567890');
+  assert.equal(normalizePhone('81234567890'), '6281234567890');
+  assert.equal(normalizePhone('0060123456789'), '60123456789');
+  assert.equal(normalizePhone('123'), null);
+  assert.equal(normalizePhone(''), null);
+});
+
+test('parseTargets: daftar polos dan nama', () => {
+  const r = parseTargets('081234567890,Budi\n6281234567890\nabc\n089876543210');
+  assert.equal(r.targets.length, 2);
+  assert.deepEqual(r.targets[0], { phone: '6281234567890', vars: { nama: 'Budi' } });
+  assert.equal(r.duplicates, 1);
+  assert.deepEqual(r.invalid, ['abc']);
+});
+
+test('parseTargets: CSV dengan judul', () => {
+  const r = parseTargets('nama,nomor,kota\nSiti,0811111111,Bandung');
+  assert.deepEqual(r.targets, [{ phone: '62811111111', vars: { nama: 'Siti', kota: 'Bandung' } }]);
+});
+
+test('renderMessage: variabel dan spintax', () => {
+  assert.equal(renderMessage('Halo {nama}!', { Nama: 'Budi' }), 'Halo Budi!');
+  assert.equal(renderMessage('{A|B|C}', {}, () => 0.5), 'B');
+  assert.equal(renderMessage('{x|{y|z}}', {}, () => 0.99), 'z');
+  assert.equal(renderMessage('kode {belum ada}', {}), 'kode {belum ada}');
+  assert.equal(renderMessage('Hai {nama}', {}), 'Hai ');
+});
+
+test('normalizeSettings menjaga jarak minimal 15 dtk', () => {
+  const s = normalizeSettings({ delay_min: 3, delay_max: 1, reward_on: 'x' });
+  assert.equal(s.delay_min, 15);
+  assert.equal(s.delay_max, 15);
+  assert.equal(s.reward_on, 'sent');
+});

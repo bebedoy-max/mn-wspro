@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Manual WS Pro</string>
+    <string name="tagline">Blast otomatis dari WhatsApp asli di HP kamu</string>
+
+    <string name="server_hint">Alamat server (https://…)</string>
+    <string name="username">Username</string>
+    <string name="password">Kata sandi</string>
+    <string name="login">Masuk</string>
+    <string name="register">Daftar akun baru</string>
+    <string name="fill_all">Isi alamat server, username, dan kata sandi.</string>
+    <string name="logout">Keluar</string>
+    <string name="hello">Halo, %1$s</string>
+
+    <string name="balance">Saldo</string>
+    <string name="today_stats">Hari ini: %1$d terkirim · reward %2$s</string>
+    <string name="withdraw">Tarik saldo</string>
+    <string name="refresh">Segarkan</string>
+
+    <string name="wa_app">Aplikasi WhatsApp yang dipakai</string>
+    <string name="wa_normal">WhatsApp</string>
+    <string name="wa_business">WA Business</string>
+    <string name="wa_missing">Aplikasi WhatsApp yang dipilih belum terpasang atau belum login. Siapkan akun WhatsApp di HP ini dulu.</string>
+
+    <string name="a11y_label">Manual WS Pro (otomatis kirim)</string>
+    <string name="a11y_desc">Dipakai untuk membuka chat WhatsApp, menekan tombol Kirim, dan membaca tanda centang pesan yang dikirim aplikasi ini. Tidak membaca chat lain dan tidak menyimpan isi layar.</string>
+    <string name="a11y_on">● Aksesibilitas aktif</string>
+    <string name="a11y_off">● Aksesibilitas belum aktif</string>
+    <string name="a11y_open">Aktifkan Aksesibilitas</string>
+    <string name="a11y_hint_toast">Pilih \"Manual WS Pro\" lalu nyalakan. Bila tombol tidak bisa ditekan: Info aplikasi → ⋮ → Izinkan setelan terbatas.</string>
+    <string name="a11y_needed">Aksesibilitas \"Manual WS Pro\" harus aktif agar aplikasi bisa menekan tombol Kirim di WhatsApp. Buka pengaturan sekarang?</string>
+
+    <string name="delay_info">Jarak kirim acak %1$d–%2$d detik per pesan. Reward diberikan saat %3$s.</string>
+    <string name="reward_on_sent">centang 1</string>
+    <string name="reward_on_delivered">centang 2</string>
+    <string name="reward_on_read">dibaca (centang biru)</string>
+
+    <string name="start">START</string>
+    <string name="stop">STOP</string>
+    <string name="session_stats">Sesi ini: %1$d centang · %2$d centang 2 · %3$d gagal · %4$s</string>
+    <string name="tips">Tips: biarkan layar menyala dan HP tidak terkunci selama blast. Jangan sentuh layar saat WhatsApp sedang dibuka otomatis. Hentikan kapan saja lewat tombol STOP atau notifikasi.</string>
+
+    <string name="cancel">Batal</string>
+    <string name="wd_title">Tarik saldo (%1$s)</string>
+    <string name="wd_amount_hint">Jumlah (min %1$s)</string>
+    <string name="wd_method_hint">Metode (DANA, OVO, BCA, …)</string>
+    <string name="wd_account_hint">Nomor rekening / e-wallet + nama</string>
+    <string name="wd_submit">Ajukan</string>
+    <string name="wd_sent">Penarikan diajukan. Admin akan memproses.</string>
+</resources>

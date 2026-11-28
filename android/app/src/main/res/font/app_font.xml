@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Font WS Pro: Louis George Cafe (sama dengan versi web). -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font
+        android:font="@font/louis_george_cafe"
+        android:fontStyle="normal"
+        android:fontWeight="400" />
+    <font
+        android:font="@font/louis_george_cafe_bold"
+        android:fontStyle="normal"
+        android:fontWeight="700" />
+</font-family>

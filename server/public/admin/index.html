@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manual WS Pro · Admin</title>
+  <link rel="icon" href="/assets/logo.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <section id="login" class="login hidden">
+    <form id="loginForm" class="card">
+      <img class="logo" src="/assets/logo.png" alt="">
+      <h1>Manual WS Pro</h1>
+      <p class="muted">Masuk sebagai admin</p>
+      <label>Username <input name="username" autocomplete="username" required></label>
+      <label>Kata sandi <input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Masuk</button>
+      <p id="loginError" class="error"></p>
+    </form>
+  </section>
+
+  <div id="shell" class="hidden">
+    <header>
+      <strong><img class="logo" src="/assets/logo.png" alt=""> Manual WS Pro</strong>
+      <nav>
+        <button data-tab="dashboard" class="active">Dasbor</button>
+        <button data-tab="campaigns">Kampanye</button>
+        <button data-tab="users">Pengguna</button>
+        <button data-tab="withdrawals">Penarikan</button>
+        <button data-tab="settings">Pengaturan</button>
+      </nav>
+      <button id="logout" class="ghost">Keluar</button>
+    </header>
+
+    <main>
+      <section data-panel="dashboard">
+        <div id="stats" class="stats"></div>
+        <h2>Aktivitas terbaru</h2>
+        <div class="table-wrap"><table id="recent"></table></div>
+      </section>
+
+      <section data-panel="campaigns" class="hidden">
+        <details class="card" id="newCampaign">
+          <summary>+ Kampanye baru</summary>
+          <form id="campaignForm">
+            <label>Nama <input name="name" maxlength="100" required></label>
+            <label>Pesan
+              <textarea name="message" rows="5" maxlength="4000" required
+                placeholder="{Halo|Hai} {nama}, ada promo spesial untuk kamu..."></textarea>
+            </label>
+            <p class="hint">Pakai <code>{nama}</code> (kolom dari daftar nomor) dan spintax <code>{Halo|Hai|Pagi}</code> agar tiap pesan berbeda.</p>
+            <label>Reward per pesan (Rp) <input name="reward" type="number" min="0" step="1" value="0"></label>
+            <label>Nomor target
+              <textarea name="targets" rows="6" placeholder="081234567890,Budi&#10;6281298765432,Sari&#10;atau CSV dengan judul: nomor,nama,kota"></textarea>
+            </label>
+            <label class="file">atau unggah CSV/TXT <input type="file" accept=".csv,.txt" data-fill="targets"></label>
+            <button type="submit">Simpan (draft)</button>
+            <p class="error" data-error></p>
+          </form>
+        </details>
+        <div id="campaignList"></div>
+      </section>
+
+      <section data-panel="users" class="hidden">
+        <details class="card">
+          <summary>+ Tambah akun</summary>
+          <form id="userForm" class="row">
+            <input name="username" placeholder="username" required>
+            <input name="password" placeholder="kata sandi" required>
+            <select name="role"><option value="blaster">Blaster</option><option value="admin">Admin</option></select>
+            <button type="submit">Tambah</button>
+            <p class="error" data-error></p>
+          </form>
+        </details>
+        <div class="table-wrap"><table id="userTable"></table></div>
+      </section>
+
+      <section data-panel="withdrawals" class="hidden">
+        <div class="row">
+          <select id="wdFilter">
+            <option value="pending">Menunggu</option>
+            <option value="approved">Disetujui</option>
+            <option value="rejected">Ditolak</option>
+            <option value="">Semua</option>
+          </select>
+        </div>
+        <div class="table-wrap"><table id="wdTable"></table></div>
+      </section>
+
+      <section data-panel="settings" class="hidden">
+        <form id="settingsForm" class="card narrow">
+          <h2>Jarak kirim</h2>
+          <p class="hint">Aplikasi menunggu waktu acak di antara dua angka ini setelah setiap pesan. Minimal 15 detik dan ditegakkan juga oleh server.</p>
+          <div class="row">
+            <label>Minimal (detik) <input name="delay_min" type="number" min="15"></label>
+            <label>Maksimal (detik) <input name="delay_max" type="number" min="15"></label>
+          </div>
+          <h2>Reward</h2>
+          <label>Reward diberikan saat
+            <select name="reward_on">
+              <option value="sent">Centang 1 (terkirim)</option>
+              <option value="delivered">Centang 2 (diterima)</option>
+              <option value="read">Centang biru (dibaca)</option>
+            </select>
+          </label>
+          <label>Minimal penarikan (Rp) <input name="min_withdraw" type="number" min="0"></label>
+          <h2>Antrean</h2>
+          <div class="row">
+            <label>Batas klaim (detik) <input name="claim_timeout_sec" type="number" min="60"></label>
+            <label>Maks percobaan per nomor <input name="max_attempts" type="number" min="1" max="10"></label>
+          </div>
+          <label>Berhenti otomatis setelah N pesan tanpa centang beruntun <input name="max_unconfirmed_streak" type="number" min="1"></label>
+          <label>Kode negara bawaan (0812 → 62812) <input name="default_country"></label>
+          <label class="check"><input name="allow_register" type="checkbox"> Izinkan blaster mendaftar sendiri dari aplikasi</label>
+          <button type="submit">Simpan</button>
+          <p class="ok" data-ok></p>
+          <p class="error" data-error></p>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="targetsDialog">
+    <form method="dialog" class="dialog-head">
+      <strong id="targetsTitle"></strong>
+      <button class="ghost">Tutup</button>
+    </form>
+    <div class="row">
+      <select id="targetsFilter">
+        <option value="">Semua</option>
+        <option value="pending">Menunggu</option>
+        <option value="claimed">Dikerjakan</option>
+        <option value="sent">Centang 1</option>
+        <option value="delivered">Centang 2</option>
+        <option value="read">Dibaca</option>
+        <option value="unconfirmed">Tanpa centang</option>
+        <option value="failed">Gagal</option>
+        <option value="invalid">Tidak terdaftar</option>
+      </select>
+    </div>
+    <div class="table-wrap"><table id="targetsTable"></table></div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

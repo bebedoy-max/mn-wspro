@@ -1,0 +1,33 @@
+name: Build APK
+
+on:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+    inputs:
+      server_url:
+        description: 'Alamat server bawaan di aplikasi (misal https://blast.domain.com)'
+        required: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build APK debug
+        working-directory: android
+        env:
+          SERVER_URL: ${{ inputs.server_url || vars.SERVER_URL }}
+        run: |
+          chmod +x gradlew
+          if [ -n "$SERVER_URL" ]; then EXTRA="-PSERVER_URL=$SERVER_URL"; fi
+          ./gradlew assembleDebug --no-daemon $EXTRA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manual-wspro-apk
+          path: android/app/build/outputs/apk/debug/*.apk

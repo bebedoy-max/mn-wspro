@@ -1,0 +1,24 @@
+# Jalankan server + database: docker compose up -d
+# Lalu buat admin: docker compose exec server node scripts/create-admin.js admin sandiAdmin
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mnwspro
+      POSTGRES_USER: mnwspro
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ganti-sandi}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+  server:
+    build: ./server
+    restart: unless-stopped
+    depends_on: [db]
+    environment:
+      DATABASE_URL: postgres://mnwspro:${DB_PASSWORD:-ganti-sandi}@db:5432/mnwspro
+      JWT_SECRET: ${JWT_SECRET:?isi JWT_SECRET di file .env}
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+volumes:
+  dbdata:
