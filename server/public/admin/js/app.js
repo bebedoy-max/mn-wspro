@@ -24,8 +24,20 @@ const visible = () => PAGES.filter((p) => !p.superOnly || isSuper());
 function renderNav(active) {
   const items = visible();
   $('#nav').innerHTML = items.map((p) => `<a href="#/${p.key}" class="${p.key === active ? 'active' : ''}">${icon(p.icon)}<span>${p.label}</span></a>`).join('');
-  $('#bottomNav').innerHTML = items.map((p) => `<a href="#/${p.key}" class="${p.key === active ? 'active' : ''}">${icon(p.icon)}<span>${p.label}</span></a>`).join('');
+  // Bar bawah ponsel: Dasbor di tengah; menu aktif naik ke lingkaran emas dengan label di bawahnya.
+  const mob = MOBILE_NAV.map((k) => PAGES.find((p) => p.key === k));
+  const i = mob.findIndex((p) => p.key === active);
+  const on = mob[i];
+  const nav = $('#amNav');
+  nav.style.setProperty('--am-i', i >= 0 ? i : 2);
+  nav.dataset.hasActive = i >= 0;
+  nav.innerHTML = `<div class="am-nav-bg"></div><div class="am-nav-items">${mob.map((p, j) =>
+    `<a href="#/${p.key}" class="am-nav-item" aria-label="${p.label}" data-on="${j === i}">${icon(p.icon)}</a>`).join('')}</div>
+    ${on ? `<span class="am-nav-bubble">${icon(on.icon)}</span><span class="am-nav-label">${on.label}</span>` : ''}`;
+  $('#amPill').innerHTML = `${isSuper() ? `<a href="#/settings" title="Pengaturan" aria-label="Pengaturan" data-active="${active === 'settings'}">${icon('settings')}</a><i></i>` : ''}
+    <button type="button" class="am-out" title="Keluar" aria-label="Keluar">${icon('logout')}</button>`;
 }
+const MOBILE_NAV = ['campaigns', 'users', 'dashboard', 'withdrawals', 'reports'];
 
 async function route() {
   const key = (location.hash.replace(/^#\/?/, '').split('?')[0] || 'dashboard');
@@ -93,6 +105,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
   }
 });
 $('#logout').addEventListener('click', () => showLogin());
+document.addEventListener('click', (e) => { if (e.target.closest('.am-out') && confirm('Keluar dari konsol admin?')) showLogin(); });
 window.addEventListener('hashchange', () => { if (session.me) route(); });
 
 if (session.token) start(); else showLogin();

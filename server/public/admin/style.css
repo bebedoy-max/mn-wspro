@@ -298,11 +298,6 @@ form.modal-body .modal-foot { margin: 16px -20px -16px; }
   .topbar { padding: 10px 14px; justify-content: space-between; }
   .me-chip div, .live { display: none; }
   main { padding: 16px 14px 96px; }
-  .bottom-nav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--nav); border-top: 1px solid var(--line-soft); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); justify-content: space-around; }
-  .bottom-nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); font-size: 10.5px; font-weight: 700; padding: 4px 6px; border-radius: 10px; min-width: 0; }
-  .bottom-nav a .ic { width: 20px; height: 20px; }
-  .bottom-nav a.active { color: var(--brand); }
-  .bottom-nav a:hover { text-decoration: none; }
   .grid-2, .grid-2-1, .camp-grid, .detail-grid, .form-2 { grid-template-columns: minmax(0, 1fr); }
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-3 > .panel { grid-column: 1 / -1; }
@@ -382,3 +377,67 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
   .wa-phone { height: 400px; }
 }
 .with-preview .img-preview { display: none !important; }
+
+/* ==========================================================================
+   Admin ponsel — desain "Kaca Teal" seperti admin WS Pro web: tanpa bar atas,
+   pil kanan atas, bar bawah "Curve Wave", kartu kaca, pop up jadi lembar bawah.
+   ========================================================================== */
+@property --am-i { syntax: "<number>"; inherits: true; initial-value: 2; }
+.am-pill, .am-navwrap { display: none; }
+@media (max-width: 900px) {
+  body:has(#shell:not(.hidden)) {
+    background: radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--hero1) 85%, var(--bg)) 0%, transparent 60%),
+      radial-gradient(90% 45% at 100% 22%, color-mix(in srgb, var(--accent) 16%, var(--bg)) 0%, transparent 55%), var(--bg) fixed;
+  }
+  .topbar { display: none; }
+  main { padding: 16px 16px 120px; }
+  .page-head > div:first-child { padding-right: 96px; }
+  .page-head h1 { font-size: 24px; }
+
+  /* Kartu kaca */
+  .panel, .stat { background: color-mix(in srgb, var(--card) 80%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-radius: 20px; }
+  .stat { border-radius: 16px; }
+
+  /* Tab segmen berbentuk pil */
+  .tabs { border-radius: 999px; padding: 4px; background: color-mix(in srgb, var(--text) 9%, transparent); border: 0; }
+  .tabs button { border-radius: 999px; font-weight: 700; font-size: 12.5px; padding: 8px 14px; }
+
+  /* Pil kanan atas */
+  .am-pill { position: fixed; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 45; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+    background: color-mix(in srgb, var(--card) 82%, transparent); color: var(--text); box-shadow: 0 6px 18px -8px rgb(0 0 0 / .5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .am-pill a, .am-pill button { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 999px; color: inherit; background: transparent; border: 0; padding: 0; }
+  .am-pill a:hover { text-decoration: none; }
+  .am-pill .ic { width: 18px; height: 18px; }
+  .am-pill [data-active="true"] { background: var(--brand); color: var(--brand-ink); }
+  .am-pill i { width: 1px; height: 18px; background: currentColor; opacity: .25; }
+
+  /* Bar bawah Curve Wave */
+  .am-navwrap { display: block; position: fixed; left: 10px; right: 10px; bottom: 8px; z-index: 40; padding: 5px; border-radius: 30px;
+    border: 1.5px solid color-mix(in srgb, var(--text) 30%, transparent); background: color-mix(in srgb, var(--text) 6%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .am-nav { --am-x: calc((var(--am-i) + .5) * 100% / 5); position: relative; height: 62px; transition: --am-i .45s cubic-bezier(.5, 1.4, .5, 1); }
+  .am-nav-bg { position: absolute; inset: 0; border-radius: 24px; background: color-mix(in srgb, var(--nav) 92%, transparent);
+    -webkit-mask: radial-gradient(circle at var(--am-x) 2px, transparent 29px, #000 29.5px); mask: radial-gradient(circle at var(--am-x) 2px, transparent 29px, #000 29.5px); }
+  .am-nav[data-has-active="false"] .am-nav-bg { -webkit-mask: none; mask: none; }
+  .am-nav-items { position: relative; display: grid; height: 100%; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .am-nav-item { display: grid; place-items: center; color: color-mix(in srgb, var(--text) 62%, var(--nav)); }
+  .am-nav-item .ic { width: 21px; height: 21px; }
+  .am-nav-item[data-on="true"] .ic { opacity: 0; }
+  .am-nav-bubble { position: absolute; top: -22px; left: calc(var(--am-x) - 24px); display: grid; width: 48px; height: 48px; place-items: center; border-radius: 999px;
+    background: var(--brand); color: var(--brand-ink); box-shadow: 0 8px 18px -6px rgb(0 0 0 / .5); pointer-events: none; }
+  .am-nav-bubble .ic { width: 21px; height: 21px; }
+  .am-nav-label { position: absolute; bottom: 6px; left: clamp(34px, var(--am-x), calc(100% - 34px)); transform: translateX(-50%); font-size: 10px; font-weight: 700; white-space: nowrap; color: var(--text); pointer-events: none; }
+  #toasts { bottom: 96px; }
+
+  /* Pop up menjadi lembar bawah */
+  dialog.modal, dialog.modal.wide, dialog.modal.xwide { width: 100%; max-width: 100%; margin: auto 0 0; max-height: calc(100dvh - 44px); border-width: 1px 0 0; border-radius: 28px 28px 0 0;
+    box-shadow: 0 -18px 40px -20px rgb(0 0 0 / .7); animation: am-sheet-in .28s cubic-bezier(.2, .8, .2, 1); overflow-x: hidden; }
+  .modal-head { padding-top: 26px; border-radius: 28px 28px 0 0; }
+  .modal-head::before { content: ""; position: absolute; top: 10px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 999px; background: var(--line); }
+  .modal-body, .modal-head, .modal-foot { padding-left: 16px; padding-right: 16px; }
+  form.modal-body .modal-foot { margin: 16px -16px -16px; }
+  .modal-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .modal-foot > button { flex: 1 1 0; }
+  dialog.modal input, dialog.modal textarea, dialog.modal select { font-size: 16px; }
+}
+@keyframes am-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .am-nav { transition: none; } dialog.modal { animation: none; } }
