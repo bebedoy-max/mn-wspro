@@ -405,7 +405,7 @@ class BlastAccessibilityService : AccessibilityService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_wspro)
+            .setSmallIcon(R.drawable.ic_stat_apro)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setOngoing(true)

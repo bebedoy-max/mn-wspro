@@ -7,7 +7,7 @@ export default async function blast(el) {
   if (!inApp) {
     el.innerHTML = `<div class="page-title"><h1>WhatsApp</h1><p>Blast berjalan dari WhatsApp asli di HP kamu.</p></div>
       <section class="panel"><div class="panel-body center">
-        <p>${icon('phone', 'big')}</p><b>Buka di aplikasi Manual WS Pro</b>
+        <p>${icon('phone', 'big')}</p><b>Buka di aplikasi APRO BC</b>
         <p class="muted">Fitur blast hanya bisa dijalankan dari aplikasi Android karena perlu menekan tombol Kirim di WhatsApp.</p>
         <a class="btn" href="/apk">${icon('download')} Unduh aplikasi</a></div></section>`;
     return;
@@ -39,7 +39,7 @@ export default async function blast(el) {
           <div class="panel-head"><div><h2>Izin HP</h2><p>Wajib aktif agar aplikasi bisa menekan tombol Kirim.</p></div></div>
           <div class="panel-body">
             <div class="perm ${st.a11y ? 'ok' : 'bad'}">${icon(st.a11y ? 'check' : 'alert')}
-              <div><b>Aksesibilitas ${st.a11y ? 'aktif' : 'belum aktif'}</b><span>${st.a11y ? 'Siap blast.' : 'Ketuk Aktifkan, pilih Manual WS Pro, lalu nyalakan.'}</span></div>
+              <div><b>Aksesibilitas ${st.a11y ? 'aktif' : 'belum aktif'}</b><span>${st.a11y ? 'Siap blast.' : 'Ketuk Aktifkan, pilih APRO BC, lalu nyalakan.'}</span></div>
               ${st.a11y ? '' : '<button class="sm" data-act="a11y">Aktifkan</button>'}</div>
             ${st.a11y ? '' : `<p class="hint">Tombol abu-abu / "restricted setting"? Buka <a href="#" data-act="appinfo">Info aplikasi</a> → titik tiga / "Remove restriction" → izinkan, lalu nyalakan lagi.</p>`}
             <div class="perm muted">${icon('battery')}<div><b>Penghemat baterai</b><span>Pilih "Tanpa batasan" agar blast tidak dihentikan HP.</span></div><button class="sm ghost" data-act="battery">Atur</button></div>

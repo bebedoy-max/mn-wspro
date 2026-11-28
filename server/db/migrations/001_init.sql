@@ -1,4 +1,4 @@
--- Manual WS Pro: skema awal. Aditif dan aman dijalankan ulang.
+-- APRO BC: skema awal. Aditif dan aman dijalankan ulang.
 
 create table if not exists users (
   id            bigserial primary key,

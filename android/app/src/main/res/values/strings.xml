@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Manual WS Pro</string>
+    <string name="app_name">APRO BC</string>
     <string name="tagline">Blast otomatis dari WhatsApp asli di HP kamu</string>
 
     <string name="server_hint">Alamat server (https://...)</string>
@@ -22,13 +22,13 @@
     <string name="wa_business">WA Business</string>
     <string name="wa_missing">Aplikasi WhatsApp yang dipilih belum terpasang atau belum login. Siapkan akun WhatsApp di HP ini dulu.</string>
 
-    <string name="a11y_label">Manual WS Pro (otomatis kirim)</string>
+    <string name="a11y_label">APRO BC (otomatis kirim)</string>
     <string name="a11y_desc">Dipakai untuk membuka chat WhatsApp, menekan tombol Kirim, dan membaca tanda centang pesan yang dikirim aplikasi ini. Tidak membaca chat lain dan tidak menyimpan isi layar.</string>
     <string name="a11y_on">• Aksesibilitas aktif</string>
     <string name="a11y_off">• Aksesibilitas belum aktif</string>
     <string name="a11y_open">Aktifkan Aksesibilitas</string>
-    <string name="a11y_hint_toast">Pilih \"Manual WS Pro\" lalu nyalakan. Bila tombol tidak bisa ditekan: Info aplikasi > titik tiga > Izinkan setelan terbatas.</string>
-    <string name="a11y_needed">Aksesibilitas \"Manual WS Pro\" harus aktif agar aplikasi bisa menekan tombol Kirim di WhatsApp. Buka pengaturan sekarang?</string>
+    <string name="a11y_hint_toast">Pilih \"APRO BC\" lalu nyalakan. Bila tombol tidak bisa ditekan: Info aplikasi > titik tiga > Izinkan setelan terbatas.</string>
+    <string name="a11y_needed">Aksesibilitas \"APRO BC\" harus aktif agar aplikasi bisa menekan tombol Kirim di WhatsApp. Buka pengaturan sekarang?</string>
 
     <string name="delay_info">Jarak kirim acak %1$d–%2$d detik per pesan. Reward diberikan saat %3$s.</string>
     <string name="reward_on_sent">centang 1</string>
@@ -64,7 +64,7 @@
     <string name="wd_submit">Ajukan</string>
     <string name="wd_sent">Penarikan diajukan. Admin akan memproses.</string>
     <string name="update_channel">Update aplikasi</string>
-    <string name="update_notif_title">Update Manual WS Pro tersedia</string>
+    <string name="update_notif_title">Update APRO BC tersedia</string>
     <string name="update_notif_text">Versi %1$s siap dipasang. Ketuk untuk update.</string>
     <string name="update_now">Update sekarang</string>
     <string name="update_card">Update tersedia: versi %1$s (%2$s)</string>

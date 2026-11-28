@@ -319,7 +319,7 @@ test('unggah APK, info versi, dan unduhan /apk', { skip }, async () => {
   assert.equal((await call('PUT', '/api/admin/app-release', { data: b64(Buffer.from('bukan apk')) }, T)).status, 400);
   const wrongPkg = await call('PUT', '/api/admin/app-release', { data: b64(fakeApk({ pkg: 'com.lain.app' })) }, T);
   assert.equal(wrongPkg.status, 400);
-  assert.match(wrongPkg.body.error, /bukan Manual WS Pro/);
+  assert.match(wrongPkg.body.error, /bukan APRO BC/);
 
   const up = await call('PUT', '/api/admin/app-release', { data: `data:application/vnd.android.package-archive;base64,${b64(fakeApk())}`, notes: 'Perbaikan' }, T);
   assert.equal(up.status, 200, JSON.stringify(up.body));
@@ -338,7 +338,7 @@ test('unggah APK, info versi, dan unduhan /apk', { skip }, async () => {
   const dl = await fetch(`${base}/apk`);
   assert.equal(dl.status, 200);
   assert.equal(dl.headers.get('content-type'), 'application/vnd.android.package-archive');
-  assert.match(dl.headers.get('content-disposition'), /manual-wspro-1\.3\.0\.apk/);
+  assert.match(dl.headers.get('content-disposition'), /apro-bc-1\.3\.0\.apk/);
   assert.ok(Buffer.from(await dl.arrayBuffer()).equals(fakeApk()));
 
   // Ubah catatan & update wajib; versi baru menggantikan.

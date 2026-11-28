@@ -1,4 +1,4 @@
-// Aplikasi worker Manual WS Pro (dibuka di WebView APK): login, navigasi bawah dengan tombol START di tengah.
+// Aplikasi worker APRO BC (dibuka di WebView APK): login, navigasi bawah dengan tombol START di tengah.
 import { $, api, esc, icon, session, setUnauthorizedHandler, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from './bridge.js';
 import home from './pages/home.js';
@@ -30,7 +30,7 @@ export function updateBlocked() {
 
 /** START / STOP dari tombol tengah atau halaman WhatsApp. */
 export async function toggleBlast() {
-  if (!inApp) { toast('Buka aplikasi Manual WS Pro di HP untuk mulai blast.', 'bad'); return; }
+  if (!inApp) { toast('Buka aplikasi APRO BC di HP untuk mulai blast.', 'bad'); return; }
   const st = bridge.state();
   if (st?.running) { bridge.stop(); return; }
   if (updateBlocked()) { toast('Pasang update aplikasi dulu sebelum START.', 'bad'); location.hash = '#/settings'; return; }
@@ -86,8 +86,7 @@ function showAuth(msg = '', mode = null) {
   el.classList.remove('hidden');
   el.innerHTML = `<div class="login">
     <form class="login-card" id="authForm">
-      <img class="logo-lg" src="/assets/logo.png" alt="">
-      <h1>Manual WS Pro</h1>
+      <img class="logo-wide" src="/assets/logo-wide.png" alt="APRO BC">
       <p class="muted">Blast otomatis dari WhatsApp asli di HP kamu</p>
       <div class="tabs auth-tabs"><button type="button" data-mode="login" class="${mode === 'login' ? 'active' : ''}">Masuk</button>
         <button type="button" data-mode="register" class="${mode === 'register' ? 'active' : ''}">Daftar</button></div>

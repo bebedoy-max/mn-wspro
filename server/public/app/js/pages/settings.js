@@ -10,7 +10,7 @@ export default async function settings(el) {
   const rel = me.app_release;
   const hasUpdate = rel && ver && rel.version_code > ver.versionCode;
   const st = bridge.state();
-  el.innerHTML = `<div class="page-title"><h1>Pengaturan</h1><p>Akun dan aplikasi Manual WS Pro.</p></div>
+  el.innerHTML = `<div class="page-title"><h1>Pengaturan</h1><p>Akun dan aplikasi APRO BC.</p></div>
     <section class="panel"><div class="panel-body">
       <div class="profile">${'<span class="avatar big">' + esc(u.username.slice(0, 2).toUpperCase()) + '</span>'}
         <div><b>${esc(u.username)}</b><span>WORKER'S · bergabung ${date(u.created_at)}</span><span>Kode referal: <b class="mono">${esc(u.referral_code || '-')}</b></span></div></div>

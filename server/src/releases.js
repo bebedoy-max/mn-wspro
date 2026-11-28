@@ -35,9 +35,9 @@ export async function uploadRelease(userId, body) {
   if (buf.length < 1000 || buf.readUInt32LE(0) !== 0x04034b50) throw new HttpError(400, 'File bukan APK');
   if (buf.length > MAX_APK_BYTES) throw new HttpError(400, 'Ukuran APK maksimal 80 MB');
   const info = readApkInfo(buf);
-  if (!info?.versionCode || !info.versionName) throw new HttpError(400, 'Versi APK tidak bisa dibaca. Pastikan file APK dari build Manual WS Pro.');
+  if (!info?.versionCode || !info.versionName) throw new HttpError(400, 'Versi APK tidak bisa dibaca. Pastikan file APK dari build APRO BC.');
   if (info.packageName && info.packageName !== APP_PACKAGE) {
-    throw new HttpError(400, `APK ini bukan Manual WS Pro (paket ${info.packageName})`);
+    throw new HttpError(400, `APK ini bukan APRO BC (paket ${info.packageName})`);
   }
   const current = await latestRelease();
   if (current && info.versionCode <= current.version_code && !body?.allow_same) {
@@ -67,7 +67,7 @@ export const downloadHandler = wrap(async (_req, res) => {
   if (!r) return res.status(404).type('text/plain').send('APK belum tersedia. Hubungi admin.');
   res.set({
     'Content-Type': 'application/vnd.android.package-archive',
-    'Content-Disposition': `attachment; filename="manual-wspro-${r.version_name}.apk"`,
+    'Content-Disposition': `attachment; filename="apro-bc-${r.version_name}.apk"`,
     'Cache-Control': 'no-store',
     ETag: `"${r.sha256}"`,
   });

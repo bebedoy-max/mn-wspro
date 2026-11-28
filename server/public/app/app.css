@@ -2,7 +2,7 @@
 body.app { background: var(--bg); }
 .app-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: linear-gradient(135deg, var(--hero1), var(--nav)); border-bottom: 1px solid var(--line-soft); }
 .app-brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 700; font-size: 16px; }
-.app-brand img { width: 32px; height: 32px; border-radius: 9px; }
+.app-brand img { height: 38px; width: auto; display: block; }
 .app-brand:hover { text-decoration: none; }
 .app-gear .ic { width: 22px; height: 22px; }
 .app-gear.active { color: var(--brand); }

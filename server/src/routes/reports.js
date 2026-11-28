@@ -190,9 +190,9 @@ reportsRouter.get('/export', wrap(async (req, res) => {
 
   const rows = await def.rows(q);
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Manual WS Pro';
+  wb.creator = 'APRO BC';
   const ws = wb.addWorksheet(def.title.slice(0, 31));
-  ws.addRow([`Manual WS Pro — ${def.title}`]).font = { bold: true, size: 14 };
+  ws.addRow([`APRO BC — ${def.title}`]).font = { bold: true, size: 14 };
   ws.addRow([subtitle]).font = { color: { argb: 'FF555555' } };
   ws.addRow([]);
   const head = ws.addRow(def.columns.map((c) => c[0]));

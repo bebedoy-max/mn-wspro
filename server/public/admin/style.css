@@ -1,4 +1,4 @@
-/* Konsol admin Manual WS Pro: tema "Kaset Teal" + font Louis George Cafe (sama dengan WS Pro web). */
+/* Konsol admin APRO BC: tema "Kaset Teal" + font Louis George Cafe (sama dengan WS Pro web). */
 @font-face { font-family: "Louis George Cafe"; src: url("/assets/LouisGeorgeCafe.ttf") format("truetype"); font-weight: 100 600; font-display: swap; }
 @font-face { font-family: "Louis George Cafe"; src: url("/assets/LouisGeorgeCafe-Bold.ttf") format("truetype"); font-weight: 700 900; font-display: swap; }
 
@@ -85,7 +85,8 @@ button:disabled { opacity: .5; cursor: default; filter: none; }
 /* ---------- Kerangka ---------- */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px; padding: 10px 22px; background: linear-gradient(135deg, var(--hero1), var(--nav)); border-bottom: 1px solid var(--line-soft); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 700; font-size: 15px; white-space: nowrap; }
-.brand img { width: 34px; height: 34px; border-radius: 10px; }
+.brand img { height: 40px; width: auto; display: block; }
+.logo-wide { display: block; width: 100%; max-width: 260px; height: auto; margin: -6px auto 4px; }
 .brand:hover { text-decoration: none; }
 .seg { display: flex; gap: 4px; flex: 1; justify-content: center; background: rgb(0 0 0 / .18); padding: 4px; border-radius: 999px; border: 1px solid var(--line-soft); max-width: 820px; margin: 0 auto; }
 .seg a { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 13.5px; white-space: nowrap; }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ikon adaptif: logo WS Pro (sama dengan APK WS Pro), PNG dibuat dari app/b64 saat build. -->
+<!-- Ikon adaptif: logo APRO BC, PNG dibuat dari app/b64 saat build. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />

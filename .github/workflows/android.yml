@@ -43,9 +43,9 @@ jobs:
               const info = readApkInfo(require('fs').readFileSync('dist/app-release.apk'));
               console.log('APK info:', info);
               if (!info || !info.versionCode || !info.versionName || info.packageName !== 'com.mnwspro.manual') process.exit(1);
-              require('fs').renameSync('dist/app-release.apk', 'dist/manual-wspro-' + info.versionName + '-build' + info.versionCode + '.apk');
+              require('fs').renameSync('dist/app-release.apk', 'dist/apro-bc-' + info.versionName + '-build' + info.versionCode + '.apk');
             });"
       - uses: actions/upload-artifact@v4
         with:
-          name: manual-wspro-apk
+          name: apro-bc-apk
           path: dist/*.apk

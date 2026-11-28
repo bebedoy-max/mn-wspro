@@ -10,17 +10,17 @@ const root = path.resolve(here, '..', '..');
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { ASSETS } = await import(pathToFileURL(path.join(root, 'server/src/assets.js')).href);
 const img = (n) => `data:image/jpeg;base64,${fs.readFileSync(path.join(here, `langkah-${String(n).padStart(2, '0')}.jpg`)).toString('base64')}`;
-const LOGO = `data:image/png;base64,${ASSETS['logo.png'].data}`;
+const LOGO = `data:image/png;base64,${ASSETS['logo-wide.png'].data}`;
 
 const SECTIONS = [
   ['Pasang aplikasi', 'Unduh APK dari link admin, lalu pasang di HP.', [1, 2, 3, 4]],
   ['Login & mulai aktifkan', 'Masuk ke akun, lalu coba nyalakan Aksesibilitas (akan ditolak dulu, itu normal).', [5, 6, 7, 8, 9]],
-  ['Izinkan setelan terbatas', 'Buka pembatasan Manual WS Pro dari Setelan HP agar Aksesibilitas bisa dinyalakan.', [10, 11, 12, 13]],
+  ['Izinkan setelan terbatas', 'Buka pembatasan APRO BC dari Setelan HP agar Aksesibilitas bisa dinyalakan.', [10, 11, 12, 13]],
   ['Nyalakan Aksesibilitas & START', 'Nyalakan Aksesibilitas, lalu mulai blast.', [14, 15, 16]],
 ];
 
 let page = 1;
-const foot = () => `<div class="foot"><span>Manual WS Pro · Panduan Instalasi</span><span>Halaman ${++page}</span></div>`;
+const foot = () => `<div class="foot"><span>APRO BC · Panduan Instalasi</span><span>Halaman ${++page}</span></div>`;
 const pages = [];
 SECTIONS.forEach(([title, desc, steps], si) => {
   for (let i = 0; i < steps.length; i += 2) {
@@ -40,7 +40,7 @@ body{margin:0;font:11pt/1.5 LGC,sans-serif;color:#e8fffb;background:#0a2623;-web
 .page{width:210mm;height:297mm;padding:12mm 12mm 14mm;position:relative;page-break-after:always;overflow:hidden;background:#0a2623}
 .page:last-child{page-break-after:auto}
 .cover{background:linear-gradient(160deg,#0f4c47,#0a2623 70%);display:flex;flex-direction:column;justify-content:center;padding:20mm}
-.cover img{width:34mm;height:34mm;border-radius:8mm;margin-bottom:8mm}
+.cover img{width:80mm;height:auto;margin-bottom:6mm}
 .tag{color:#f2b33d;font-weight:700;letter-spacing:.1em;font-size:10pt}
 h1{font-size:32pt;line-height:1.1;margin:3mm 0 5mm}
 .cover p{color:#8fc9bf;font-size:13pt;max-width:150mm;margin:0 0 4mm}
@@ -63,7 +63,7 @@ th{background:#0f4c47}
 <div class="page cover">
   <img src="${LOGO}">
   <div class="tag">PANDUAN UNTUK WORKER</div>
-  <h1>Cara Instal &amp; Menjalankan<br>Manual WS Pro</h1>
+  <h1>Cara Instal &amp; Menjalankan<br>APRO BC</h1>
   <p>Ikuti 16 langkah bergambar ini sekali saja di HP kamu. Beberapa izin wajib diizinkan agar aplikasi bisa mengirim pesan otomatis dari WhatsApp kamu.</p>
   <div class="box"><b>Siapkan dulu</b><ul>
     <li>HP Android 8 atau lebih baru</li>
@@ -78,7 +78,7 @@ ${pages.join('\n')}
   <div class="sec"><span>Penting</span><h2>Tips selama blast &amp; masalah umum</h2></div>
   <div class="box" style="max-width:none;margin-top:0"><b>Selama blast</b><ul>
     <li>Biarkan layar menyala dan HP tidak terkunci. Jangan sentuh layar saat WhatsApp terbuka otomatis.</li>
-    <li>Matikan penghemat baterai untuk Manual WS Pro: Setelan &gt; Apps &gt; Manual WS Pro &gt; Baterai &gt; <b>Tanpa batasan</b>.</li>
+    <li>Matikan penghemat baterai untuk APRO BC: Setelan &gt; Apps &gt; APRO BC &gt; Baterai &gt; <b>Tanpa batasan</b>.</li>
     <li>Hentikan kapan saja dengan tombol <b>STOP</b> di aplikasi atau di notifikasi.</li>
     <li>Update aplikasi: tekan <b>Update sekarang</b> saat ada notifikasi, lalu Instal. Tidak perlu uninstall.</li></ul></div>
   <table>
@@ -94,7 +94,7 @@ ${pages.join('\n')}
 </div>
 </body></html>`;
 
-const out = path.join(root, 'docs', 'Panduan-Instalasi-Manual-WSPro.pdf');
+const out = path.join(root, 'docs', 'Panduan-Instalasi-APRO-BC.pdf');
 const browser = await chromium.launch();
 const p = await browser.newPage();
 await p.setContent(html, { waitUntil: 'load' });

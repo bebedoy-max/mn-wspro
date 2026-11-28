@@ -11,7 +11,7 @@ const json = (v, d) => { try { return v ? JSON.parse(v) : d; } catch { return d;
 export const bridge = {
   /** Status mesin blast & izin HP. */
   state: () => json(call('getState'), null),
-  start: () => json(call('start'), { ok: false, error: 'Buka aplikasi Manual WS Pro di HP untuk mulai blast.' }),
+  start: () => json(call('start'), { ok: false, error: 'Buka aplikasi APRO BC di HP untuk mulai blast.' }),
   stop: () => call('stop'),
   setWaPackage: (pkg) => call('setWaPackage', pkg),
   openAccessibility: () => call('openAccessibility'),

@@ -19,7 +19,7 @@ STEPS = [
    [((27,474,558,656),'1  ISI',GOLD), ((27,698,558,768),'2  KETUK',RED)]),
  (6, 'Mulai aktifkan Aksesibilitas', 'Status masih "Aksesibilitas belum aktif". Tekan Aktifkan Aksesibilitas.',
    [((48,630,365,662),'BELUM AKTIF',GOLD,'right'), ((52,681,533,749),'KETUK',RED,'below')]),
- (7, 'Pilih Manual WS Pro', 'Gulir ke bawah ke "Downloaded services", lalu pilih Manual WS Pro (otomatis kirim).',
+ (7, 'Pilih APRO BC', 'Gulir ke bawah ke "Downloaded services", lalu pilih APRO BC (otomatis kirim).',
    [((30,1101,555,1204),'KETUK',RED)]),
  (8, 'Coba nyalakan', 'Tombol masih abu-abu ("Controlled by restricted setting"). Tekan tombolnya sekali.',
    [((448,196,538,254),'KETUK',RED)]),
@@ -27,11 +27,11 @@ STEPS = [
    [((404,1018,528,1094),'KETUK',RED)]),
  (10, 'Buka Setelan HP', 'Buka aplikasi Setelan (Settings) di HP, lalu pilih Apps.', [((33,101,553,181),'KETUK',RED)]),
  (11, 'Kelola aplikasi', 'Pilih Manage apps.', [((30,111,550,186),'KETUK',RED)]),
- (12, 'Cari aplikasi', 'Ketik "ws" di kolom pencarian, lalu pilih Manual WS Pro.',
+ (12, 'Cari aplikasi', 'Ketik "apro" di kolom pencarian, lalu pilih APRO BC.',
    [((30,196,555,250),'1  KETIK ws',GOLD), ((35,401,555,491),'2  KETUK',RED)]),
  (13, 'Hapus pembatasan', 'Tekan "Remove restriction?" di bagian atas, lalu tekan Remove.',
    [((30,104,555,191),'1  KETUK',RED), ((300,1052,530,1125),'2  KETUK',RED)]),
- (14, 'Nyalakan lagi', 'Kembali ke Setelan > Aksesibilitas > Manual WS Pro, lalu tekan tombolnya lagi. Sekarang sudah bisa ditekan.',
+ (14, 'Nyalakan lagi', 'Kembali ke Setelan > Aksesibilitas > APRO BC, lalu tekan tombolnya lagi. Sekarang sudah bisa ditekan.',
    [((448,138,538,199),'KETUK',RED)]),
  (15, 'Izinkan', 'Tekan OK. Tombol berubah biru = Aksesibilitas aktif.',
    [((300,1057,530,1130),'KETUK',RED), ((452,124,538,184),'AKTIF',OK)]),
@@ -40,7 +40,8 @@ STEPS = [
 ]
 SECTIONS = [('Pasang aplikasi', 1, 4), ('Login & mulai aktifkan', 5, 9), ('Izinkan setelan terbatas', 10, 13), ('Nyalakan Aksesibilitas & START', 14, 16)]
 TOTAL = len(STEPS)
-logo = Image.open(os.path.join(TOOLS, 'logo.png')).convert('RGBA')
+logo = Image.open(os.path.join(TOOLS, 'logo-wide.png')).convert('RGBA')
+fit = lambda h: logo.resize((round(logo.width*h/logo.height), h), Image.LANCZOS)
 
 def wrap(draw, text, font, width):
     words, lines, cur = text.split(), [], ''
@@ -94,10 +95,8 @@ def step_image(n, title, caption, marks):
     # header
     for y in range(head_h):  # gradasi
         t = y / head_h; d.line([(0,y),(W,y)], fill=(round(15+(10-15)*t), round(76+(38-76)*t), round(71+(35-71)*t)))
-    lg = logo.resize((54,54), Image.LANCZOS); lm = Image.new('L', (54,54), 0); ImageDraw.Draw(lm).rounded_rectangle([0,0,53,53], radius=14, fill=255)
-    img.paste(lg.convert('RGB'), (24,19), lm)
-    d.text((90,20), 'Panduan Instalasi', font=F(17), fill=MUTED)
-    d.text((90,42), 'Manual WS Pro', font=F(26, True), fill=TEXT)
+    lg = fit(64); img.paste(lg, (20,14), lg)
+    d.text((20+lg.width+14, 30), 'Panduan Instalasi', font=F(22, True), fill=TEXT)
     pill = f'Langkah {n}/{TOTAL}'
     pw = d.textlength(pill, font=F(20, True)) + 28
     d.rounded_rectangle([W-24-pw, 30, W-24, 64], radius=17, fill=GOLD)
@@ -132,11 +131,10 @@ for si, (name, a, b) in enumerate(SECTIONS, 1):
     p = Image.new('RGB', (PW, PH), BG); d = ImageDraw.Draw(p)
     for y in range(head):
         t = y/head; d.line([(0,y),(PW,y)], fill=(round(15+(10-15)*t), round(76+(38-76)*t), round(71+(35-71)*t)))
-    lg = logo.resize((80,80), Image.LANCZOS); lm = Image.new('L', (80,80), 0); ImageDraw.Draw(lm).rounded_rectangle([0,0,79,79], radius=20, fill=255)
-    p.paste(lg.convert('RGB'), (28,34), lm)
-    d.text((126,30), f'PANDUAN INSTALASI MANUAL WS PRO · BAGIAN {si}/{len(SECTIONS)}', font=F(18, True), fill=GOLD)
-    d.text((126,58), name, font=F(40, True), fill=TEXT)
-    d.text((126,108), f'Langkah {a}–{b}', font=F(20), fill=MUTED)
+    lg = fit(96); p.paste(lg, (24,28), lg); tx = 24+lg.width+20
+    d.text((tx,30), f'PANDUAN INSTALASI APRO BC · BAGIAN {si}/{len(SECTIONS)}', font=F(18, True), fill=GOLD)
+    d.text((tx,58), name, font=F(40, True), fill=TEXT)
+    d.text((tx,108), f'Langkah {a}–{b}', font=F(20), fill=MUTED)
     y = head
     for r in rows:
         x = 24

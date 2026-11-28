@@ -1,4 +1,4 @@
-# Manual WS Pro
+# APRO BC
 
 Aplikasi blast yang **berdiri sendiri** dan terpisah penuh dari WS Pro web (Baileys).
 Pesan dikirim dari **WhatsApp asli di HP blaster**. Yang otomatis hanya tindakannya: membuka chat,
@@ -12,12 +12,12 @@ Isinya dua bagian:
 | Aplikasi Android (APK) | `android/` | Blaster (worker) |
 
 Tampilan admin dan APK memakai tema bawaan WS Pro web: palet **Kaset Teal**, font **Louis George Cafe**,
-dan logo WS Pro.
+dan logo **APRO BC**.
 
 ## Alur kerja
 
 1. Blaster menyiapkan akun WhatsApp di HP-nya.
-2. Blaster login di aplikasi Manual WS Pro.
+2. Blaster login di aplikasi APRO BC.
 3. Blaster menekan **START**.
 4. Aplikasi mengambil satu nomor target beserta pesannya dari kampanye yang sedang **berjalan**.
 5. Aplikasi membuka chat WhatsApp dengan pesan yang sudah terisi.
@@ -142,7 +142,7 @@ dikembalikan ke file aslinya saat build. Dengan begitu file biner tidak rusak sa
 1. Pasang APK. Bila muncul peringatan Play Protect, pilih *Tetap instal*.
 2. Pastikan WhatsApp (atau WA Business) sudah login di HP.
 3. Login atau daftar di aplikasi, lalu pilih WhatsApp yang dipakai.
-4. Tekan **Aktifkan Aksesibilitas** → pilih *Manual WS Pro* → nyalakan.
+4. Tekan **Aktifkan Aksesibilitas** → pilih *APRO BC* → nyalakan.
    Di Android 13+, bila tombol tidak bisa ditekan: *Info aplikasi → ⋮ → Izinkan setelan terbatas*, lalu ulangi.
 5. Tekan **START**. Biarkan layar menyala dan HP tidak terkunci. Jangan sentuh layar selama blast.
 6. Hentikan kapan saja dengan tombol **STOP** di aplikasi atau di notifikasi.

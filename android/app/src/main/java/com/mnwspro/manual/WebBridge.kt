@@ -49,7 +49,7 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
             prefs.token.isNullOrBlank() -> "Silakan login dulu" to "login"
             !installed(prefs.waPackage) -> "Aplikasi WhatsApp yang dipilih belum terpasang di HP ini" to "whatsapp"
             !MainActivity.isAccessibilityEnabled(activity) || Engine.service == null ->
-                "Aksesibilitas Manual WS Pro belum aktif" to "accessibility"
+                "Aksesibilitas APRO BC belum aktif" to "accessibility"
             else -> null
         }
         if (err != null) return JSONObject().put("ok", false).put("error", err.first).put("need", err.second).toString()

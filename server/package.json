@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Server Manual WS Pro: kampanye, antrean nomor target, status kirim, dan reward blaster.",
+  "description": "Server APRO BC: kampanye, antrean nomor target, status kirim, dan reward blaster.",
   "scripts": {
     "start": "node src/index.js",
     "migrate": "node scripts/migrate.js",

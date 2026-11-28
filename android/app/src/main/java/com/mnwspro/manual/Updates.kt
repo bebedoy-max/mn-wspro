@@ -60,7 +60,7 @@ object Updates {
         )
         val text = context.getString(R.string.update_notif_text, release.versionName)
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_wspro)
+            .setSmallIcon(R.drawable.ic_stat_apro)
             .setContentTitle(context.getString(R.string.update_notif_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(listOf(text, release.notes).filter { it.isNotBlank() }.joinToString("\n")))

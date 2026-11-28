@@ -38,7 +38,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#0a2623"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.userAgentString = "${settings.userAgentString} ManualWSProApp/${BuildConfig.VERSION_NAME}"
+            settings.userAgentString = "${settings.userAgentString} AproBCApp/${BuildConfig.VERSION_NAME}"
             addJavascriptInterface(WebBridge(this@MainActivity, prefs), "WSProNative")
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {

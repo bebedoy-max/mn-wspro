@@ -22,7 +22,7 @@ const shot = (src, cap) => phone(`<img class="shot" src="${src}">`, cap);
 const tap = (txt) => `<span class="tap">${txt}</span>`;
 
 const appLogin = phone(`${status()}<div class="app">
-  <img class="alogo" src="${LOGO}"><div class="atitle">Manual WS Pro</div>
+  <img class="alogo" src="${LOGO}"><div class="atitle">APRO BC</div>
   <div class="asub">Blast otomatis dari WhatsApp asli di HP kamu</div>
   <div class="field">Username</div><div class="field">Kata sandi</div>
   <div class="btn gold ring">Masuk</div><div class="btn line">Daftar akun baru</div></div>`, 'Layar login aplikasi');
@@ -60,7 +60,7 @@ const sysDialog = (title, body, buttons, extra = '') => phone(`${status(false)}<
 
 const downloadWarn = phone(`${status(false)}<div class="sys"><div class="browser">🔒 mn.wspro.io/apk</div>
   <div class="sheet"><div class="stitle">Download file?</div>
-  <div class="sbody">File jenis ini dapat membahayakan perangkat. Tetap download <b>manual-wspro.apk</b>?</div>
+  <div class="sbody">File jenis ini dapat membahayakan perangkat. Tetap download <b>apro-bc.apk</b>?</div>
   <div class="sbtns"><span>Batal</span>${tap('Tetap download')}</div></div></div>`, 'Peringatan browser saat mengunduh');
 
 const unknownSrc = phone(`${status(false)}<div class="sys"><div class="settings">
@@ -78,20 +78,20 @@ const playProtect2 = sysDialog('Diblokir oleh Play Protect',
   'Play Protect tidak mengenali developer aplikasi ini...<br><br><span class="link ring">Tetap instal (tidak aman)</span>',
   `<span>OK</span>`).replace('</figure>', '<figcaption>Lalu "Tetap instal"</figcaption></figure>');
 
-const notifPerm = sysDialog('Izinkan Manual WS Pro mengirim notifikasi?', '',
+const notifPerm = sysDialog('Izinkan APRO BC mengirim notifikasi?', '',
   `<span>Jangan izinkan</span>${tap('Izinkan')}`).replace('</figure>', '<figcaption>Izinkan notifikasi (untuk tombol STOP)</figcaption></figure>');
 
 const appInfo = phone(`${status(false)}<div class="sys"><div class="settings">
   <div class="shead">‹ Info aplikasi <span class="dots ring">⋮</span></div>
   <div class="menu"><div class="ring2">Izinkan setelan terbatas</div><div>Uninstal untuk semua pengguna</div></div>
-  <div class="appid"><img src="${LOGO}"><b>Manual WS Pro</b><small>versi 1.0.0</small></div>
+  <div class="appid"><img src="${LOGO}"><b>APRO BC</b><small>versi 1.0.0</small></div>
   <div class="srow"><b>Notifikasi</b></div><div class="srow"><b>Izin</b></div><div class="srow"><b>Penghemat baterai</b></div>
   </div></div>`, 'Info aplikasi → ⋮ → Izinkan setelan terbatas');
 
 const a11yOn = phone(`${status(false)}<div class="sys"><div class="settings">
-  <div class="shead">‹ Manual WS Pro (otomatis kirim)</div>
-  <div class="srow card2"><b>Manual WS Pro (otomatis kirim)</b><div class="sw on ring"></div></div>
-  <div class="sheet in"><div class="stitle">Izinkan Manual WS Pro mengontrol perangkat sepenuhnya?</div>
+  <div class="shead">‹ APRO BC (otomatis kirim)</div>
+  <div class="srow card2"><b>APRO BC (otomatis kirim)</b><div class="sw on ring"></div></div>
+  <div class="sheet in"><div class="stitle">Izinkan APRO BC mengontrol perangkat sepenuhnya?</div>
   <div class="sbody">Aplikasi dapat melihat dan mengontrol layar serta melakukan tindakan.</div>
   <div class="sbtns col">${tap('Izinkan')}<span>Tolak</span></div></div></div></div>`, 'Nyalakan lalu tekan "Izinkan"');
 
@@ -102,7 +102,7 @@ const battery = phone(`${status(false)}<div class="sys"><div class="settings">
   <div class="srow"><div><b>Batasi aplikasi latar belakang</b></div><i class="rb"></i></div>
   </div></div>`, 'Pilih "Tanpa batasan"');
 
-const notifStop = phone(`${status(false)}<div class="sys shade"><div class="ntf"><div class="nh"><img src="${LOGO}"> Manual WS Pro</div>
+const notifStop = phone(`${status(false)}<div class="sys shade"><div class="ntf"><div class="nh"><img src="${LOGO}"> APRO BC</div>
   <div class="nb">Mengirim ke 62812xxxx</div><div class="na">${tap('STOP')}</div></div>
   <div class="ntf dim"><div class="nh">WhatsApp</div><div class="nb">...</div></div></div>`, 'Hentikan dari notifikasi');
 
@@ -205,7 +205,7 @@ th{background:#0f4c47;color:#e8fffb}
 <div class="page cover">
   <img class="lg" src="${LOGO}">
   <div class="tag">PANDUAN BLASTER</div>
-  <h1>Cara Instal &amp; Menjalankan<br>Aplikasi Manual WS Pro</h1>
+  <h1>Cara Instal &amp; Menjalankan<br>Aplikasi APRO BC</h1>
   <p>Ikuti langkah ini sekali saja di HP kamu. Ada beberapa izin yang wajib diizinkan agar aplikasi bisa mengirim pesan otomatis dari WhatsApp kamu.</p>
   <div class="box"><b>Yang perlu disiapkan</b><ul>
     <li>HP Android 8 atau lebih baru</li>
@@ -213,7 +213,7 @@ th{background:#0f4c47;color:#e8fffb}
     <li>Internet stabil (WiFi / data) dan baterai cukup</li>
     <li>Link download: <b>mn.wspro.io/apk</b></li>
     <li>Waktu sekitar 5 menit</li></ul></div>
-  <div class="foot"><span>Manual WS Pro</span><span>Tampilan setelan bisa sedikit berbeda tergantung merek HP</span></div>
+  <div class="foot"><span>APRO BC</span><span>Tampilan setelan bisa sedikit berbeda tergantung merek HP</span></div>
 </div>
 
 <div class="page">
@@ -222,7 +222,7 @@ th{background:#0f4c47;color:#e8fffb}
   ${step(1, 'Download file APK', `<ol>
     <li>Buka <b>https://mn.wspro.io/apk</b> di <b>Chrome</b> (atau link dari admin).</li>
     <li>Bila muncul peringatan "file dapat membahayakan", tekan <b>Tetap download</b>.</li>
-    <li>Setelah selesai, tekan file <b>manual-wspro.apk</b> di notifikasi download (atau buka aplikasi <i>File / Download</i>).</li></ol>`,
+    <li>Setelah selesai, tekan file <b>apro-bc.apk</b> di notifikasi download (atau buka aplikasi <i>File / Download</i>).</li></ol>`,
     [downloadWarn], 'Download APK hanya dari link resmi admin. Jangan pasang APK kiriman orang lain.')}
   ${step(2, 'Izinkan instal dari sumber ini', `<ol>
     <li>Saat membuka APK pertama kali, HP akan meminta izin.</li>
@@ -235,13 +235,13 @@ th{background:#0f4c47;color:#e8fffb}
     <li>Tunggu sampai muncul "Aplikasi terinstal", lalu tekan <b>Buka</b>.</li></ol>
     Peringatan ini muncul karena aplikasi tidak dipasang dari Play Store, bukan karena virus.`, [playProtect, playProtect2],
     'Bila Play Protect menawarkan "Kirim aplikasi untuk dipindai", boleh dipilih <b>Jangan kirim</b>.')}
-  <div class="foot"><span>Manual WS Pro — Panduan Blaster</span><span>Halaman 2</span></div>
+  <div class="foot"><span>APRO BC — Panduan Blaster</span><span>Halaman 2</span></div>
 </div>
 
 <div class="page">
   <div class="ph-head"><img src="${LOGO}"><span>Bagian 2 — Login &amp; izin notifikasi</span></div>
   ${step(4, 'Login atau daftar akun', `<ol>
-    <li>Buka aplikasi <b>Manual WS Pro</b>.</li>
+    <li>Buka aplikasi <b>APRO BC</b>.</li>
     <li>Sudah punya akun? Isi username &amp; kata sandi, tekan <b>Masuk</b>.</li>
     <li>Belum punya? Isi username &amp; kata sandi baru, tekan <b>Daftar akun baru</b>.</li></ol>`, [appLogin],
     'Lupa kata sandi? Hubungi admin untuk reset. Akun yang di-blacklist tidak bisa login.')}
@@ -252,7 +252,7 @@ th{background:#0f4c47;color:#e8fffb}
   ${step(6, 'Pilih WhatsApp yang dipakai', `<ol>
     <li>Di beranda, pilih <b>WhatsApp</b> atau <b>WA Business</b> sesuai akun yang mau dipakai mengirim.</li>
     <li>Status <b style="color:#c8244f">"● Aksesibilitas belum aktif"</b> masih merah — lanjut ke Bagian 3.</li></ol>`, [appHomeOff])}
-  <div class="foot"><span>Manual WS Pro — Panduan Blaster</span><span>Halaman 3</span></div>
+  <div class="foot"><span>APRO BC — Panduan Blaster</span><span>Halaman 3</span></div>
 </div>
 
 <div class="page">
@@ -260,35 +260,35 @@ th{background:#0f4c47;color:#e8fffb}
   <p class="legend">Aksesibilitas dipakai aplikasi untuk menekan tombol <b>Kirim</b> di WhatsApp dan membaca centang. Tanpa izin ini aplikasi tidak bisa berjalan.</p>
   ${step(7, 'Coba nyalakan sekali (akan ditolak dulu)', `<ol>
     <li>Tekan <b>Aktifkan Aksesibilitas</b> di aplikasi.</li>
-    <li>Pilih <b>Manual WS Pro (otomatis kirim)</b>.</li>
+    <li>Pilih <b>APRO BC (otomatis kirim)</b>.</li>
     <li>Tombolnya abu-abu bertuliskan <i>"Controlled by restricted setting"</i> dan muncul pesan <b>"App was denied access"</b>. Ini normal — tekan <b>Close</b>.</li></ol>`,
     [shot(img('a11y-restricted.png'), 'Tombol masih terkunci'), shot(img('a11y-denied.png'), 'Pesan "App was denied access"')],
     'Langkah ini perlu dilakukan dulu agar menu "Izinkan setelan terbatas" muncul di langkah 8.')}
   ${step(8, 'Izinkan setelan terbatas', `<ol>
-    <li>Buka <b>Setelan → Aplikasi → Manual WS Pro</b> (atau tekan lama ikon aplikasi → <b>Info aplikasi</b>).</li>
+    <li>Buka <b>Setelan → Aplikasi → APRO BC</b> (atau tekan lama ikon aplikasi → <b>Info aplikasi</b>).</li>
     <li>Tekan <b>⋮</b> (titik tiga, kanan atas).</li>
     <li>Pilih <b>Izinkan setelan terbatas</b>, lalu masukkan PIN / sidik jari.</li></ol>`, [appInfo],
     'Tidak ada titik tiga? Pastikan langkah 7 sudah dilakukan. Di sebagian HP, pilihan ini ada di bagian bawah halaman Info aplikasi.')}
-  <div class="foot"><span>Manual WS Pro — Panduan Blaster</span><span>Halaman 4</span></div>
+  <div class="foot"><span>APRO BC — Panduan Blaster</span><span>Halaman 4</span></div>
 </div>
 
 <div class="page">
   <div class="ph-head"><img src="${LOGO}"><span>Bagian 3 — lanjutan</span></div>
   ${step(9, 'Nyalakan Aksesibilitas', `<ol>
-    <li>Buka lagi <b>Setelan → Aksesibilitas → Manual WS Pro (otomatis kirim)</b>
+    <li>Buka lagi <b>Setelan → Aksesibilitas → APRO BC (otomatis kirim)</b>
       (di Xiaomi: <i>Setelan tambahan → Aksesibilitas → Aplikasi terinstal</i>).</li>
     <li>Nyalakan tombolnya — sekarang sudah bisa ditekan.</li>
     <li>Tekan <b>Izinkan</b> pada pertanyaan "mengontrol perangkat sepenuhnya".</li></ol>`, [a11yOn])}
   ${step(10, 'Matikan penghemat baterai untuk aplikasi', `<ol>
-    <li><b>Setelan → Aplikasi → Manual WS Pro → Penghemat baterai</b>.</li>
+    <li><b>Setelan → Aplikasi → APRO BC → Penghemat baterai</b>.</li>
     <li>Pilih <b>Tanpa batasan</b>.</li>
     <li>HP Xiaomi: nyalakan juga <b>Mulai otomatis</b> (Autostart) di halaman yang sama.</li></ol>
     Tanpa ini, HP bisa mematikan aplikasi diam-diam di tengah blast.`, [battery])}
   ${step(11, 'Cek status di aplikasi', `<ol>
-    <li>Kembali ke aplikasi Manual WS Pro.</li>
+    <li>Kembali ke aplikasi APRO BC.</li>
     <li>Pastikan tertulis <b style="color:#137a4f">"● Aksesibilitas aktif"</b> (hijau).</li></ol>
     Bila masih merah, ulangi langkah 9.`, [appHomeOn])}
-  <div class="foot"><span>Manual WS Pro — Panduan Blaster</span><span>Halaman 5</span></div>
+  <div class="foot"><span>APRO BC — Panduan Blaster</span><span>Halaman 5</span></div>
 </div>
 
 <div class="page">
@@ -299,15 +299,15 @@ th{background:#0f4c47;color:#e8fffb}
     <li>Reward masuk ke saldo setelah pesan terkirim (centang).</li></ol>`, [appRunning],
     '<b>Selama blast:</b> biarkan layar menyala dan HP tidak terkunci, jangan sentuh layar saat WhatsApp terbuka otomatis, dan jangan buka aplikasi lain.')}
   ${step(13, 'Menghentikan blast', `<ul>
-    <li>Tarik bilah notifikasi ke bawah, tekan <b>STOP</b> pada notifikasi Manual WS Pro; atau</li>
-    <li>Buka aplikasi Manual WS Pro dan tekan tombol merah <b>STOP</b>.</li></ul>
+    <li>Tarik bilah notifikasi ke bawah, tekan <b>STOP</b> pada notifikasi APRO BC; atau</li>
+    <li>Buka aplikasi APRO BC dan tekan tombol merah <b>STOP</b>.</li></ul>
     Aplikasi juga berhenti sendiri bila beberapa pesan beruntun tidak mendapat centang (cek internet / akun WhatsApp kamu).`, [notifStop])}
   ${step(14, 'Tarik saldo', `<ol>
     <li>Di beranda, tekan <b>Tarik saldo</b>.</li>
     <li>Pertama kali: isi <b>rekening penarikan</b>, yaitu pilih bank / e-wallet dari daftar, nomor rekening / HP e-wallet (jumlah digit dicek), dan nama pemilik. Cukup sekali; bisa diubah lewat <b>Ubah rekening</b>.</li>
     <li>Isi jumlah: minimal sesuai ketentuan admin, maksimal sebesar saldo (tekan <b>Tarik semua</b> untuk menarik seluruh saldo).</li>
     <li>Tekan <b>Ajukan</b>. Admin akan memproses pembayaran. Rekening tidak bisa diubah selama penarikan masih diproses.</li></ol>`, [])}
-  <div class="foot"><span>Manual WS Pro — Panduan Blaster</span><span>Halaman 6</span></div>
+  <div class="foot"><span>APRO BC — Panduan Blaster</span><span>Halaman 6</span></div>
 </div>
 
 <div class="page">
@@ -325,7 +325,7 @@ th{background:#0f4c47;color:#e8fffb}
     <tr><td>Aplikasi berhenti sendiri di tengah jalan</td><td>Matikan penghemat baterai (langkah 10), jangan kunci layar, dan jangan tutup aplikasi dari daftar aplikasi terbaru.</td></tr>
   </table>
   <div class="note warn" style="margin-top:14px"><b>Penting:</b> WhatsApp dapat membatasi akun yang mengirim banyak pesan ke nomor yang tidak menyimpan kontak kamu. Gunakan akun WhatsApp yang memang disiapkan untuk blast.</div>
-  <div class="foot"><span>Manual WS Pro — Panduan Blaster</span><span>Halaman 7</span></div>
+  <div class="foot"><span>APRO BC — Panduan Blaster</span><span>Halaman 7</span></div>
 </div>
 </body></html>`;
 

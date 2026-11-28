@@ -5,7 +5,7 @@ import { bridge } from '../bridge.js';
 export default async function referral(el) {
   const r = await api('GET', '/referral');
   const link = `${location.origin}/app/?ref=${r.code}`;
-  const share = `Gabung Manual WS Pro dan dapatkan penghasilan dari WhatsApp kamu! Daftar pakai kode referal ${r.code}: ${link}`;
+  const share = `Gabung APRO BC dan dapatkan penghasilan dari WhatsApp kamu! Daftar pakai kode referal ${r.code}: ${link}`;
   el.innerHTML = `<div class="page-title"><h1>Referal</h1><p>Ajak teman bergabung dan dapatkan komisi dari setiap pesan yang mereka kirim.</p></div>
     <div class="grid-3 tight">
       <div class="mini"><span>${icon('users')} Tim</span><b>${num(r.total_team)}</b><small>anggota</small></div>
