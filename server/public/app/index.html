@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f4c47">
+  <title>Manual WS Pro</title>
+  <link rel="icon" href="/assets/logo.png">
+  <link rel="stylesheet" href="/admin/style.css">
+  <link rel="stylesheet" href="app.css">
+  <script>window.MNW_TOKEN_KEY = 'mnw_app_token';</script>
+</head>
+<body class="app">
+  <div id="auth" class="hidden"></div>
+  <div id="shell" class="hidden">
+    <header class="app-top">
+      <a href="#/home" class="app-brand"><img src="/assets/logo.png" alt=""><span>Manual WS Pro</span></a>
+      <a href="#/settings" class="icon-btn app-gear" id="gear" title="Pengaturan"></a>
+    </header>
+    <main id="page" class="app-main"></main>
+    <nav class="app-nav" id="nav"></nav>
+    <!-- Di luar <nav> agar tidak ikut terpotong lekukan (mask) navigasi. -->
+    <button class="app-start" id="navStart" aria-label="START"></button>
+  </div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

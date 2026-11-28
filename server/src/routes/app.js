@@ -63,6 +63,8 @@ appRouter.get('/me', wrap(async (req, res) => {
   const { rows: extra } = await pool.query(
     `select u.referral_code, u.created_at, u.last_claim_at,
        (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
+       (select count(*) from targets t join campaigns c on c.id = t.campaign_id
+          where c.status = 'running' and t.status = 'pending') as queue_running,
        (select count(*) from withdrawals where user_id = u.id and status <> 'rejected'
           and created_at >= (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta')) as withdrawals_today
      from users u where u.id = $1`, [req.user.id],

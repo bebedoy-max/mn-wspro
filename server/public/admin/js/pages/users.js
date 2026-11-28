@@ -126,6 +126,9 @@ export async function openUser(id, onChange) {
           <div class="kv"><span>Terakhir kirim</span><b>${time(u.last_claim_at)}</b></div>
           <div class="kv"><span>Terakhir aktif</span><b>${time(u.last_seen_at)}</b></div>
           <div class="kv"><span>Tanggal daftar</span><b>${time(u.created_at)}</b></div>
+          <div class="kv"><span>Kode referral</span><b class="mono">${esc(d.referral?.referral_code || '-')}</b></div>
+          <div class="kv"><span>Upline</span><b>${esc(d.referral?.upline || '-')}</b></div>
+          <div class="kv"><span>Tim L1 · komisi</span><b>${num(d.referral?.team_l1 || 0)} · ${rp(d.referral?.referral_bonus || 0)}</b></div>
         </div>
         <div class="kv-list">
           <div class="kv"><span>Rekening</span><b>${acc ? `${esc(acc.provider)} ${badge(acc.kind === 'ewallet' ? 'standby' : 'admin', acc.kind === 'ewallet' ? 'E-wallet' : 'Bank')}` : '<span class="muted">Belum diisi</span>'}</b></div>

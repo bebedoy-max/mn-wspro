@@ -36,6 +36,8 @@ export function createApp() {
   });
 
   app.use('/admin', express.static(path.join(here, '..', 'public', 'admin')));
+  // Aplikasi worker (dibuka di WebView APK; bisa juga di browser untuk klaim/referal).
+  app.use('/app', express.static(path.join(here, '..', 'public', 'app')));
   app.get('/', (_req, res) => res.redirect('/admin/'));
 
   app.use(errorHandler);

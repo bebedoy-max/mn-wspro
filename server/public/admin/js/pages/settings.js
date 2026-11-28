@@ -12,7 +12,7 @@ export default async function settings(el) {
   const field = (name, label, attrs = '', hint = '') => `<label>${label}<input name="${name}" ${attrs}>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 
   function renderTabs() {
-    $('#sTabs').innerHTML = tabs([['send', 'Pengiriman'], ['money', 'Reward & Penarikan'], ['apk', 'Aplikasi (APK)'], ['account', 'Akun & pendaftaran']], state.tab, 'data-stab');
+    $('#sTabs').innerHTML = tabs([['send', 'Pengiriman'], ['money', 'Reward & Penarikan'], ['usdt', 'USDT & Binance'], ['referral', 'Referral'], ['apk', 'Aplikasi (APK)'], ['account', 'Akun & pendaftaran']], state.tab, 'data-stab');
   }
 
   function render() {
@@ -33,11 +33,47 @@ export default async function settings(el) {
           body: `${field('reward_per_message', 'Harga per pesan (Rp)', 'type="number" min="0" step="1"', 'Reward yang masuk ke saldo blaster untuk setiap pesan yang berhasil')}
             <label>Reward diberikan saat<select name="reward_on"><option value="sent">Centang 1 (terkirim)</option>
             <option value="delivered">Centang 2 (diterima)</option><option value="read">Centang biru (dibaca)</option></select></label>
-            ${field('min_withdraw', 'Minimal penarikan (Rp)', 'type="number" min="0"')}${save}` })}
+            ${field('min_withdraw', 'Minimal penarikan (Rp)', 'type="number" min="0"')}
+            <div class="form-2">${field('withdraw_fee', 'Biaya penarikan (Rp)', 'type="number" min="0"', 'Dipotong dari jumlah yang diajukan')}
+            ${field('max_withdrawals_per_day', 'Maks penarikan per hari', 'type="number" min="0" max="100"', '0 = tanpa batas')}</div>
+            <label class="check"><input name="payout_local_enabled" type="checkbox"> Izinkan penarikan ke bank &amp; e-wallet</label>${save}` })}
         <div>${panel({ title: 'Bank & e-wallet penarikan', desc: 'Pilihan di aplikasi saat blaster mengisi rekening; nomor dicek sesuai digit min/maks.',
           body: '<div id="provTable" class="prov-scroll"></div><div class="row-btns top"><button type="button" class="ghost sm" id="provAdd">' + icon('plus') + ' Tambah</button><button type="button" class="sm" id="provSave">Simpan daftar</button></div>' })}</div>
       </div></form>`;
       renderProviders();
+    } else if (state.tab === 'usdt') {
+      const net = (n, label) => `<label class="check"><input type="checkbox" data-arr="usdt_networks" value="${n}"> ${label}</label>`;
+      $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
+        ${panel({ title: 'Penarikan USDT & Binance Pay', desc: 'Saldo tetap Rupiah. USDT = (jumlah - biaya penarikan) / kurs - biaya jaringan. Kurs dikunci saat blaster mengajukan.',
+          body: `<label class="check"><input name="usdt_enabled" type="checkbox"> Aktifkan penarikan USDT</label>
+            <p class="hint">Jaringan yang tersedia untuk blaster:</p>
+            ${net('trc20', 'USDT TRC20 (Tron)')}${net('bep20', 'USDT BEP20 (BNB Smart Chain)')}${net('erc20', 'USDT ERC20 (Ethereum)')}${net('binance', 'Binance Pay (Binance ID)')}
+            <div class="form-2">${field('usdt_min', 'Minimal diterima on-chain (USDT)', 'type="number" min="0" step="0.01"')}
+            ${field('usdt_min_binance', 'Minimal diterima Binance Pay (USDT)', 'type="number" min="0" step="0.01"')}</div>${save}` })}
+        <div>${panel({ title: 'Kurs Rp per USDT', desc: '<span id="rateNow">Memuat kurs...</span>',
+          body: `<label>Sumber kurs<select name="usdt_rate_mode"><option value="manual">Manual</option><option value="auto">Otomatis (Indodax + selisih)</option></select></label>
+            <div class="form-2">${field('usdt_rate_manual', 'Kurs manual (Rp)', 'type="number" min="0"')}
+            ${field('usdt_rate_spread', 'Selisih di atas Indodax (%)', 'type="number" min="0" max="50" step="0.1"')}</div>` })}
+        ${panel({ title: 'Biaya jaringan & verifikasi', desc: 'Biaya jaringan (USDT) dipotong dari jumlah yang diterima blaster.',
+          body: `<div class="form-2">${field('usdt_fee_trc20', 'TRC20', 'type="number" min="0" step="0.01"')}${field('usdt_fee_bep20', 'BEP20', 'type="number" min="0" step="0.01"')}
+            ${field('usdt_fee_erc20', 'ERC20', 'type="number" min="0" step="0.01"')}${field('usdt_fee_binance', 'Binance Pay', 'type="number" min="0" step="0.01"')}</div>
+            <label class="check"><input name="usdt_verify_required" type="checkbox"> Wajib TxID yang lolos verifikasi on-chain saat menandai dibayar</label>
+            ${field('tronscan_api_key', 'TronScan API key (opsional)', 'autocomplete="off"', 'Mengurangi batas permintaan saat verifikasi TRC20')}` })}</div>
+      </div></form>`;
+      api('GET', '/admin/usdt/rate').then(({ rate }) => {
+        $('#rateNow').textContent = rate ? `Kurs berlaku sekarang: ${rp(rate.rate)} (${rate.source === 'manual' ? 'manual' : `Indodax ${rp(rate.market)} + selisih`})` : 'Kurs belum tersedia: isi kurs manual atau periksa koneksi ke Indodax.';
+      }).catch(() => {});
+    } else if (state.tab === 'referral') {
+      $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
+        ${panel({ title: 'Program referral', desc: 'Upline mendapat komisi Rp tetap untuk setiap pesan berbayar yang dikirim downline-nya.',
+          body: `<label>Jumlah level<select name="referral_levels"><option value="0">Mati</option><option value="1">1 level</option><option value="2">2 level</option><option value="3">3 level</option></select></label>
+            <div class="form-2">${field('referral_rate_l1', 'Komisi level 1 (Rp/pesan)', 'type="number" min="0"')}${field('referral_rate_l2', 'Komisi level 2 (Rp/pesan)', 'type="number" min="0"')}</div>
+            ${field('referral_rate_l3', 'Komisi level 3 (Rp/pesan)', 'type="number" min="0"')}${save}` })}
+        ${panel({ title: 'Cara kerja', body: `<ol class="steps"><li>Setiap blaster punya kode referral di menu Referal aplikasi.</li>
+          <li>Teman mendaftar memakai kode / link tersebut dan menjadi downline level 1.</li>
+          <li>Setiap pesan berbayar downline memberi komisi ke upline sesuai level (dari saldo platform, tidak mengurangi reward downline).</li>
+          <li>Komisi masuk ke saldo dan bisa ditarik seperti reward biasa.</li></ol>` })}
+      </div></form>`;
     } else if (state.tab === 'apk') {
       $('#sBody').innerHTML = `<div class="grid-2"><div id="apkPanel"></div>${panel({ title: 'Cara update blaster',
         body: `<ol class="steps"><li>Setiap perbaikan, GitHub Actions membuat APK baru (nomor build naik otomatis).</li>
@@ -62,6 +98,7 @@ export default async function settings(el) {
     const f = $('#sForm');
     if (!f) return;
     for (const [k, v] of Object.entries(state.settings)) {
+      if (Array.isArray(v)) { $$(`[data-arr="${k}"]`, f).forEach((cb) => { cb.checked = v.includes(cb.value); }); continue; }
       const input = f.elements[k];
       if (!input) continue;
       if (input.type === 'checkbox') input.checked = !!v; else input.value = v;
@@ -69,6 +106,10 @@ export default async function settings(el) {
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const body = {};
+      $$('[data-arr]', f).forEach((cb) => {
+        body[cb.dataset.arr] = body[cb.dataset.arr] || [];
+        if (cb.checked) body[cb.dataset.arr].push(cb.value);
+      });
       for (const input of f.elements) {
         if (!input.name) continue;
         body[input.name] = input.type === 'checkbox' ? input.checked : input.type === 'number' ? Number(input.value) : input.value;
@@ -143,7 +184,7 @@ export default async function settings(el) {
     if (t.id === 'provAdd') { state.providers.push({ kind: 'bank', name: '', digits_min: 10, digits_max: 14 }); renderProviders(); $('#provTable tr:last-child input[data-f="name"]').focus(); return; }
     if (t.id === 'provSave') {
       try {
-        state.providers = (await api('PUT', '/admin/payout-providers', { items: state.providers })).items;
+        state.providers = (await api('PUT', '/admin/payout-providers', { items: state.providers })).items.filter((x) => x.kind !== 'usdt');
         renderProviders();
         toast('Daftar bank & e-wallet tersimpan');
       } catch (ex) { toast(ex.message, 'bad'); }
@@ -162,7 +203,7 @@ export default async function settings(el) {
 
   const [s, p] = await Promise.all([api('GET', '/admin/settings'), api('GET', '/admin/payout-providers')]);
   state.settings = s.settings;
-  state.providers = p.items;
+  state.providers = p.items.filter((x) => x.kind !== 'usdt');
   render();
   void $$; void num; void rp;
 }
