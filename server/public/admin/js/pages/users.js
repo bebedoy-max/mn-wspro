@@ -1,0 +1,198 @@
+// Manajemen pengguna: statistik, tab, pencarian, daftar berhalaman, dan detail lengkap per akun.
+import {
+  $, $$, ago, api, avatar, badge, confirmBox, copyBtn, date, download, empty, esc, icon, isSuper, modal, modalHead,
+  num, pageHead, pager, panel, promptBox, rp, session, stat, table, tabs, time, toast,
+} from '../lib.js';
+
+const ROLE_LABEL = { superadmin: 'Super Admin', admin: 'Admin', blaster: 'Blaster' };
+
+export default async function users(el) {
+  const state = { tab: 'all', q: '', page: 1, data: null };
+  let searchTimer = null;
+
+  el.innerHTML = pageHead('Manajemen Pengguna', 'Daftar blaster & admin beserta saldo, pengiriman, dan rekening penarikan.', `
+    <button class="ghost" id="uExport">${icon('download')} Unduh Excel</button>
+    <button id="uAdd">${icon('plus')} Tambah akun</button>`) + '<div id="uStats" class="grid-4"></div><div id="uPanel"></div>';
+
+  async function load() {
+    const p = new URLSearchParams({ tab: state.tab, q: state.q, page: state.page });
+    state.data = await api('GET', `/admin/users?${p}`);
+    render();
+  }
+
+  function render() {
+    const { items, total, page, size, stats: s } = state.data;
+    $('#uStats').innerHTML = [
+      stat({ label: 'Total pengguna', value: num(s.total), iconName: 'users', tone: 'primary', hint: `${num(s.blacklisted)} diblacklist · ${num(s.staff)} admin` }),
+      stat({ label: 'Total saldo blaster', value: rp(s.balance_total), iconName: 'wallet', tone: 'success', hint: `${rp(s.wd_pending)} menunggu pencairan` }),
+      stat({ label: 'Aktif 24 jam', value: num(s.active24), iconName: 'activity', tone: 'info', hint: 'Blaster yang membuka aplikasi' }),
+      stat({ label: 'Terkirim hari ini', value: num(s.sent_today), iconName: 'send', tone: 'primary', hint: 'Semua blaster (WIB)' }),
+    ].join('');
+
+    const rows = items.map((u) => `<tr class="click" data-id="${u.id}">
+      <td><div class="who">${avatar(u.username)}<div><b>${esc(u.username)}</b><span>aktif ${ago(u.last_seen_at)} · daftar ${date(u.created_at)}</span></div></div></td>
+      <td><b>${rp(u.balance)}</b>${Number(u.wd_pending) ? `<span class="sub warn">${rp(u.wd_pending)} diajukan</span>` : ''}</td>
+      <td><b>${num(u.sent)}</b><span class="sub">${num(u.sent_today)} hari ini</span></td>
+      <td>${u.payout_provider ? esc(u.payout_provider) : '<span class="muted">-</span>'}</td>
+      <td>${badge(u.role)}</td>
+      <td>${u.active ? badge('sending', 'Aktif') : `${badge('blacklist')}${u.blacklist_reason ? `<span class="sub">${esc(u.blacklist_reason)}</span>` : ''}`}</td>
+      <td class="right">${icon('chevron', 'muted')}</td></tr>`);
+
+    $('#uPanel').innerHTML = panel({
+      title: 'Daftar pengguna',
+      desc: `${num(total)} akun${state.q ? ` cocok dengan "${esc(state.q)}"` : ''} · klik baris untuk detail`,
+      actions: tabs([['all', 'Semua'], ['active', 'Aktif'], ['blacklist', 'Diblacklist', s.blacklisted], ['staff', 'Admin', s.staff]], state.tab, 'data-utab'),
+      body: `<div class="toolbar"><label class="search">${icon('search')}<input id="uSearch" placeholder="Cari username..." value="${esc(state.q)}"></label></div>`
+        + table(['Pengguna', 'Saldo', 'Terkirim', 'Rekening', 'Peran', 'Status', ''], rows, state.q ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna')
+        + pager(page, size, total, 'data-upage'),
+    });
+    const input = $('#uSearch');
+    input.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { state.q = input.value.trim(); state.page = 1; load(); }, 350);
+    });
+    if (state.q) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+  }
+
+  el.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-utab],[data-upage],tr[data-id]');
+    if (!t) return;
+    if (t.dataset.utab) { state.tab = t.dataset.utab; state.page = 1; load(); }
+    else if (t.dataset.upage) { state.page = Number(t.dataset.upage); load(); }
+    else openUser(Number(t.dataset.id), load);
+  });
+  $('#uExport').addEventListener('click', (e) => download({ type: 'users' }, e.currentTarget));
+  $('#uAdd').addEventListener('click', () => addUserDialog(load));
+
+  await load();
+}
+
+function addUserDialog(onDone) {
+  const d = modal(`${modalHead('Tambah akun')}
+    <form class="modal-body" id="addForm">
+      <label>Username <input name="username" required autocomplete="off"></label>
+      <label>Kata sandi <input name="password" required autocomplete="new-password" minlength="6"></label>
+      ${isSuper() ? '<label>Peran <select name="role"><option value="blaster">Blaster</option><option value="admin">Admin</option></select></label>' : ''}
+      <p class="error" data-err></p>
+      <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="submit">Simpan</button></div>
+    </form>`);
+  $('#addForm', d).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await api('POST', '/admin/users', { username: f.username.value, password: f.password.value, role: f.role?.value || 'blaster' });
+      d.close();
+      toast(`Akun ${f.username.value} dibuat`);
+      onDone?.();
+    } catch (ex) { $('[data-err]', d).textContent = ex.message; }
+  });
+}
+
+function randomPassword() {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const buf = new Uint32Array(8);
+  crypto.getRandomValues(buf);
+  return [...buf].map((n) => chars[n % chars.length]).join('');
+}
+
+/** Detail lengkap satu akun + tindakan (dipakai juga dari dasbor). */
+export async function openUser(id, onChange) {
+  let d;
+  try {
+    d = await api('GET', `/admin/users/${id}`);
+  } catch (ex) { toast(ex.message, 'bad'); return; }
+  const u = d.user;
+  const s = d.stats;
+  const self = session.me?.id === u.id;
+  const protectedRow = u.role === 'superadmin' && !self;
+  const canManage = isSuper() && !protectedRow;
+  const totalSent = Number(s.sent) || 0;
+  const rate = (n) => (totalSent ? `${Math.round((Number(n) / totalSent) * 100)}%` : '-');
+  const acc = d.payout_account;
+
+  const html = `${modalHead(`${avatar(u.username)} ${esc(u.username)} ${badge(u.role)} ${u.active ? '' : badge('blacklist')}`,
+    u.active ? `Aktif ${ago(u.last_seen_at)} · terdaftar ${date(u.created_at)}` : `Diblacklist ${time(u.blacklisted_at)}${u.blacklist_reason ? ` · ${esc(u.blacklist_reason)}` : ''}`)}
+    <div class="modal-body">
+      <div class="grid-4 compact">
+        ${stat({ label: 'Saldo', value: rp(d.balance.balance), tone: 'success', iconName: 'wallet', hint: `${rp(u.wd_pending)} diajukan` })}
+        ${stat({ label: 'Total reward', value: rp(d.balance.earned), tone: 'primary', iconName: 'coins', hint: `${rp(d.balance.withdrawn)} ditarik/diajukan` })}
+        ${stat({ label: 'Terkirim', value: num(totalSent), tone: 'info', iconName: 'send', hint: `${num(u.sent_today)} hari ini` })}
+        ${stat({ label: 'Centang 2', value: rate(s.delivered), tone: 'primary', iconName: 'check', hint: `${num(s.delivered)} pesan · ${num(s.read)} dibaca` })}
+      </div>
+      <div class="detail-grid">
+        <div class="kv-list">
+          <div class="kv"><span>Username</span><b>${esc(u.username)} ${copyBtn(u.username, 'Username disalin')}</b></div>
+          <div class="kv"><span>Peran</span><b>${ROLE_LABEL[u.role]}</b></div>
+          <div class="kv"><span>Terakhir kirim</span><b>${time(u.last_claim_at)}</b></div>
+          <div class="kv"><span>Terakhir aktif</span><b>${time(u.last_seen_at)}</b></div>
+          <div class="kv"><span>Tanggal daftar</span><b>${time(u.created_at)}</b></div>
+        </div>
+        <div class="kv-list">
+          <div class="kv"><span>Rekening</span><b>${acc ? `${esc(acc.provider)} ${badge(acc.kind === 'ewallet' ? 'standby' : 'admin', acc.kind === 'ewallet' ? 'E-wallet' : 'Bank')}` : '<span class="muted">Belum diisi</span>'}</b></div>
+          ${acc ? `<div class="kv"><span>Nomor</span><b class="mono">${esc(acc.account_number)} ${copyBtn(acc.account_number, 'Nomor disalin')}</b></div>
+          <div class="kv"><span>Atas nama</span><b>${esc(acc.account_name)}</b></div>` : ''}
+          <div class="kv"><span>Tanpa centang</span><b>${num(s.unconfirmed)}</b></div>
+          <div class="kv"><span>Gagal / tidak terdaftar</span><b>${num(s.failed)} / ${num(s.invalid)}</b></div>
+        </div>
+      </div>
+      <h4>Pengiriman terakhir</h4>
+      ${d.sends.length ? table(['Waktu', 'Kampanye', 'Nomor', 'Status', 'Reward'], d.sends.map((x) => `<tr><td>${time(x.at)}</td><td>${esc(x.campaign_name)}</td>
+        <td class="mono">${esc(x.phone)}</td><td>${badge(x.status)}</td><td>${x.reward ? rp(x.reward) : '-'}</td></tr>`)) : empty('Belum pernah mengirim')}
+      <h4>Riwayat penarikan</h4>
+      ${d.withdrawals.length ? table(['Diajukan', 'Jumlah', 'Tujuan', 'Status'], d.withdrawals.map((w) => `<tr><td>${time(w.created_at)}</td><td><b>${rp(w.amount)}</b></td>
+        <td>${esc(w.method)} · <span class="mono">${esc(w.account)}</span></td><td>${badge(w.status)}${w.note ? ` <span class="muted small">${esc(w.note)}</span>` : ''}</td></tr>`)) : empty('Belum ada penarikan')}
+    </div>
+    <div class="modal-foot spread">
+      <div class="row-btns">
+        ${canManage && !self ? `<label class="inline">Peran <select data-role>${['blaster', 'admin', 'superadmin'].map((r) => `<option value="${r}"${r === u.role ? ' selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select></label>` : ''}
+      </div>
+      <div class="row-btns">
+        ${canManage && !self ? `<button type="button" class="${u.active ? 'danger' : 'ghost'}" data-bl>${icon('ban')} ${u.active ? 'Blacklist' : 'Buka blacklist'}</button>` : ''}
+        ${canManage ? `<button type="button" class="ghost" data-reset>${icon('key')} Reset sandi</button>` : ''}
+        <button type="button" data-close>Tutup</button>
+      </div>
+    </div>`;
+  let changed = false;
+  const dlg = modal(html, { wide: true, onClose: () => { if (changed) onChange?.(); } });
+
+  $('[data-role]', dlg)?.addEventListener('change', async (e) => {
+    const role = e.target.value;
+    if (!(await confirmBox('Ubah peran?', `Ubah peran "${u.username}" menjadi ${ROLE_LABEL[role]}?`))) { e.target.value = u.role; return; }
+    try {
+      await api('POST', `/admin/users/${u.id}/role`, { role });
+      changed = true;
+      toast(`Peran ${u.username}: ${ROLE_LABEL[role]}`);
+      dlg.close();
+    } catch (ex) { toast(ex.message, 'bad'); e.target.value = u.role; }
+  });
+  $('[data-bl]', dlg)?.addEventListener('click', async () => {
+    try {
+      if (u.active) {
+        const reason = await promptBox(`Blacklist ${u.username}?`, 'Alasan (ditampilkan ke blaster saat login)', { okLabel: 'Blacklist' });
+        if (reason === null) return;
+        await api('PATCH', `/admin/users/${u.id}`, { blacklist: true, reason });
+        toast(`${u.username} diblacklist`);
+      } else {
+        if (!(await confirmBox('Buka blacklist?', `Akun "${u.username}" bisa login dan blast lagi.`, 'Buka blacklist'))) return;
+        await api('PATCH', `/admin/users/${u.id}`, { blacklist: false });
+        toast(`Blacklist ${u.username} dibuka`);
+      }
+      changed = true;
+      dlg.close();
+    } catch (ex) { toast(ex.message, 'bad'); }
+  });
+  $('[data-reset]', dlg)?.addEventListener('click', async () => {
+    const password = await promptBox(`Reset kata sandi ${u.username}`, 'Kata sandi baru (min 6 karakter)', { value: randomPassword(), okLabel: 'Reset' });
+    if (!password) return;
+    try {
+      await api('PATCH', `/admin/users/${u.id}`, { password });
+      dlg.close();
+      modal(`${modalHead('Kata sandi berhasil direset', 'Salin dan berikan ke pemilik akun. Data ini tidak disimpan.')}
+        <div class="modal-body"><div class="kv-list">
+          <div class="kv"><span>Username</span><b class="mono">${esc(u.username)} ${copyBtn(u.username, 'Username disalin')}</b></div>
+          <div class="kv"><span>Kata sandi</span><b class="mono">${esc(password)} ${copyBtn(password, 'Kata sandi disalin')}</b></div>
+        </div></div><div class="modal-foot"><button type="button" data-close>Selesai</button></div>`);
+    } catch (ex) { toast(ex.message, 'bad'); }
+  });
+  $$('[data-close]', dlg);
+}

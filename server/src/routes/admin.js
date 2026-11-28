@@ -9,12 +9,14 @@ import { parseTargets, renderMessage, unknownPlaceholders } from '../message.js'
 import { decodeImage } from '../media.js';
 import { getSettings, saveSettings } from '../settings.js';
 import { reportsRouter } from './reports.js';
+import { monitorRouter } from './monitor.js';
 import { listProviders, saveProviders } from '../payout.js';
 import { latestRelease, uploadRelease } from '../releases.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
 adminRouter.use('/reports', reportsRouter);
+adminRouter.use(monitorRouter);
 
 const idParam = (req) => {
   const id = Number(req.params.id);
@@ -252,22 +254,6 @@ adminRouter.get('/campaigns/:id/targets', wrap(async (req, res) => {
 }));
 
 // ---------- Pengguna ----------
-adminRouter.get('/users', wrap(async (_req, res) => {
-  const { rows } = await pool.query(`
-    select u.id, u.username, u.role, u.active, u.blacklist_reason, u.blacklisted_at, u.last_claim_at, u.last_seen_at, u.created_at,
-      coalesce(e.earned, 0)::numeric as earned,
-      coalesce(e.earned, 0) - coalesce(w.withdrawn, 0) as balance,
-      coalesce(s.sent, 0) as sent
-    from users u
-    left join (select user_id, sum(amount) as earned from reward_ledger group by user_id) e on e.user_id = u.id
-    left join (select user_id, sum(amount) as withdrawn from withdrawals
-               where status in ('pending', 'approved') group by user_id) w on w.user_id = u.id
-    left join (select claimed_by, count(*) as sent from targets where sent_at is not null group by claimed_by) s
-      on s.claimed_by = u.id
-    order by u.id`);
-  res.json({ items: rows });
-}));
-
 const ROLES = ['blaster', 'admin', 'superadmin'];
 
 /** Admin biasa hanya boleh mengelola akun blaster; super admin boleh semua akun. */
@@ -360,16 +346,6 @@ adminRouter.post('/users/:id/role', requireSuperAdmin, wrap(async (req, res) => 
 }));
 
 // ---------- Penarikan ----------
-adminRouter.get('/withdrawals', wrap(async (req, res) => {
-  const status = String(req.query.status || '');
-  const { rows } = await pool.query(
-    `select w.*, u.username from withdrawals w join users u on u.id = w.user_id
-     where ($1 = '' or w.status = $1) order by w.created_at desc limit 200`,
-    [status],
-  );
-  res.json({ items: rows });
-}));
-
 adminRouter.post('/withdrawals/:id', wrap(async (req, res) => {
   const id = idParam(req);
   const status = req.body?.status;

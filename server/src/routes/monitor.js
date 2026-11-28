@@ -1,0 +1,248 @@
+// Data untuk dasbor monitoring, manajemen pengguna, dan penarikan (halaman admin bergaya WS Pro).
+import { Router } from 'express';
+import { pool } from '../db.js';
+import { HttpError, wrap } from '../errors.js';
+import { getSettings } from '../settings.js';
+import { getAccount } from '../payout.js';
+import { getBalance } from '../tasks.js';
+
+export const monitorRouter = Router();
+
+const DAY_START = `(date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta')`;
+const PAGE_SIZE = 20;
+
+function median(nums) {
+  if (!nums.length) return null;
+  const s = [...nums].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+// ---------- Dasbor ----------
+monitorRouter.get('/dashboard', wrap(async (_req, res) => {
+  const s = await getSettings();
+  const [queue, blasters, series, issues30, issueKinds, campaigns, finance, live, recent] = await Promise.all([
+    pool.query(`
+      select count(*) filter (where t.status = 'pending') as queue,
+             count(*) filter (where t.status = 'claimed') as working,
+             count(*) as total,
+             count(*) filter (where t.status in ('sent', 'delivered', 'read')) as sent
+      from targets t join campaigns c on c.id = t.campaign_id where c.status = 'running'`),
+    pool.query(`
+      select count(*) filter (where role = 'blaster') as total,
+        count(*) filter (where role = 'blaster' and active and last_claim_at > now() - interval '2 minutes') as sending,
+        count(*) filter (where role = 'blaster' and active and last_seen_at > now() - interval '2 minutes'
+          and (last_claim_at is null or last_claim_at <= now() - interval '2 minutes')) as standby,
+        count(*) filter (where role = 'blaster' and active and last_seen_at > now() - interval '24 hours') as active24,
+        count(*) filter (where role = 'blaster' and not active) as blacklisted
+      from users`),
+    pool.query(`
+      select to_char(date_trunc('minute', sent_at) at time zone 'Asia/Jakarta', 'HH24:MI') as m,
+             extract(epoch from date_trunc('minute', sent_at))::bigint as ts,
+             count(*) as sent, count(distinct claimed_by) as blasters
+      from targets where sent_at > now() - interval '60 minutes' group by 1, 2 order by 2`),
+    pool.query(`
+      select status, count(*) as n from targets
+      where status in ('unconfirmed', 'failed', 'invalid') and claimed_at > now() - interval '30 minutes'
+      group by status`),
+    pool.query(`
+      select t.status, count(*) as n from targets t join campaigns c on c.id = t.campaign_id
+      where c.status = 'running' and t.status in ('unconfirmed', 'failed', 'invalid') group by t.status`),
+    pool.query(`
+      select c.id, c.name, c.reward,
+        (select sha256 from campaign_images where campaign_id = c.id) as image_sha,
+        count(t.id) as total,
+        count(t.id) filter (where t.status = 'pending') as pending,
+        count(t.id) filter (where t.status = 'claimed') as claimed,
+        count(t.id) filter (where t.status in ('sent', 'delivered', 'read')) as sent,
+        count(t.id) filter (where t.status in ('delivered', 'read')) as delivered,
+        count(t.id) filter (where t.status in ('unconfirmed', 'failed', 'invalid')) as failed,
+        count(t.id) filter (where t.sent_at > now() - interval '10 minutes') as sent10
+      from campaigns c left join targets t on t.campaign_id = c.id
+      where c.status = 'running' group by c.id order by c.id`),
+    pool.query(`
+      select
+        (select coalesce(sum(amount), 0) from reward_ledger)::numeric as reward_total,
+        (select coalesce(sum(amount), 0) from reward_ledger where created_at >= ${DAY_START})::numeric as reward_today,
+        (select coalesce(sum(amount), 0) from withdrawals where status = 'pending')::numeric as wd_pending,
+        (select count(*) from withdrawals where status = 'pending') as wd_pending_count,
+        (select coalesce(sum(amount), 0) from withdrawals where status = 'approved')::numeric as wd_paid,
+        (select count(*) from targets where sent_at is not null) as sent_all,
+        (select count(*) from targets where sent_at >= ${DAY_START}) as sent_today,
+        (select count(*) from targets where delivered_at >= ${DAY_START}) as delivered_today`),
+    pool.query(`
+      with s as (select claimed_by as uid, sent_at from targets where sent_at > now() - interval '60 minutes')
+      select u.id, u.username, u.active, u.last_claim_at, u.last_seen_at,
+        count(s.sent_at) filter (where s.sent_at > now() - interval '10 minutes') as m10,
+        count(s.sent_at) as h1,
+        max(s.sent_at) as last_sent,
+        array_remove(array_agg(extract(epoch from s.sent_at) order by s.sent_at), null) as times,
+        (select count(*) from targets x where x.claimed_by = u.id and x.status = 'unconfirmed'
+           and x.claimed_at > now() - interval '60 minutes') as unconfirmed
+      from users u left join s on s.uid = u.id
+      where u.role = 'blaster' and (s.uid is not null or u.last_seen_at > now() - interval '5 minutes')
+      group by u.id order by max(s.sent_at) desc nulls last, u.last_seen_at desc nulls last limit 300`),
+    pool.query(`
+      select t.id, t.phone, t.status, coalesce(t.sent_at, t.claimed_at) as at, t.fail_reason,
+             u.username, c.name as campaign_name, r.amount as reward
+      from targets t join campaigns c on c.id = t.campaign_id
+      left join users u on u.id = t.claimed_by
+      left join reward_ledger r on r.target_id = t.id
+      where t.status not in ('pending', 'claimed') and coalesce(t.sent_at, t.claimed_at) > now() - interval '60 minutes'
+      order by coalesce(t.sent_at, t.claimed_at) desc limit 500`),
+  ]);
+
+  const now = Date.now();
+  const liveRows = live.rows.map((r) => {
+    const times = (r.times || []).map(Number);
+    const gaps = times.slice(1).map((t, i) => t - times[i]).filter((g) => g > 0 && g < 3600);
+    const seen = r.last_seen_at ? now - new Date(r.last_seen_at).getTime() : Infinity;
+    const claim = r.last_claim_at ? now - new Date(r.last_claim_at).getTime() : Infinity;
+    const mode = !r.active ? 'blacklist' : claim < 120_000 ? 'sending' : seen < 120_000 ? 'standby' : 'offline';
+    return {
+      id: r.id, username: r.username, mode, m10: r.m10, h1: r.h1, last_sent: r.last_sent,
+      median_gap: median(gaps), unconfirmed: r.unconfirmed,
+    };
+  });
+
+  const sent10 = campaigns.rows.reduce((a, c) => a + Number(c.sent10), 0);
+  const ratePerMin = sent10 / 10;
+  const q = queue.rows[0];
+  res.json({
+    queue: { ...q, eta_minutes: ratePerMin > 0 ? Math.ceil(Number(q.queue) / ratePerMin) : null },
+    blasters: blasters.rows[0],
+    rate: { per_min: Math.round(ratePerMin * 10) / 10, last_hour: series.rows.reduce((a, r) => a + Number(r.sent), 0) },
+    series: series.rows,
+    issues30: Object.fromEntries(issues30.rows.map((r) => [r.status, r.n])),
+    issue_kinds: Object.fromEntries(issueKinds.rows.map((r) => [r.status, r.n])),
+    campaigns: campaigns.rows,
+    finance: finance.rows[0],
+    settings: { delay_min: s.delay_min, delay_max: s.delay_max, reward_on: s.reward_on, min_withdraw: s.min_withdraw },
+    live_blasters: liveRows,
+    live_blasts: recent.rows,
+    server_time: new Date().toISOString(),
+  });
+}));
+
+monitorRouter.post('/campaigns/pause-all', wrap(async (_req, res) => {
+  const r = await pool.query(`update campaigns set status = 'paused', updated_at = now() where status = 'running'`);
+  res.json({ paused: r.rowCount });
+}));
+
+// ---------- Pengguna ----------
+const USER_COLUMNS = `
+  u.id, u.username, u.role, u.active, u.blacklist_reason, u.blacklisted_at, u.last_claim_at, u.last_seen_at, u.created_at,
+  coalesce(e.earned, 0)::numeric as earned,
+  coalesce(e.earned, 0) - coalesce(w.withdrawn, 0) as balance,
+  coalesce(wp.pending, 0)::numeric as wd_pending,
+  coalesce(st.sent, 0) as sent,
+  coalesce(st.sent_today, 0) as sent_today,
+  p.name as payout_provider`;
+const USER_JOINS = `
+  from users u
+  left join (select user_id, sum(amount) as earned from reward_ledger group by user_id) e on e.user_id = u.id
+  left join (select user_id, sum(amount) as withdrawn from withdrawals
+             where status in ('pending', 'approved') group by user_id) w on w.user_id = u.id
+  left join (select user_id, sum(amount) as pending from withdrawals where status = 'pending' group by user_id) wp
+    on wp.user_id = u.id
+  left join (select claimed_by, count(*) as sent, count(*) filter (where sent_at >= ${DAY_START}) as sent_today
+             from targets where sent_at is not null group by claimed_by) st on st.claimed_by = u.id
+  left join payout_accounts pa on pa.user_id = u.id
+  left join payout_providers p on p.id = pa.provider_id`;
+
+monitorRouter.get('/users', wrap(async (req, res) => {
+  const tab = String(req.query.tab || 'all');
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const role = String(req.query.role || '');
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const size = Math.min(500, Math.max(1, Number(req.query.size) || PAGE_SIZE));
+  const where = [];
+  const vals = [];
+  if (tab === 'blacklist') where.push('not u.active');
+  if (tab === 'staff') where.push(`u.role in ('admin', 'superadmin')`);
+  if (tab === 'active') where.push('u.active');
+  if (role) { vals.push(role); where.push(`u.role = $${vals.length}`); }
+  if (q) { vals.push(`%${q}%`); where.push(`lower(u.username) like $${vals.length}`); }
+  const w = where.length ? `where ${where.join(' and ')}` : '';
+  const [list, count, stats] = await Promise.all([
+    pool.query(`select ${USER_COLUMNS} ${USER_JOINS} ${w}
+      order by (u.role = 'blaster') asc, coalesce(u.last_seen_at, u.created_at) desc
+      limit ${size} offset ${(page - 1) * size}`, vals),
+    pool.query(`select count(*) as n from users u ${w}`, vals),
+    pool.query(`
+      select count(*) as total,
+        count(*) filter (where not active) as blacklisted,
+        count(*) filter (where role in ('admin', 'superadmin')) as staff,
+        count(*) filter (where role = 'blaster' and last_seen_at > now() - interval '24 hours') as active24,
+        (select coalesce(sum(amount), 0) from reward_ledger)::numeric
+          - (select coalesce(sum(amount), 0) from withdrawals where status in ('pending', 'approved'))::numeric as balance_total,
+        (select coalesce(sum(amount), 0) from withdrawals where status = 'pending')::numeric as wd_pending,
+        (select count(*) from targets where sent_at >= ${DAY_START}) as sent_today
+      from users`),
+  ]);
+  res.json({ items: list.rows, total: count.rows[0].n, page, size, stats: stats.rows[0] });
+}));
+
+monitorRouter.get('/users/:id', wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) throw new HttpError(400, 'ID tidak valid');
+  const { rows } = await pool.query(`select ${USER_COLUMNS} ${USER_JOINS} where u.id = $1`, [id]);
+  if (!rows[0]) throw new HttpError(404, 'Akun tidak ditemukan');
+  const [stats, sends, wds, account, balance] = await Promise.all([
+    pool.query(`
+      select count(*) filter (where status in ('sent', 'delivered', 'read')) as sent,
+        count(*) filter (where status in ('delivered', 'read')) as delivered,
+        count(*) filter (where status = 'read') as read,
+        count(*) filter (where status = 'unconfirmed') as unconfirmed,
+        count(*) filter (where status = 'failed') as failed,
+        count(*) filter (where status = 'invalid') as invalid
+      from targets where claimed_by = $1`, [id]),
+    pool.query(`
+      select t.phone, t.status, coalesce(t.sent_at, t.claimed_at) as at, c.name as campaign_name, r.amount as reward
+      from targets t join campaigns c on c.id = t.campaign_id left join reward_ledger r on r.target_id = t.id
+      where t.claimed_by = $1 and t.status <> 'pending'
+      order by coalesce(t.sent_at, t.claimed_at) desc nulls last limit 15`, [id]),
+    pool.query(`select id, amount, method, account, status, note, created_at, processed_at
+      from withdrawals where user_id = $1 order by created_at desc limit 10`, [id]),
+    getAccount(id),
+    getBalance(id),
+  ]);
+  res.json({ user: rows[0], stats: stats.rows[0], sends: sends.rows, withdrawals: wds.rows, payout_account: account, balance });
+}));
+
+// ---------- Penarikan ----------
+monitorRouter.get('/withdrawals', wrap(async (req, res) => {
+  const status = String(req.query.status || 'pending');
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const vals = [];
+  const where = [];
+  if (status && status !== 'all') { vals.push(status); where.push(`w.status = $${vals.length}`); }
+  if (q) { vals.push(`%${q}%`); where.push(`(lower(u.username) like $${vals.length} or lower(w.account) like $${vals.length})`); }
+  const wh = where.length ? `where ${where.join(' and ')}` : '';
+  const [list, count, summary] = await Promise.all([
+    pool.query(`
+      select w.*, u.username, p.kind as provider_kind,
+        (select count(*) from withdrawals x where x.user_id = w.user_id and x.created_at >= ${DAY_START}) as today_count,
+        (select coalesce(sum(amount), 0) from reward_ledger where user_id = w.user_id)::numeric as earned_total
+      from withdrawals w join users u on u.id = w.user_id
+      left join payout_providers p on lower(p.name) = lower(w.method)
+      ${wh} order by ${status === 'pending' ? 'w.created_at asc' : 'coalesce(w.processed_at, w.created_at) desc'}
+      limit ${PAGE_SIZE} offset ${(page - 1) * PAGE_SIZE}`, vals),
+    pool.query(`select count(*) as n from withdrawals w join users u on u.id = w.user_id ${wh}`, vals),
+    pool.query(`
+      select coalesce(sum(amount) filter (where status = 'pending'), 0)::numeric as pending_amount,
+        count(*) filter (where status = 'pending') as pending_count,
+        coalesce(sum(amount) filter (where status = 'approved'), 0)::numeric as paid_amount,
+        count(*) filter (where status = 'approved') as paid_count,
+        coalesce(sum(amount) filter (where status = 'approved' and processed_at >= ${DAY_START}), 0)::numeric as paid_today,
+        coalesce(sum(amount) filter (where status = 'rejected'), 0)::numeric as rejected_amount,
+        count(*) filter (where status = 'rejected') as rejected_count
+      from withdrawals`),
+  ]);
+  const items = list.rows.map((r) => {
+    const [number, holder] = String(r.account).split(' a.n. ');
+    return { ...r, account_number: number, account_name: holder || '' };
+  });
+  res.json({ items, total: count.rows[0].n, page, size: PAGE_SIZE, summary: summary.rows[0] });
+}));

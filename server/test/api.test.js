@@ -357,3 +357,34 @@ test('pratinjau pesan spintax', { skip }, async () => {
   assert.deepEqual(r.unknown, ['{HaloIHai}']);
   assert.deepEqual(r.variables, ['nama', 'kota']);
 });
+
+test('dasbor monitoring, daftar pengguna, dan penarikan admin', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const d = (await call('GET', '/api/admin/dashboard', null, T)).body;
+  for (const k of ['queue', 'blasters', 'rate', 'series', 'issues30', 'campaigns', 'finance', 'settings', 'live_blasters', 'live_blasts']) {
+    assert.ok(k in d, k);
+  }
+  assert.equal(typeof d.blasters.total, 'number');
+  assert.ok(Array.isArray(d.live_blasts));
+
+  const users = (await call('GET', '/api/admin/users?tab=all&page=1', null, T)).body;
+  assert.ok(users.total >= 3);
+  assert.ok('balance_total' in users.stats);
+  const staff = (await call('GET', '/api/admin/users?tab=staff', null, T)).body.items;
+  assert.ok(staff.every((u) => u.role !== 'blaster'));
+  const found = (await call('GET', '/api/admin/users?q=bud', null, T)).body.items;
+  assert.deepEqual(found.map((u) => u.username), ['budi']);
+  const detail = (await call('GET', `/api/admin/users/${found[0].id}`, null, T)).body;
+  assert.equal(detail.user.username, 'budi');
+  assert.equal(detail.payout_account.provider, 'DANA');
+  assert.ok(detail.sends.length >= 1);
+
+  const wd = (await call('GET', '/api/admin/withdrawals?status=all', null, T)).body;
+  assert.ok(wd.items.length >= 1);
+  assert.equal(wd.items[0].account_number, '081234567890');
+  assert.equal(wd.items[0].account_name, 'Budi Santoso');
+  assert.ok('pending_amount' in wd.summary);
+
+  const paused = (await call('POST', '/api/admin/campaigns/pause-all', null, T)).body;
+  assert.equal(typeof paused.paused, 'number');
+});
