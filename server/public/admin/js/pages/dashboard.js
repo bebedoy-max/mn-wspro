@@ -57,7 +57,7 @@ export default async function dashboard(el) {
         return `<div class="camp-row">
           <div class="camp-row-top"><b>${esc(c.name)}</b>${c.image_sha ? '<span class="badge tone-info">Gambar</span>' : ''}<span class="muted">${num(doneC)}/${num(c.total)}</span></div>
           <div class="bar multi"><i class="ok" style="width:${(Number(c.sent) / t) * 100}%"></i><i class="bad" style="width:${(Number(c.failed) / t) * 100}%"></i></div>
-          <div class="camp-row-meta"><span>${num(c.pending)} antre</span><span>${num(c.delivered)} centang 2</span><span>${num(c.sent10)} / 10 mnt</span><span>${rp(c.reward)}/pesan</span></div>
+          <div class="camp-row-meta"><span>${num(c.pending)} antre</span><span>${num(c.delivered)} centang 2</span><span>${num(c.sent10)} / 10 mnt</span></div>
         </div>`;
       }).join('')}</div>` : empty('Tidak ada kampanye berjalan', 'Jalankan kampanye dari menu Kampanye.'),
     });
@@ -82,6 +82,7 @@ export default async function dashboard(el) {
       title: 'Pengaturan & keuangan', actions: isSuper() ? '<a class="ghost sm btn" href="#/settings">Ubah</a>' : '',
       body: `<div class="kv-list">
         <div class="kv"><span>Jeda kirim</span><b>${s.delay_min}–${s.delay_max} dtk</b></div>
+        <div class="kv"><span>Harga per pesan</span><b>${rp(s.reward_per_message)}</b></div>
         <div class="kv"><span>Reward diberikan saat</span><b>${rewardOn}</b></div>
         <div class="kv"><span>Minimal penarikan</span><b>${rp(s.min_withdraw)}</b></div>
         <div class="kv"><span>Reward hari ini</span><b>${rp(f.reward_today)}</b></div>

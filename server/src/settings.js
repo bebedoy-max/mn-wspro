@@ -7,6 +7,7 @@ export const DEFAULTS = {
   delay_min: 15,
   delay_max: 30,
   reward_on: 'sent',
+  reward_per_message: 0,
   claim_timeout_sec: 300,
   max_attempts: 3,
   default_country: '62',
@@ -28,6 +29,7 @@ export function normalizeSettings(raw) {
     delay_min: delayMin,
     delay_max: delayMax,
     reward_on: REWARD_ON.includes(s.reward_on) ? s.reward_on : DEFAULTS.reward_on,
+    reward_per_message: clamp(int(s.reward_per_message, DEFAULTS.reward_per_message), 0, 1_000_000),
     claim_timeout_sec: clamp(int(s.claim_timeout_sec, DEFAULTS.claim_timeout_sec), 60, 3600),
     max_attempts: clamp(int(s.max_attempts, DEFAULTS.max_attempts), 1, 10),
     default_country: cc || DEFAULTS.default_country,
@@ -63,6 +65,7 @@ export function publicSettings(s) {
     delay_min: s.delay_min,
     delay_max: s.delay_max,
     reward_on: s.reward_on,
+    reward_per_message: s.reward_per_message,
     min_withdraw: s.min_withdraw,
     max_unconfirmed_streak: s.max_unconfirmed_streak,
   };

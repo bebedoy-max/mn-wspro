@@ -117,7 +117,10 @@ monitorRouter.get('/dashboard', wrap(async (_req, res) => {
     issue_kinds: Object.fromEntries(issueKinds.rows.map((r) => [r.status, r.n])),
     campaigns: campaigns.rows,
     finance: finance.rows[0],
-    settings: { delay_min: s.delay_min, delay_max: s.delay_max, reward_on: s.reward_on, min_withdraw: s.min_withdraw },
+    settings: {
+      delay_min: s.delay_min, delay_max: s.delay_max, reward_on: s.reward_on, min_withdraw: s.min_withdraw,
+      reward_per_message: s.reward_per_message,
+    },
     live_blasters: liveRows,
     live_blasts: recent.rows,
     server_time: new Date().toISOString(),

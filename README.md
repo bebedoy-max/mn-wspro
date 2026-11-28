@@ -23,7 +23,8 @@ dan logo WS Pro.
 5. Aplikasi membuka chat WhatsApp dengan pesan yang sudah terisi.
 6. Aplikasi menekan tombol **Kirim**.
 7. Aplikasi memantau centang (jam / centang 1 / centang 2 / biru) dan melaporkannya ke server.
-8. Server memberi reward sekali per pesan saat status mencapai pengaturan (bawaan: centang 1).
+8. Server memberi reward sekali per pesan sebesar **harga per pesan** (satu nilai untuk semua kampanye,
+   Pengaturan > Reward & Penarikan) saat status mencapai pengaturan (bawaan: centang 1).
 9. Aplikasi menunggu **jeda acak** (bawaan 15–30 detik, minimal 15), lalu kembali ke langkah 4.
 
 ### Kenapa harus APK, tidak bisa lewat browser?

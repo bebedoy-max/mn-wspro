@@ -43,6 +43,8 @@ test('alur admin -> blaster -> reward', { skip }, async () => {
   const admin = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
   assert.ok(admin);
 
+  // Harga per pesan global.
+  await call('PUT', '/api/admin/settings', { reward_per_message: 100 }, admin);
   const reg = await call('POST', '/api/auth/register', { username: 'budi', password: 'rahasia1' });
   assert.equal(reg.status, 201);
   const budi = reg.body.token;

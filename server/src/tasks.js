@@ -30,6 +30,8 @@ export async function claimTask(userId) {
     if (!u || !u.active) throw new HttpError(403, 'Akun nonaktif');
 
     // Tugas yang belum dilaporkan (misal aplikasi tertutup) dilanjutkan, bukan diganti baru.
+    // Harga per pesan global (Pengaturan > Reward & Penarikan).
+    const withReward = (task) => ({ ...task, reward: s.reward_per_message });
     const open = await c.query(
       `select ${TASK_COLUMNS} from targets t join campaigns c on c.id = t.campaign_id
        where t.claimed_by = $1 and t.status = 'claimed' and c.status = 'running'
@@ -37,7 +39,7 @@ export async function claimTask(userId) {
        order by t.claimed_at desc limit 1`,
       [userId, s.claim_timeout_sec],
     );
-    if (open.rows[0]) return { task: open.rows[0], resumed: true };
+    if (open.rows[0]) return { task: withReward(open.rows[0]), resumed: true };
 
     if (u.since !== null && u.since < s.delay_min) {
       return { wait: Math.ceil(s.delay_min - u.since) };
@@ -74,7 +76,7 @@ export async function claimTask(userId) {
       `select ${TASK_COLUMNS} from targets t join campaigns c on c.id = t.campaign_id where t.id = $1`,
       [pick.id],
     );
-    return { task: task[0] };
+    return { task: withReward(task[0]) };
   });
 }
 
@@ -91,9 +93,8 @@ export async function reportTask(userId, targetId, status, reason) {
   const s = await getSettings();
   return tx(async (c) => {
     const { rows } = await c.query(
-      `select t.id, t.status, t.claimed_by, t.attempts, t.campaign_id, c.reward
-       from targets t join campaigns c on c.id = t.campaign_id
-       where t.id = $1 for update of t`,
+      `select t.id, t.status, t.claimed_by, t.attempts, t.campaign_id
+       from targets t where t.id = $1 for update`,
       [targetId],
     );
     const t = rows[0];
@@ -134,11 +135,12 @@ export async function reportTask(userId, targetId, status, reason) {
     }
 
     let rewarded = 0;
-    if ((RANK[next] ?? 0) >= RANK[s.reward_on] && t.reward > 0) {
+    const reward = s.reward_per_message;
+    if ((RANK[next] ?? 0) >= RANK[s.reward_on] && reward > 0) {
       const ins = await c.query(
         `insert into reward_ledger (user_id, target_id, amount) values ($1, $2, $3)
          on conflict (target_id) do nothing returning amount`,
-        [userId, t.id, t.reward],
+        [userId, t.id, reward],
       );
       rewarded = ins.rows[0]?.amount ?? 0;
     }

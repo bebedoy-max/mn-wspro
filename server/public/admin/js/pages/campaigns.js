@@ -255,7 +255,7 @@ export default async function campaigns(el) {
     const canRun = c.status === 'draft' || c.status === 'paused';
     return `<article class="camp-card" data-id="${c.id}">
       <div class="camp-head">
-        <div><h3>${esc(c.name)}</h3><div class="badges">${badge(c.status)}${c.image_sha ? '<span class="badge tone-info">Gambar</span>' : ''}<span class="muted small">${rp(c.reward)}/pesan</span></div></div>
+        <div><h3>${esc(c.name)}</h3><div class="badges">${badge(c.status)}${c.image_sha ? '<span class="badge tone-info">Gambar</span>' : ''}</div></div>
         <div class="row-btns">
           ${canRun ? `<button class="sm" data-act="run">${icon('play')} Jalankan</button>` : ''}
           ${c.status === 'running' ? `<button class="sm ghost" data-act="pause">${icon('pause')} Jeda</button>` : ''}
@@ -353,10 +353,8 @@ function newDialog(onDone) {
       <textarea name="message" class="msg" rows="5" maxlength="4000" required placeholder="Contoh: {Halo|Hai} {nama}, ada promo spesial untuk kamu..."></textarea>
       <div class="msg-preview hidden"></div>
       <p class="hint">Pakai tombol <b>Variasi</b> agar tiap pesan sedikit berbeda, dan tombol variabel seperti <b>{nama}</b> untuk kolom daftar nomor.</p>
-      <div class="form-2">
-        <label>Reward per pesan (Rp) <input name="reward" type="number" min="0" step="1" value="0"></label>
-        <label>Gambar (opsional) <input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
-      </div>
+      <label>Gambar (opsional) <input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <p class="hint">Harga per pesan diatur sekali untuk semua kampanye di Pengaturan &gt; Reward &amp; Penarikan.</p>
       <img class="img-preview hidden" alt="">
       <label>Nomor target
         <textarea name="targets" rows="5" placeholder="081234567890,Budi&#10;6281298765432,Sari&#10;atau CSV dengan judul: nomor,nama,kota"></textarea></label>
@@ -386,7 +384,7 @@ function newDialog(onDone) {
     try {
       if (!(await confirmMessage(f.message.value, ctx()))) return;
       const r = await api('POST', '/admin/campaigns', {
-        name: f.name.value, message: f.message.value, reward: Number(f.reward.value || 0), targets: f.targets.value,
+        name: f.name.value, message: f.message.value, targets: f.targets.value,
       });
       let note = '';
       if (f.image.files[0]) {
@@ -405,7 +403,6 @@ async function editDialog(c, onDone) {
       <label>Pesan</label><div class="msg-tools"></div>
       <textarea class="msg" rows="8" maxlength="4000" data-msg>${esc(c.message)}</textarea>
       <div class="msg-preview hidden"></div>
-      <label>Reward per pesan (Rp) <input type="number" min="0" step="1" value="${Number(c.reward)}" data-reward></label>
       <p class="error" data-err></p></div>
       <aside class="wa-preview"></aside>
     </div>
@@ -428,7 +425,7 @@ async function editDialog(c, onDone) {
     try {
       const message = $('[data-msg]', d).value;
       if (!(await confirmMessage(message, ctx()))) return;
-      await api('PATCH', `/admin/campaigns/${c.id}`, { message, reward: Number($('[data-reward]', d).value || 0) });
+      await api('PATCH', `/admin/campaigns/${c.id}`, { message });
       d.close();
       toast('Kampanye diperbarui');
       onDone();
