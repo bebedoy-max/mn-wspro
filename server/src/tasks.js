@@ -2,6 +2,7 @@ import { pool, tx } from './db.js';
 import { HttpError } from './errors.js';
 import { renderMessage } from './message.js';
 import { getSettings } from './settings.js';
+import { getAccount } from './payout.js';
 
 export const RANK = { sent: 1, delivered: 2, read: 3 };
 export const REPORT_STATUSES = ['sent', 'delivered', 'read', 'unconfirmed', 'failed', 'invalid'];
@@ -176,22 +177,23 @@ export async function getTodayStats(userId) {
   return rows[0];
 }
 
-export async function requestWithdrawal(userId, { amount, method, account }) {
+/** Ajukan penarikan ke rekening tersimpan. Jumlah: minimal pengaturan admin, maksimal saldo. */
+export async function requestWithdrawal(userId, { amount }) {
   const s = await getSettings();
   const amt = Math.round(Number(amount));
-  const m = String(method ?? '').trim().slice(0, 40);
-  const a = String(account ?? '').trim().slice(0, 120);
   if (!Number.isFinite(amt) || amt <= 0) throw new HttpError(400, 'Jumlah tidak valid');
-  if (amt < s.min_withdraw) throw new HttpError(400, `Minimal penarikan ${s.min_withdraw}`);
-  if (!m || !a) throw new HttpError(400, 'Metode dan nomor rekening/e-wallet wajib diisi');
+  if (amt < s.min_withdraw) throw new HttpError(400, `Minimal penarikan Rp${s.min_withdraw.toLocaleString('id-ID')}`);
   return tx(async (c) => {
     await c.query('select id from users where id = $1 for update', [userId]);
+    const acc = await getAccount(userId, c);
+    if (!acc) throw new HttpError(400, 'Isi rekening penarikan dulu');
+    if (!acc.active) throw new HttpError(400, `${acc.provider} sudah tidak tersedia. Ganti rekening penarikan dulu.`);
     const { balance } = await getBalance(userId, c);
-    if (amt > balance) throw new HttpError(400, 'Saldo tidak cukup');
+    if (amt > balance) throw new HttpError(400, `Maksimal penarikan sesuai saldo: Rp${Math.floor(balance).toLocaleString('id-ID')}`);
     const { rows } = await c.query(
       `insert into withdrawals (user_id, amount, method, account) values ($1, $2, $3, $4)
        returning id, amount, method, account, status, created_at`,
-      [userId, amt, m, a],
+      [userId, amt, acc.provider, `${acc.account_number} a.n. ${acc.account_name}`],
     );
     return rows[0];
   });

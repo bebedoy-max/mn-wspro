@@ -39,7 +39,23 @@ data class Me(
     val rewardOn: String,
     val minWithdraw: Double,
     val maxUnconfirmedStreak: Int,
+    val payoutAccount: PayoutAccount?,
 )
+
+data class PayoutAccount(
+    val providerId: Long,
+    val provider: String,
+    val kind: String,
+    val number: String,
+    val name: String,
+) {
+    val label get() = "$provider · $number a.n. $name"
+}
+
+data class PayoutProvider(val id: Long, val kind: String, val name: String, val digitsMin: Int, val digitsMax: Int) {
+    val digitsLabel get() = if (digitsMin == digitsMax) "$digitsMin" else "$digitsMin-$digitsMax"
+    override fun toString() = (if (kind == "ewallet") "E-wallet · " else "Bank · ") + name
+}
 
 data class ReportResult(val status: String, val rewarded: Double)
 
@@ -111,7 +127,32 @@ class Api(private val prefs: Prefs) {
             rewardOn = s.optString("reward_on", "sent"),
             minWithdraw = s.optDouble("min_withdraw", 0.0),
             maxUnconfirmedStreak = s.optInt("max_unconfirmed_streak", 5),
+            payoutAccount = r.optJSONObject("payout_account")?.let(::parseAccount),
         )
+    }
+
+    private fun parseAccount(a: JSONObject) = PayoutAccount(
+        providerId = a.optLong("provider_id"),
+        provider = a.optString("provider"),
+        kind = a.optString("kind"),
+        number = a.optString("account_number"),
+        name = a.optString("account_name"),
+    )
+
+    suspend fun providers(): List<PayoutProvider> {
+        val items = request("GET", "/payout/providers").getJSONArray("items")
+        return (0 until items.length()).map { i ->
+            val p = items.getJSONObject(i)
+            PayoutProvider(p.getLong("id"), p.optString("kind"), p.optString("name"), p.optInt("digits_min"), p.optInt("digits_max"))
+        }
+    }
+
+    suspend fun saveAccount(providerId: Long, number: String, name: String): PayoutAccount {
+        val r = request(
+            "PUT", "/payout/account",
+            JSONObject().put("provider_id", providerId).put("account_number", number).put("account_name", name),
+        )
+        return parseAccount(r.getJSONObject("account"))
     }
 
     suspend fun claim(): Claim {
@@ -198,11 +239,9 @@ class Api(private val prefs: Prefs) {
         }
     }
 
-    suspend fun withdraw(amount: Long, method: String, account: String) {
-        request(
-            "POST", "/withdrawals",
-            JSONObject().put("amount", amount).put("method", method).put("account", account),
-        )
+    /** Penarikan ke rekening tersimpan; server memeriksa minimal & saldo. */
+    suspend fun withdraw(amount: Long) {
+        request("POST", "/withdrawals", JSONObject().put("amount", amount))
     }
 
     companion object {

@@ -3,7 +3,7 @@
     <string name="app_name">Manual WS Pro</string>
     <string name="tagline">Blast otomatis dari WhatsApp asli di HP kamu</string>
 
-    <string name="server_hint">Alamat server (https://…)</string>
+    <string name="server_hint">Alamat server (https://...)</string>
     <string name="username">Username</string>
     <string name="password">Kata sandi</string>
     <string name="login">Masuk</string>
@@ -24,10 +24,10 @@
 
     <string name="a11y_label">Manual WS Pro (otomatis kirim)</string>
     <string name="a11y_desc">Dipakai untuk membuka chat WhatsApp, menekan tombol Kirim, dan membaca tanda centang pesan yang dikirim aplikasi ini. Tidak membaca chat lain dan tidak menyimpan isi layar.</string>
-    <string name="a11y_on">● Aksesibilitas aktif</string>
-    <string name="a11y_off">● Aksesibilitas belum aktif</string>
+    <string name="a11y_on">• Aksesibilitas aktif</string>
+    <string name="a11y_off">• Aksesibilitas belum aktif</string>
     <string name="a11y_open">Aktifkan Aksesibilitas</string>
-    <string name="a11y_hint_toast">Pilih \"Manual WS Pro\" lalu nyalakan. Bila tombol tidak bisa ditekan: Info aplikasi → ⋮ → Izinkan setelan terbatas.</string>
+    <string name="a11y_hint_toast">Pilih \"Manual WS Pro\" lalu nyalakan. Bila tombol tidak bisa ditekan: Info aplikasi > titik tiga > Izinkan setelan terbatas.</string>
     <string name="a11y_needed">Aksesibilitas \"Manual WS Pro\" harus aktif agar aplikasi bisa menekan tombol Kirim di WhatsApp. Buka pengaturan sekarang?</string>
 
     <string name="delay_info">Jarak kirim acak %1$d–%2$d detik per pesan. Reward diberikan saat %3$s.</string>
@@ -43,8 +43,24 @@
     <string name="cancel">Batal</string>
     <string name="wd_title">Tarik saldo (%1$s)</string>
     <string name="wd_amount_hint">Jumlah (min %1$s)</string>
-    <string name="wd_method_hint">Metode (DANA, OVO, BCA, …)</string>
-    <string name="wd_account_hint">Nomor rekening / e-wallet + nama</string>
+    <string name="wd_to">Ke: %1$s</string>
+    <string name="wd_limits">Min %1$s · Maks %2$s (saldo)</string>
+    <string name="wd_all">Tarik semua</string>
+    <string name="wd_change_account">Ubah rekening</string>
+    <string name="wd_not_enough">Saldo belum cukup. Minimal penarikan %1$s, saldo kamu %2$s.</string>
+    <string name="wd_err_min">Minimal %1$s</string>
+    <string name="wd_err_max">Maksimal %1$s (sesuai saldo)</string>
+    <string name="acc_title">Rekening penarikan</string>
+    <string name="acc_intro">Isi rekening tujuan dulu. Pastikan nama sesuai pemilik rekening / e-wallet.</string>
+    <string name="acc_provider">Bank / e-wallet</string>
+    <string name="acc_number_hint">Nomor rekening / HP e-wallet</string>
+    <string name="acc_number_digits">%1$s digit angka</string>
+    <string name="acc_name_hint">Nama pemilik rekening</string>
+    <string name="acc_save">Simpan</string>
+    <string name="acc_saved">Rekening tersimpan.</string>
+    <string name="acc_err_number">Nomor %1$s harus %2$s digit angka</string>
+    <string name="acc_err_name">Isi nama pemilik (3-60 huruf)</string>
+    <string name="loading">Memuat...</string>
     <string name="wd_submit">Ajukan</string>
     <string name="wd_sent">Penarikan diajukan. Admin akan memproses.</string>
 </resources>

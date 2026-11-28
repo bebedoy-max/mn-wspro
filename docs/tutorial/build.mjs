@@ -50,9 +50,9 @@ const appRunning = phone(`${status()}<div class="app home">
   <div class="btn red big">STOP</div>
   <div class="card"><b class="st">Terkirim ke 62812xxxx, memantau centang · 18 dtk</b>
   <small>Sesi ini: 12 centang · 9 centang 2 · 0 gagal · Rp1.800</small>
-  <pre>11:15:02  [Promo] membuka chat 62812…
-11:14:31  62813…: centang 2
-11:14:05  [Promo] membuka chat 62813…</pre></div></div>`, 'Sedang berjalan');
+  <pre>11:15:02  [Promo] membuka chat 62812...
+11:14:31  62813...: centang 2
+11:14:05  [Promo] membuka chat 62813...</pre></div></div>`, 'Sedang berjalan');
 
 const sysDialog = (title, body, buttons, extra = '') => phone(`${status(false)}<div class="sys">
   ${extra}<div class="sheet"><div class="stitle">${title}</div><div class="sbody">${body}</div>
@@ -75,7 +75,7 @@ const playProtect = sysDialog('Diblokir oleh Play Protect',
   '').replace('</figure>', '<figcaption>Tekan "Detail lainnya"</figcaption></figure>');
 
 const playProtect2 = sysDialog('Diblokir oleh Play Protect',
-  'Play Protect tidak mengenali developer aplikasi ini…<br><br><span class="link ring">Tetap instal (tidak aman)</span>',
+  'Play Protect tidak mengenali developer aplikasi ini...<br><br><span class="link ring">Tetap instal (tidak aman)</span>',
   `<span>OK</span>`).replace('</figure>', '<figcaption>Lalu "Tetap instal"</figcaption></figure>');
 
 const notifPerm = sysDialog('Izinkan Manual WS Pro mengirim notifikasi?', '',
@@ -104,7 +104,7 @@ const battery = phone(`${status(false)}<div class="sys"><div class="settings">
 
 const notifStop = phone(`${status(false)}<div class="sys shade"><div class="ntf"><div class="nh"><img src="${LOGO}"> Manual WS Pro</div>
   <div class="nb">Mengirim ke 62812xxxx</div><div class="na">${tap('STOP')}</div></div>
-  <div class="ntf dim"><div class="nh">WhatsApp</div><div class="nb">…</div></div></div>`, 'Hentikan dari notifikasi');
+  <div class="ntf dim"><div class="nh">WhatsApp</div><div class="nb">...</div></div></div>`, 'Hentikan dari notifikasi');
 
 // ---------- halaman ----------
 const step = (n, title, body, figs, note = '') => `<section class="step">
@@ -304,8 +304,9 @@ th{background:#0f4c47;color:#e8fffb}
     Aplikasi juga berhenti sendiri bila beberapa pesan beruntun tidak mendapat centang (cek internet / akun WhatsApp kamu).`, [notifStop])}
   ${step(14, 'Tarik saldo', `<ol>
     <li>Di beranda, tekan <b>Tarik saldo</b>.</li>
-    <li>Isi jumlah, metode (DANA, OVO, BCA, …) dan nomor rekening / e-wallet + nama.</li>
-    <li>Tekan <b>Ajukan</b>. Admin akan memproses pembayaran.</li></ol>`, [])}
+    <li>Pertama kali: isi <b>rekening penarikan</b>, yaitu pilih bank / e-wallet dari daftar, nomor rekening / HP e-wallet (jumlah digit dicek), dan nama pemilik. Cukup sekali; bisa diubah lewat <b>Ubah rekening</b>.</li>
+    <li>Isi jumlah: minimal sesuai ketentuan admin, maksimal sebesar saldo (tekan <b>Tarik semua</b> untuk menarik seluruh saldo).</li>
+    <li>Tekan <b>Ajukan</b>. Admin akan memproses pembayaran. Rekening tidak bisa diubah selama penarikan masih diproses.</li></ol>`, [])}
   <div class="foot"><span>Manual WS Pro — Panduan Blaster</span><span>Halaman 6</span></div>
 </div>
 
@@ -319,7 +320,7 @@ th{background:#0f4c47;color:#e8fffb}
     <tr><td>"Aplikasi WhatsApp yang dipilih belum terpasang"</td><td>Pilih jenis WhatsApp yang benar (WhatsApp / WA Business) di beranda, dan pastikan sudah login.</td></tr>
     <tr><td>Status "Belum ada kampanye berjalan"</td><td>Belum ada pesan untuk dikirim. Biarkan aplikasi berjalan (cek ulang tiap 30 detik) atau coba lagi nanti.</td></tr>
     <tr><td>Berhenti: "pesan beruntun tanpa centang"</td><td>Pesan hanya bertanda jam. Cek internet, buka WhatsApp dan pastikan akun tidak dibatasi/diblokir, lalu START lagi.</td></tr>
-    <tr><td>"Akun diblacklist: …"</td><td>Akun dihentikan admin. Hubungi admin.</td></tr>
+    <tr><td>"Akun diblacklist: ..."</td><td>Akun dihentikan admin. Hubungi admin.</td></tr>
     <tr><td>Aplikasi berhenti sendiri di tengah jalan</td><td>Matikan penghemat baterai (langkah 10), jangan kunci layar, dan jangan tutup aplikasi dari daftar aplikasi terbaru.</td></tr>
   </table>
   <div class="note warn" style="margin-top:14px"><b>Penting:</b> WhatsApp dapat membatasi akun yang mengirim banyak pesan ke nomor yang tidak menyimpan kontak kamu. Gunakan akun WhatsApp yang memang disiapkan untuk blast.</div>

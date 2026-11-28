@@ -424,7 +424,7 @@ $$('[data-range]').forEach((b) => b.addEventListener('click', () => {
 
 async function download(params, btn) {
   const old = btn?.textContent;
-  if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan…'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan...'; }
   try {
     const res = await fetch('/api/admin/reports/export?' + new URLSearchParams(params), {
       headers: { authorization: 'Bearer ' + token },
@@ -473,7 +473,52 @@ $('#wdTable').addEventListener('click', async (e) => {
 });
 
 // ---------- Pengaturan ----------
+// ---------- Bank & e-wallet ----------
+let providers = [];
+function renderProviders() {
+  table($('#providerTable'), ['Jenis', 'Nama', 'Digit min', 'Digit maks', ''],
+    providers.map((p, i) => `<tr data-i="${i}"${p.active === false ? ' class="muted"' : ''}>
+      <td><select data-f="kind"><option value="bank"${p.kind === 'bank' ? ' selected' : ''}>Bank</option>
+        <option value="ewallet"${p.kind === 'ewallet' ? ' selected' : ''}>E-wallet</option></select></td>
+      <td><input data-f="name" value="${esc(p.name)}" maxlength="40">${p.active === false ? '<span class="hint"> nonaktif</span>' : ''}</td>
+      <td><input data-f="digits_min" type="number" min="4" max="30" value="${p.digits_min}" style="width:80px"></td>
+      <td><input data-f="digits_max" type="number" min="4" max="30" value="${p.digits_max}" style="width:80px"></td>
+      <td><button type="button" class="small ghost" data-del>Hapus</button></td></tr>`));
+}
+async function loadProviders() {
+  providers = (await api('GET', '/admin/payout-providers')).items;
+  renderProviders();
+}
+$('#providerTable').addEventListener('input', (e) => {
+  const el = e.target.closest('[data-f]');
+  if (!el) return;
+  const p = providers[el.closest('tr').dataset.i];
+  p[el.dataset.f] = el.type === 'number' ? Number(el.value) : el.value;
+});
+$('#providerTable').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-del]')) return;
+  providers.splice(Number(e.target.closest('tr').dataset.i), 1);
+  renderProviders();
+});
+$('#providerAdd').addEventListener('click', () => {
+  providers.push({ kind: 'bank', name: '', digits_min: 10, digits_max: 14 });
+  renderProviders();
+  $('#providerTable tr:last-child input[data-f="name"]').focus();
+});
+$('#providerSave').addEventListener('click', async () => {
+  $('#providerOk').textContent = '';
+  $('#providerErr').textContent = '';
+  try {
+    providers = (await api('PUT', '/admin/payout-providers', { items: providers })).items;
+    renderProviders();
+    $('#providerOk').textContent = 'Daftar tersimpan.';
+  } catch (ex) {
+    $('#providerErr').textContent = ex.message;
+  }
+});
+
 loaders.settings = async () => {
+  loadProviders().catch((ex) => { $('#providerErr').textContent = ex.message; });
   const { settings } = await api('GET', '/admin/settings');
   const f = $('#settingsForm');
   for (const [k, v] of Object.entries(settings)) {

@@ -9,6 +9,9 @@ import java.util.Locale
 
 /** Status mesin blast yang dibagikan antara layanan aksesibilitas dan layar utama. */
 object Engine {
+    /** Satu baris log. Pesan yang sama berturut-turut digabung (count naik, waktu diperbarui). */
+    data class LogEntry(val time: Long, val text: String, val count: Int = 1)
+
     data class State(
         val running: Boolean = false,
         val status: String = "Siap",
@@ -17,8 +20,11 @@ object Engine {
         val delivered: Int = 0,
         val failed: Int = 0,
         val reward: Double = 0.0,
-        val log: List<String> = emptyList(),
+        val log: List<LogEntry> = emptyList(), // terbaru di depan
     )
+
+    private const val LOG_MAX_AGE_MS = 24 * 60 * 60 * 1000L
+    private const val LOG_MAX_ENTRIES = 200
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
@@ -32,8 +38,24 @@ object Engine {
 
     fun status(text: String, log: Boolean = true) {
         _state.update { s ->
-            val entries = if (log) (listOf("${timeFmt.format(Date())}  $text") + s.log).take(60) else s.log
-            s.copy(status = text, countdown = 0, log = entries)
+            if (!log) return@update s.copy(status = text, countdown = 0)
+            val now = System.currentTimeMillis()
+            val first = s.log.firstOrNull()
+            val merged = if (first != null && first.text == text) {
+                listOf(first.copy(time = now, count = first.count + 1)) + s.log.drop(1)
+            } else {
+                listOf(LogEntry(now, text)) + s.log
+            }
+            val kept = merged.filter { now - it.time <= LOG_MAX_AGE_MS }.take(LOG_MAX_ENTRIES)
+            s.copy(status = text, countdown = 0, log = kept)
+        }
+    }
+
+    fun formatLog(entries: List<LogEntry>): String {
+        val now = System.currentTimeMillis()
+        return entries.filter { now - it.time <= LOG_MAX_AGE_MS }.joinToString("\n") { e ->
+            val times = if (e.count > 1) "  (×${e.count})" else ""
+            "${timeFmt.format(Date(e.time))}  ${e.text}$times"
         }
     }
 

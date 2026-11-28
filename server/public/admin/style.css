@@ -113,3 +113,6 @@ select.small { width: auto; padding: 4px 8px; font-size: 12px; }
 .campaign-body pre { flex: 1; }
 .campaign-thumb { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); margin: 10px 0; flex: 0 0 auto; cursor: zoom-in; }
 .tag-img { font-size: 11px; color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 0 8px; margin-left: 6px; }
+#providersCard { max-width: 720px; }
+#providerTable select { min-width: 112px; }
+#providerTable td { padding: 6px 8px; }

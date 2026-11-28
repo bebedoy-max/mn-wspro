@@ -79,7 +79,7 @@
           </form>
         </details>
         <div class="row">
-          <input id="userSearch" placeholder="Cari username…">
+          <input id="userSearch" placeholder="Cari username...">
           <select id="userRoleFilter">
             <option value="">Semua peran</option>
             <option value="blaster">Blaster</option>
@@ -159,6 +159,17 @@
           <p class="ok" data-ok></p>
           <p class="error" data-error></p>
         </form>
+        <div class="card narrow" id="providersCard">
+          <h2>Bank &amp; e-wallet penarikan</h2>
+          <p class="hint">Pilihan yang muncul di aplikasi saat blaster mengisi rekening. Nomor rekening dicek sesuai digit min/maks. Bank/e-wallet yang dihapus tapi masih dipakai rekening blaster otomatis dinonaktifkan.</p>
+          <div class="table-wrap"><table id="providerTable"></table></div>
+          <div class="row" style="margin-top:12px">
+            <button type="button" class="ghost" id="providerAdd">+ Tambah</button>
+            <button type="button" id="providerSave">Simpan daftar</button>
+          </div>
+          <p class="ok" id="providerOk"></p>
+          <p class="error" id="providerErr"></p>
+        </div>
       </section>
     </main>
   </div>

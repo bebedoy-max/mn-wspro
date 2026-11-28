@@ -9,6 +9,7 @@ import { parseTargets } from '../message.js';
 import { decodeImage } from '../media.js';
 import { getSettings, saveSettings } from '../settings.js';
 import { reportsRouter } from './reports.js';
+import { listProviders, saveProviders } from '../payout.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
@@ -363,4 +364,13 @@ adminRouter.get('/settings', requireSuperAdmin, wrap(async (_req, res) => {
 
 adminRouter.put('/settings', requireSuperAdmin, wrap(async (req, res) => {
   res.json({ settings: await saveSettings(req.body ?? {}) });
+}));
+
+// ---------- Bank & e-wallet penarikan (super admin) ----------
+adminRouter.get('/payout-providers', requireSuperAdmin, wrap(async (_req, res) => {
+  res.json({ items: await listProviders({ activeOnly: false }) });
+}));
+
+adminRouter.put('/payout-providers', requireSuperAdmin, wrap(async (req, res) => {
+  res.json({ items: await saveProviders(req.body?.items) });
 }));

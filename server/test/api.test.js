@@ -123,13 +123,38 @@ test('alur admin -> blaster -> reward', { skip }, async () => {
   const me = (await call('GET', '/api/me', null, budi)).body;
   assert.equal(me.balance, 100);
   assert.equal(me.settings.delay_min, 15);
-  assert.equal((await call('POST', '/api/withdrawals', { amount: 100, method: 'DANA', account: '0812' }, budi)).status, 400); // < minimal
+  assert.equal(me.payout_account, null);
   await call('PUT', '/api/admin/settings', { min_withdraw: 50, delay_min: 5 }, admin);
   const s = (await call('GET', '/api/admin/settings', null, admin)).body.settings;
   assert.equal(s.delay_min, 15); // tidak bisa di bawah 15
-  assert.equal((await call('POST', '/api/withdrawals', { amount: 150, method: 'DANA', account: '0812' }, budi)).status, 400); // saldo kurang
-  const wd = await call('POST', '/api/withdrawals', { amount: 100, method: 'DANA', account: '0812' }, budi);
+
+  // Wajib isi rekening dulu.
+  const noAcc = await call('POST', '/api/withdrawals', { amount: 100 }, budi);
+  assert.equal(noAcc.status, 400);
+  assert.match(noAcc.body.error, /rekening/);
+  const providers = (await call('GET', '/api/payout/providers', null, budi)).body.items;
+  assert.equal(providers.length, 14);
+  const dana = providers.find((p) => p.name === 'DANA');
+  const bca = providers.find((p) => p.name === 'BCA');
+  // Panjang digit dicek per bank/e-wallet.
+  const bad = await call('PUT', '/api/payout/account', { provider_id: bca.id, account_number: '12345', account_name: 'Budi' }, budi);
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.error, /BCA harus 10 digit/);
+  const acc = await call('PUT', '/api/payout/account', { provider_id: dana.id, account_number: '0812-3456-7890', account_name: 'Budi Santoso' }, budi);
+  assert.equal(acc.status, 200);
+  assert.equal(acc.body.account.account_number, '081234567890');
+  assert.equal((await call('GET', '/api/me', null, budi)).body.payout_account.provider, 'DANA');
+
+  assert.equal((await call('POST', '/api/withdrawals', { amount: 40 }, budi)).status, 400); // < minimal 50
+  const over = await call('POST', '/api/withdrawals', { amount: 150 }, budi); // > saldo 100
+  assert.equal(over.status, 400);
+  assert.match(over.body.error, /sesuai saldo/);
+  const wd = await call('POST', '/api/withdrawals', { amount: 100 }, budi);
   assert.equal(wd.status, 201);
+  assert.equal(wd.body.method, 'DANA');
+  assert.equal(wd.body.account, '081234567890 a.n. Budi Santoso');
+  // Rekening terkunci selama penarikan diproses.
+  assert.equal((await call('PUT', '/api/payout/account', { provider_id: bca.id, account_number: '1234567890', account_name: 'Budi' }, budi)).status, 409);
   assert.equal((await call('GET', '/api/me', null, budi)).body.balance, 0);
   const rej = await call('POST', `/api/admin/withdrawals/${wd.body.id}`, { status: 'rejected' }, admin);
   assert.equal(rej.status, 200);
@@ -251,4 +276,28 @@ test('kampanye bergambar', { skip }, async () => {
   await call('DELETE', `/api/admin/campaigns/${c.id}/image`, null, T);
   const again = (await call('POST', '/api/tasks/claim', null, tok)).body.task; // tugas yang sama dilanjutkan
   assert.equal(again.image_sha, null);
+});
+
+test('daftar bank / e-wallet diatur super admin', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const adm = (await call('POST', '/api/auth/login', { username: 'adm1', password: 'rahasia1' })).body.token;
+  assert.equal((await call('GET', '/api/admin/payout-providers', null, adm)).status, 403);
+  const items = (await call('GET', '/api/admin/payout-providers', null, T)).body.items;
+  const dana = items.find((p) => p.name === 'DANA'); // dipakai rekening budi
+  const ovo = items.find((p) => p.name === 'OVO');
+  // Hapus DANA & OVO dari daftar, tambah "Jenius", tukar nama tidak bentrok.
+  const next = items.filter((p) => p.id !== dana.id && p.id !== ovo.id).map((p) => ({ ...p }));
+  next.push({ kind: 'bank', name: 'Jenius', digits_min: 10, digits_max: 12 });
+  const saved = await call('PUT', '/api/admin/payout-providers', { items: next }, T);
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  const after = saved.body.items;
+  assert.ok(after.find((p) => p.name === 'Jenius' && p.active));
+  assert.equal(after.find((p) => p.id === dana.id)?.active, false); // masih dipakai -> nonaktif
+  assert.equal(after.find((p) => p.id === dana.id)?.name, 'DANA');
+  assert.equal(after.find((p) => p.id === ovo.id), undefined); // tidak dipakai -> dihapus
+  // Blaster hanya melihat yang aktif.
+  const blasterTok = (await call('POST', '/api/auth/login', { username: 'sari', password: 'rahasia1' })).body.token;
+  const visible = (await call('GET', '/api/payout/providers', null, blasterTok)).body.items;
+  assert.equal(visible.some((p) => p.name === 'DANA'), false);
+  assert.equal((await call('PUT', '/api/admin/payout-providers', { items: [{ kind: 'bank', name: 'X', digits_min: 9, digits_max: 5 }] }, T)).status, 400);
 });

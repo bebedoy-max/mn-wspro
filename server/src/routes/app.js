@@ -6,6 +6,7 @@ import {
   blockedMessage, checkPassword, hashPassword, requireAuth, signToken, validateCredentials,
 } from '../auth.js';
 import { getSettings, publicSettings } from '../settings.js';
+import { getAccount, listProviders, saveAccount } from '../payout.js';
 import {
   claimTask, getBalance, getTodayStats, reportTask, requestWithdrawal,
 } from '../tasks.js';
@@ -47,10 +48,10 @@ appRouter.post('/auth/register', wrap(async (req, res) => {
 appRouter.use(requireAuth);
 
 appRouter.get('/me', wrap(async (req, res) => {
-  const [s, balance, today] = await Promise.all([
-    getSettings(), getBalance(req.user.id), getTodayStats(req.user.id),
+  const [s, balance, today, payoutAccount] = await Promise.all([
+    getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), getAccount(req.user.id),
   ]);
-  res.json({ user: req.user, ...balance, today, settings: publicSettings(s) });
+  res.json({ user: req.user, ...balance, today, payout_account: payoutAccount, settings: publicSettings(s) });
 }));
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {
@@ -83,6 +84,14 @@ appRouter.get('/withdrawals', wrap(async (req, res) => {
     [req.user.id],
   );
   res.json({ items: rows });
+}));
+
+appRouter.get('/payout/providers', wrap(async (_req, res) => {
+  res.json({ items: await listProviders() });
+}));
+
+appRouter.put('/payout/account', wrap(async (req, res) => {
+  res.json({ account: await saveAccount(req.user.id, req.body ?? {}) });
 }));
 
 appRouter.post('/withdrawals', wrap(async (req, res) => {
