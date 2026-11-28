@@ -10,6 +10,8 @@ export const DEFAULTS = {
   reward_per_message: 0, // pesan dengan gambar
   reward_per_message_text: null, // pesan tanpa gambar; null = sama dengan dengan gambar
   claim_timeout_sec: 300,
+  max_rounds: 3, // 1 = tanpa kirim ulang
+  round_grace_minutes: 30, // tunggu sebelum pesan tanpa reward masuk ronde berikutnya
   max_attempts: 3,
   default_country: '62',
   allow_register: true,
@@ -63,6 +65,8 @@ export function normalizeSettings(raw) {
     reward_per_message: clamp(int(s.reward_per_message, DEFAULTS.reward_per_message), 0, 1_000_000),
     reward_per_message_text: clamp(int(s.reward_per_message_text ?? s.reward_per_message, DEFAULTS.reward_per_message), 0, 1_000_000),
     claim_timeout_sec: clamp(int(s.claim_timeout_sec, DEFAULTS.claim_timeout_sec), 60, 3600),
+    max_rounds: clamp(int(s.max_rounds, DEFAULTS.max_rounds), 1, 3),
+    round_grace_minutes: clamp(int(s.round_grace_minutes, DEFAULTS.round_grace_minutes), 5, 1440),
     max_attempts: clamp(int(s.max_attempts, DEFAULTS.max_attempts), 1, 10),
     default_country: cc || DEFAULTS.default_country,
     allow_register: s.allow_register === true || s.allow_register === 'true',

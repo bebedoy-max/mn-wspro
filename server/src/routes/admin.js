@@ -7,6 +7,7 @@ import {
 } from '../auth.js';
 import { parseTargets, renderMessage, unknownPlaceholders } from '../message.js';
 import { decodeImage } from '../media.js';
+import { roundCandidate, roundStatsSql } from '../tasks.js';
 import { getSettings, saveSettings } from '../settings.js';
 import { reportsRouter } from './reports.js';
 import { monitorRouter } from './monitor.js';
@@ -25,8 +26,8 @@ const idParam = (req) => {
   return id;
 };
 
-const CAMPAIGN_STATS = `
-  select c.*,
+const CAMPAIGN_STATS = (s) => `
+  select c.*, ${roundStatsSql('t', s)},
     (select sha256 from campaign_images where campaign_id = c.id) as image_sha,
     count(t.id) as total,
     count(t.id) filter (where t.status = 'pending') as pending,
@@ -63,8 +64,9 @@ adminRouter.get('/summary', wrap(async (_req, res) => {
 
 // ---------- Kampanye ----------
 adminRouter.get('/campaigns', wrap(async (_req, res) => {
-  const { rows } = await pool.query(`${CAMPAIGN_STATS} group by c.id order by c.id desc`);
-  res.json({ items: rows });
+  const s = await getSettings();
+  const { rows } = await pool.query(`${CAMPAIGN_STATS(s)} group by c.id order by c.id desc`);
+  res.json({ items: rows, max_rounds: s.max_rounds });
 }));
 
 function campaignInput(body, partial = false) {
@@ -190,7 +192,8 @@ adminRouter.post('/campaigns/:id/status', wrap(async (req, res) => {
     // Kampanye tanpa sisa antrean langsung selesai.
     await pool.query(
       `update campaigns set status = 'completed', updated_at = now()
-       where id = $1 and not exists (select 1 from targets where campaign_id = $1 and status in ('pending', 'claimed'))`,
+       where id = $1 and not exists (select 1 from targets where campaign_id = $1 and status in ('pending', 'claimed'))
+         and not exists (select 1 from targets t where t.campaign_id = $1 and ${roundCandidate('t', await getSettings())})`,
       [id],
     );
   }

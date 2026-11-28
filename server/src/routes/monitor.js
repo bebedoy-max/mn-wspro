@@ -4,7 +4,7 @@ import { pool } from '../db.js';
 import { HttpError, wrap } from '../errors.js';
 import { getSettings } from '../settings.js';
 import { getAccount } from '../payout.js';
-import { getBalance } from '../tasks.js';
+import { getBalance, roundStatsSql } from '../tasks.js';
 
 export const monitorRouter = Router();
 
@@ -57,7 +57,10 @@ monitorRouter.get('/dashboard', wrap(async (_req, res) => {
         count(t.id) filter (where t.status in ('sent', 'delivered', 'read')) as sent,
         count(t.id) filter (where t.status in ('delivered', 'read')) as delivered,
         count(t.id) filter (where t.status in ('unconfirmed', 'failed', 'invalid')) as failed,
-        count(t.id) filter (where t.sent_at > now() - interval '10 minutes') as sent10
+        count(t.id) filter (where t.sent_at > now() - interval '10 minutes') as sent10,
+        count(t.id) filter (where t.status = 'unconfirmed') as unconfirmed,
+        count(t.id) filter (where t.status = 'sent') as tick1,
+        ${roundStatsSql('t', s)}
       from campaigns c left join targets t on t.campaign_id = c.id
       where c.status = 'running' group by c.id order by c.id`),
     pool.query(`
@@ -120,6 +123,7 @@ monitorRouter.get('/dashboard', wrap(async (_req, res) => {
     settings: {
       delay_min: s.delay_min, delay_max: s.delay_max, reward_on: s.reward_on, min_withdraw: s.min_withdraw,
       reward_per_message: s.reward_per_message, reward_per_message_text: s.reward_per_message_text,
+      max_rounds: s.max_rounds, round_grace_minutes: s.round_grace_minutes,
     },
     live_blasters: liveRows,
     live_blasts: recent.rows,

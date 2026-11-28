@@ -1,6 +1,6 @@
 // Dasbor monitoring: alur blast, grafik per menit, kampanye berjalan, kendala, keuangan, live blaster & blast.
 import {
-  $, api, badge, clock, confirmBox, duration, empty, esc, icon, isSuper, num, pageHead, pager, panel, rp, rpShort,
+  campaignFlow,  $, api, badge, clock, confirmBox, duration, empty, esc, icon, isSuper, num, pageHead, pager, panel, rp, rpShort,
   stat, table, tabs, toast, ago,
 } from '../lib.js';
 import { openUser } from './users.js';
@@ -58,6 +58,7 @@ export default async function dashboard(el) {
           <div class="camp-row-top"><b>${esc(c.name)}</b>${c.image_sha ? '<span class="badge tone-info">Gambar</span>' : ''}<span class="muted">${num(doneC)}/${num(c.total)}</span></div>
           <div class="bar multi"><i class="ok" style="width:${(Number(c.sent) / t) * 100}%"></i><i class="bad" style="width:${(Number(c.failed) / t) * 100}%"></i></div>
           <div class="camp-row-meta"><span>${num(c.pending)} antre</span><span>${num(c.delivered)} centang 2</span><span>${num(c.sent10)} / 10 mnt</span></div>
+          ${campaignFlow(c, d.settings.max_rounds)}
         </div>`;
       }).join('')}</div>` : empty('Tidak ada kampanye berjalan', 'Jalankan kampanye dari menu Kampanye.'),
     });

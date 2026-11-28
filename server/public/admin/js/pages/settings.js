@@ -22,6 +22,9 @@ export default async function settings(el) {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
         ${panel({ title: 'Jarak kirim', desc: 'Aplikasi menunggu waktu acak di antara dua angka ini setelah setiap pesan. Minimal 15 detik, ditegakkan juga oleh server.',
           body: `<div class="form-2">${field('delay_min', 'Minimal (detik)', 'type="number" min="15"')}${field('delay_max', 'Maksimal (detik)', 'type="number" min="15"')}</div>` })}
+        ${panel({ title: 'Ronde kirim ulang', desc: 'Pesan yang tidak dapat reward (tanpa centang, gagal, atau belum mencapai "Reward diberikan saat") dikirim ulang lewat worker/nomor lain. Nomor tidak terdaftar di WhatsApp tidak diulang.',
+          body: `<div class="form-2"><label>Maksimal ronde per pesan<select name="max_rounds"><option value="1">1 (tanpa kirim ulang)</option><option value="2">2 ronde</option><option value="3">3 ronde</option></select></label>
+            ${field('round_grace_minutes', 'Tunggu sebelum ronde berikutnya (menit)', 'type="number" min="5" max="1440"', 'Memberi waktu cek ulang centang 2 sebelum dikirim ulang')}</div>` })}
         ${panel({ title: 'Antrean & keamanan', desc: 'Pengaturan nomor yang diklaim dan perlindungan akun WhatsApp blaster.',
           body: `<div class="form-2">${field('claim_timeout_sec', 'Batas klaim (detik)', 'type="number" min="60"', 'Nomor kembali ke antrean bila tidak dilaporkan')}
             ${field('max_attempts', 'Maks percobaan per nomor', 'type="number" min="1" max="10"')}</div>

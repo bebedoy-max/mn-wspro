@@ -60,10 +60,11 @@ export async function claimTask(userId) {
     const { rows } = await c.query(
       `select t.id, t.vars, c.message as template
        from targets t join campaigns c on c.id = t.campaign_id
-       where c.status = 'running' and t.status = 'pending'
-       order by c.id, t.id
+       where c.status = 'running' and t.status = 'pending' and not ($1::bigint = any(t.excluded_users))
+       order by c.id, t.round, t.id
        limit 1
        for update of t skip locked`,
+      [userId],
     );
     const pick = rows[0];
     if (!pick) return { none: true };
@@ -84,6 +85,70 @@ export async function claimTask(userId) {
       [pick.id],
     );
     return { task: withReward(task[0]) };
+  });
+}
+
+/**
+ * Kondisi SQL: pesan tanpa reward yang masih bisa masuk ronde berikutnya.
+ * Tidak dapat reward = tanpa centang, gagal, atau belum mencapai "Reward diberikan saat".
+ * Nomor tidak terdaftar di WhatsApp tidak diulang (hasilnya pasti sama).
+ */
+export function roundCandidate(a, s) {
+  const notEnough = { sent: "''", delivered: "'sent'", read: "'sent', 'delivered'" }[s.reward_on] || "''";
+  return `${a}.round < ${Number(s.max_rounds)}
+    and (${a}.status in ('unconfirmed', 'failed') or ${a}.status in (${notEnough}))
+    and not exists (select 1 from reward_ledger rl where rl.target_id = ${a}.id and rl.kind = 'message')`;
+}
+
+/** Kolom statistik ronde per kampanye (alias tabel targets = a). */
+export function roundStatsSql(a, s) {
+  const notEnough = { sent: "''", delivered: "'sent'", read: "'sent', 'delivered'" }[s.reward_on] || "''";
+  const noReward = `not exists (select 1 from reward_ledger rl where rl.target_id = ${a}.id and rl.kind = 'message')`;
+  const open = (n) => `${a}.round = ${n} and (${a}.status in ('pending', 'claimed') or (${roundCandidate(a, s)}))`;
+  return `count(${a}.id) filter (where ${open(1)}) as round1,
+    count(${a}.id) filter (where ${open(2)}) as round2,
+    count(${a}.id) filter (where ${open(3)}) as round3,
+    count(${a}.id) filter (where ${noReward} and (${a}.status = 'invalid'
+      or (${a}.round >= ${Number(s.max_rounds)} and (${a}.status in ('unconfirmed', 'failed') or ${a}.status in (${notEnough}))))) as failed_final`;
+}
+
+/**
+ * Kirim ulang pesan tanpa reward ke ronde berikutnya setelah masa tunggu (agar cek ulang centang 2
+ * sempat berjalan). Ronde berikutnya diambil worker lain (worker sebelumnya dikecualikan).
+ * Dijalankan berkala oleh server; mengembalikan jumlah pesan yang diantre ulang.
+ */
+export async function requeueRounds(s = null) {
+  s = s || await getSettings();
+  if (s.max_rounds <= 1) return 0;
+  return tx(async (c) => {
+    const { rows } = await c.query(
+      `select t.id from targets t join campaigns c on c.id = t.campaign_id
+       where c.status in ('running', 'completed') and ${roundCandidate('t', s)}
+         and coalesce(t.sent_at, t.claimed_at) < now() - make_interval(mins => $1::int)
+       limit 5000 for update of t skip locked`,
+      [s.round_grace_minutes],
+    );
+    if (!rows.length) return 0;
+    const ids = rows.map((r) => r.id);
+    await c.query(
+      `insert into target_rounds (target_id, round, user_id, sender_phone, status, sent_at, fail_reason)
+       select id, round, claimed_by, sender_phone, status, sent_at, fail_reason from targets where id = any($1)`,
+      [ids],
+    );
+    const { rows: camp } = await c.query(
+      `update targets set status = 'pending', round = round + 1,
+         excluded_users = case when claimed_by is null then excluded_users else array_append(excluded_users, claimed_by) end,
+         claimed_by = null, claimed_at = null, attempts = 0, sent_at = null, delivered_at = null, read_at = null,
+         fail_reason = null, rechecked_at = null, recheck_count = 0, sender_phone = null, with_image = null
+       where id = any($1) returning campaign_id`,
+      [ids],
+    );
+    // Kampanye yang sempat selesai dibuka lagi untuk ronde berikutnya.
+    await c.query(
+      `update campaigns set status = 'running', updated_at = now() where status = 'completed' and id = any($1)`,
+      [[...new Set(camp.map((r) => r.campaign_id))]],
+    );
+    return ids.length;
   });
 }
 
@@ -178,7 +243,8 @@ export async function reportTask(userId, targetId, status, reason) {
     await c.query(
       `update campaigns set status = 'completed', updated_at = now()
        where id = $1 and status = 'running'
-         and not exists (select 1 from targets where campaign_id = $1 and status in ('pending', 'claimed'))`,
+         and not exists (select 1 from targets where campaign_id = $1 and status in ('pending', 'claimed'))
+         and not exists (select 1 from targets t where t.campaign_id = $1 and ${roundCandidate('t', s)})`,
       [t.campaign_id],
     );
 

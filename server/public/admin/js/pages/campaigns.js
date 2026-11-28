@@ -1,6 +1,6 @@
 // Kampanye: daftar kartu + progres, buat/ubah lewat dialog (alat spintax & variabel), gambar, nomor, laporan.
 import {
-  $, $$, api, badge, confirmBox, download, empty, esc, icon, modal, modalHead, num, pageHead, panel, rp, stat,
+  campaignFlow,  $, $$, api, badge, confirmBox, download, empty, esc, icon, modal, modalHead, num, pageHead, panel, rp, stat,
   table, tabs, time, toast,
 } from '../lib.js';
 
@@ -222,7 +222,9 @@ export default async function campaigns(el) {
     <button id="cNew">${icon('plus')} Kampanye baru</button>`) + '<div id="cStats" class="grid-4"></div><div id="cPanel"></div>';
 
   async function load() {
-    state.items = (await api('GET', '/admin/campaigns')).items;
+    const r = await api('GET', '/admin/campaigns');
+    state.items = r.items;
+    maxRounds = r.max_rounds ?? 3;
     render();
   }
 
@@ -248,6 +250,7 @@ export default async function campaigns(el) {
     });
   }
 
+  let maxRounds = 3;
   function card(c) {
     const total = Number(c.total) || 1;
     const pct = (n) => `${((Number(n) / total) * 100).toFixed(2)}%`;
@@ -277,12 +280,8 @@ export default async function campaigns(el) {
         <pre class="msg-view">${esc(c.message)}</pre>
       </div>
       <div class="bar multi"><i class="ok" style="width:${pct(c.sent)}"></i><i class="warnc" style="width:${pct(c.unconfirmed)}"></i><i class="bad" style="width:${pct(Number(c.failed) + Number(c.invalid))}"></i></div>
-      <div class="chips">
-        <span>Selesai <b>${num(done)}/${num(c.total)}</b></span><span>Antre <b>${num(c.pending)}</b></span>
-        <span>Dikerjakan <b>${num(c.claimed)}</b></span><span>Centang 1+ <b>${num(c.sent)}</b></span>
-        <span>Centang 2 <b>${num(c.delivered)}</b></span><span>Dibaca <b>${num(c.read)}</b></span>
-        <span>Tanpa centang <b>${num(c.unconfirmed)}</b></span><span>Gagal <b>${num(c.failed)}</b></span><span>Tidak terdaftar <b>${num(c.invalid)}</b></span>
-      </div>
+      <div class="camp-meta muted small">Selesai <b>${num(done)}/${num(c.total)}</b> · Antre <b>${num(c.pending)}</b> · Dikerjakan <b>${num(c.claimed)}</b> · Tidak terdaftar <b>${num(c.invalid)}</b></div>
+      ${campaignFlow(c, maxRounds)}
     </article>`;
   }
 

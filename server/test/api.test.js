@@ -44,7 +44,7 @@ test('alur admin -> blaster -> reward', { skip }, async () => {
   assert.ok(admin);
 
   // Harga per pesan global.
-  await call('PUT', '/api/admin/settings', { reward_per_message: 100, reward_per_message_text: 100 }, admin);
+  await call('PUT', '/api/admin/settings', { reward_per_message: 100, reward_per_message_text: 100, max_rounds: 1 }, admin);
   const reg = await call('POST', '/api/auth/register', { username: 'budi', password: 'rahasia1' });
   assert.equal(reg.status, 201);
   const budi = reg.body.token;
@@ -559,4 +559,50 @@ test('cek ulang pesan centang 1: delivered menyusul', { skip }, async () => {
   assert.deepEqual((await call('GET', '/api/tasks/recheck', null, tok)).body.items, []);
   assert.equal((await call('POST', `/api/tasks/${task.id}/report`, { status: 'delivered' }, tok)).body.rewarded, 500);
   await call('PUT', '/api/admin/settings', { reward_on: 'sent' }, T);
+});
+
+test('ronde kirim ulang: tanpa reward diulang lewat worker lain, maks 3 ronde', { skip }, async () => {
+  const { requeueRounds } = await import('../src/tasks.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await call('PUT', '/api/admin/settings', { reward_on: 'delivered', max_rounds: 3, round_grace_minutes: 5 }, T);
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'Ronde', message: 'Halo', targets: '081266600001' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  const w = [];
+  for (const n of ['ronde_a', 'ronde_b', 'ronde_c', 'ronde_d']) w.push((await call('POST', '/api/auth/register', { username: n, password: 'rahasia1' })).body.token);
+  const age = () => pool.query(`update targets set sent_at = now() - interval '10 minutes', claimed_at = now() - interval '10 minutes' where campaign_id = $1`, [c.id]);
+
+  // Ronde 1: centang 1 saja (reward hanya di centang 2) -> tanpa reward.
+  const t1 = (await call('POST', '/api/tasks/claim', null, w[0])).body.task;
+  await call('POST', `/api/tasks/${t1.id}/report`, { status: 'sent' }, w[0]);
+  let camp = (await call('GET', '/api/admin/campaigns', null, T)).body.items.find((x) => x.id === c.id);
+  assert.equal(camp.status, 'running'); // tidak selesai selama masih bisa diulang
+  assert.equal(Number(camp.round1), 1);
+  assert.equal(await requeueRounds(), 0); // belum lewat masa tunggu
+  await age();
+  assert.equal(await requeueRounds(), 1);
+
+  // Worker yang sama tidak mendapat pesan itu lagi; worker lain dapat (ronde 2).
+  await pool.query('update users set last_claim_at = null');
+  assert.deepEqual((await call('POST', '/api/tasks/claim', null, w[0])).body, { none: true });
+  const t2 = (await call('POST', '/api/tasks/claim', null, w[1])).body.task;
+  assert.equal(t2.id, t1.id);
+  await call('POST', `/api/tasks/${t2.id}/report`, { status: 'unconfirmed' }, w[1]);
+  camp = (await call('GET', '/api/admin/campaigns', null, T)).body.items.find((x) => x.id === c.id);
+  assert.equal(Number(camp.round2), 1);
+  await age();
+  assert.equal(await requeueRounds(), 1);
+
+  // Ronde 3 (terakhir) gagal -> tidak diulang lagi, kampanye selesai, terhitung gagal.
+  const t3 = (await call('POST', '/api/tasks/claim', null, w[2])).body.task;
+  assert.equal(t3.id, t1.id);
+  await call('POST', `/api/tasks/${t3.id}/report`, { status: 'unconfirmed' }, w[2]);
+  await age();
+  assert.equal(await requeueRounds(), 0);
+  camp = (await call('GET', '/api/admin/campaigns', null, T)).body.items.find((x) => x.id === c.id);
+  assert.equal(camp.status, 'completed');
+  assert.equal(Number(camp.failed_final), 1);
+  const hist = (await pool.query('select round from target_rounds where target_id = $1 order by round', [t1.id])).rows;
+  assert.deepEqual(hist.map((r) => r.round), [1, 2]);
+  await call('PUT', '/api/admin/settings', { reward_on: 'sent', max_rounds: 1 }, T);
 });

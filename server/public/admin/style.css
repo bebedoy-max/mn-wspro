@@ -444,3 +444,17 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
 
 .img-edit { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
 .img-edit .thumb { max-width: 160px; max-height: 160px; border-radius: 10px; object-fit: cover; }
+
+/* Alur pengiriman kampanye: 4 kotak berpanah per baris (seperti WS Pro web). */
+.flow { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.flow-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.flow-box { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--card2) 70%, transparent); text-align: center; min-width: 0; }
+.flow-box span { font-size: 11px; color: var(--muted); line-height: 1.2; max-width: 100%; }
+.flow-box b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.flow-box:not(:last-child)::after { content: ""; position: absolute; right: -11px; top: 50%; margin-top: -5px; border: 5px solid transparent; border-left: 6px solid var(--brand); }
+.flow-box.ok b { color: var(--ok); }
+.flow-box.bad { border-color: color-mix(in srgb, var(--bad) 70%, transparent); }
+.flow-box.bad b { color: var(--bad); }
+.flow-box.done b, .flow-box.off { opacity: .45; }
+@media (max-width: 520px) { .flow-row { gap: 10px; } .flow-box span { font-size: 10px; white-space: normal; line-height: 1.2; } .flow-box b { font-size: 14px; } .flow-box:not(:last-child)::after { right: -9px; } }
+.camp-meta { margin-top: 8px; }
