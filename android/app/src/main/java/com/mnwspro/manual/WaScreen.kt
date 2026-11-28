@@ -38,6 +38,28 @@ class WaScreen(private val pkg: String) {
         t.length <= 20 && PICKER_WORDS.any { t.startsWith(it) }
     } != null
 
+    /** Chat ke nomor sendiri: WhatsApp menandainya "(Anda)" / "(You)" / "Kirim pesan ke diri sendiri". */
+    fun isSelfChat(root: AccessibilityNodeInfo): Boolean = findFirst(root) { n ->
+        val t = listOfNotNull(n.text?.toString(), n.contentDescription?.toString()).joinToString(" ").lowercase()
+        t.length <= 80 && SELF_WORDS.any { t.contains(it) }
+    } != null
+
+    /** Layar/dialog WhatsApp yang menandakan akun dibatasi, diblokir, atau keluar. */
+    fun findBlockedText(root: AccessibilityNodeInfo): String? {
+        var found: String? = null
+        walk(root) { n ->
+            val t = n.text?.toString() ?: return@walk true
+            val low = t.lowercase()
+            if (low.length <= 300 && BLOCKED_WORDS.any { low.contains(it) }) {
+                found = t
+                false
+            } else {
+                true
+            }
+        }
+        return found
+    }
+
     /** Pesan galat WhatsApp: nomor tidak valid / tidak terdaftar. */
     fun findInvalidNumberText(root: AccessibilityNodeInfo): String? {
         var found: String? = null
@@ -121,6 +143,17 @@ class WaScreen(private val pkg: String) {
         private val SEND_WORDS = setOf("send", "kirim", "enviar", "envoyer", "senden", "भेजें")
         private val OK_WORDS = setOf("ok", "oke", "baik", "aceptar")
         private val PICKER_WORDS = listOf("send to", "kirim ke", "enviar a", "envoyer à")
+        private val SELF_WORDS = listOf(
+            "(you)", "(anda)", "(kamu)", "message yourself", "kirim pesan ke diri sendiri", "pesan ke diri sendiri",
+            "(tú)", "(você)", "(vous)", "(du)",
+        )
+        private val BLOCKED_WORDS = listOf(
+            "banned", "is banned", "account is restricted", "account restricted", "is restricted",
+            "not allowed to use whatsapp", "no longer able to use whatsapp", "can't send messages",
+            "diblokir dari whatsapp", "akun anda diblokir", "akun anda dibatasi", "akun dibatasi", "dibatasi sementara",
+            "tidak diizinkan menggunakan whatsapp", "tidak dapat lagi menggunakan whatsapp", "tidak dapat mengirim pesan",
+            "verify your phone number", "verifikasi nomor telepon", "agree and continue", "setuju dan lanjutkan",
+        )
         private val INVALID_WORDS = listOf(
             "invalid", "tidak valid", "isn't on whatsapp", "is not on whatsapp", "not on whatsapp",
             "tidak ada di whatsapp", "tidak terdaftar di whatsapp", "tidak menggunakan whatsapp",

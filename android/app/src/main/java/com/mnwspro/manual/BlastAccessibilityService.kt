@@ -115,16 +115,36 @@ class BlastAccessibilityService : AccessibilityService() {
         acquireWakeLock()
         notify("Blast berjalan")
         var unconfirmedStreak = 0
+        var failedStreak = 0
         var me: Me? = null
         var tasksSinceRefresh = 0
+        var tasksSinceVerify = 0
         try {
+            // Nomor WhatsApp pengirim harus benar-benar login di aplikasi WhatsApp terpilih.
+            val expected = prefs.senderPhone
+            if (expected.isBlank()) {
+                Engine.notice("Isi dan verifikasi nomor WhatsApp kamu dulu di menu WhatsApp.")
+                return
+            }
+            verifySelf(prefs.waPackage, expected)?.let { err ->
+                Engine.notice(err)
+                return
+            }
             while (coroutineContext.isActive) {
+                // Cek ulang berkala: mendeteksi akun WhatsApp yang diganti di tengah sesi.
+                if (tasksSinceVerify >= REVERIFY_EVERY) {
+                    verifySelf(prefs.waPackage, expected)?.let { err ->
+                        Engine.notice(err)
+                        return
+                    }
+                    tasksSinceVerify = 0
+                }
                 if (me == null || tasksSinceRefresh >= 10) {
                     me = try {
                         api.me()
                     } catch (e: ApiException) {
                         if (e.code == 401 || e.code == 403) {
-                            Engine.status("Berhenti: ${e.message}")
+                            Engine.notice("Blast berhenti: ${e.message}")
                             break
                         }
                         Engine.status("Server: ${e.message}. Coba lagi 15 dtk")
@@ -151,20 +171,42 @@ class BlastAccessibilityService : AccessibilityService() {
                 when (claim) {
                     is Claim.Wait -> countdown(claim.seconds, "Menunggu jeda kirim")
                     is Claim.None -> {
-                        Engine.status("Belum ada kampanye berjalan. Cek lagi 30 dtk")
-                        notify("Menunggu kampanye")
-                        countdown(30)
-                        me = null // segarkan pengaturan saat kampanye muncul
+                        Engine.notice("Tidak ada kampanye aktif saat ini. Blast dihentikan, coba lagi nanti.")
+                        break
                     }
                     is Claim.Got -> {
                         tasksSinceRefresh++
+                        tasksSinceVerify++
                         val outcome = sendOne(claim.task, settings)
-                        if (outcome == Outcome.UNCONFIRMED) unconfirmedStreak++ else if (outcome == Outcome.SENT) unconfirmedStreak = 0
-                        if (outcome == Outcome.NO_WHATSAPP) break
+                        when (outcome) {
+                            Outcome.SENT -> { unconfirmedStreak = 0; failedStreak = 0 }
+                            Outcome.UNCONFIRMED -> { unconfirmedStreak++; failedStreak = 0 }
+                            Outcome.FAILED -> failedStreak++
+                            Outcome.INVALID -> failedStreak = 0
+                            else -> {}
+                        }
+                        if (outcome == Outcome.NO_WHATSAPP) {
+                            Engine.notice("Aplikasi WhatsApp tidak ditemukan. Blast dihentikan.")
+                            break
+                        }
+                        if (outcome == Outcome.BLOCKED) {
+                            Engine.notice(
+                                "Akun WhatsApp kamu sepertinya dibatasi/diblokir atau keluar (logout). " +
+                                    "Blast dihentikan. Buka WhatsApp untuk memeriksanya.",
+                            )
+                            break
+                        }
                         if (unconfirmedStreak >= settings.maxUnconfirmedStreak) {
-                            Engine.status(
-                                "Berhenti: $unconfirmedStreak pesan beruntun tanpa centang. " +
-                                    "Periksa internet / akun WhatsApp Anda.",
+                            Engine.notice(
+                                "Blast berhenti: $unconfirmedStreak pesan beruntun tanpa centang. " +
+                                    "Periksa internet / akun WhatsApp kamu (mungkin dibatasi).",
+                            )
+                            break
+                        }
+                        if (failedStreak >= MAX_FAILED_STREAK) {
+                            Engine.notice(
+                                "Blast berhenti: $failedStreak pesan beruntun gagal dikirim. " +
+                                    "Periksa WhatsApp kamu (mungkin dibatasi atau logout).",
                             )
                             break
                         }
@@ -174,7 +216,7 @@ class BlastAccessibilityService : AccessibilityService() {
         } catch (e: CancellationException) {
             Engine.status("Blast dihentikan")
         } catch (e: Exception) {
-            Engine.status("Berhenti karena galat: ${e.message}")
+            Engine.notice("Blast berhenti karena galat: ${e.message}")
         } finally {
             withContext(NonCancellable) {
                 releaseWakeLock()
@@ -189,7 +231,7 @@ class BlastAccessibilityService : AccessibilityService() {
         }
     }
 
-    private enum class Outcome { SENT, UNCONFIRMED, FAILED, INVALID, NO_WHATSAPP }
+    private enum class Outcome { SENT, UNCONFIRMED, FAILED, INVALID, NO_WHATSAPP, BLOCKED }
 
     private suspend fun sendOne(task: Task, me: Me): Outcome {
         val pkg = prefs.waPackage
@@ -225,6 +267,10 @@ class BlastAccessibilityService : AccessibilityService() {
                         return Outcome.FAILED
                     }
                     else -> {
+                        if (r.startsWith(BLOCKED_PREFIX)) {
+                            report(task, "failed", "WhatsApp dibatasi / logout")
+                            return Outcome.BLOCKED
+                        }
                         Engine.status("${task.phone} tidak terdaftar di WhatsApp")
                         Engine.update { it.copy(failed = it.failed + 1) }
                         report(task, "invalid", r.take(120))
@@ -259,6 +305,10 @@ class BlastAccessibilityService : AccessibilityService() {
                     invalidText = err
                     screen.dismissDialog(root)
                     break
+                }
+                if (screen.findEntry(root) == null && screen.findBlockedText(root) != null) {
+                    report(task, "failed", "WhatsApp dibatasi / logout")
+                    return Outcome.BLOCKED
                 }
                 if (image != null && screen.isContactPicker(root)) {
                     // Jangan pilih penerima sendiri: tutup layar ini agar tidak terkirim ke orang lain.
@@ -373,6 +423,7 @@ class BlastAccessibilityService : AccessibilityService() {
         while (SystemClock.elapsedRealtime() < deadline) {
             delay(700)
             val root = waRoot(pkg) ?: continue
+            if (screen.findEntry(root) == null) screen.findBlockedText(root)?.let { return BLOCKED_PREFIX + it }
             screen.findInvalidNumberText(root)?.let { err ->
                 screen.dismissDialog(root)
                 return err
@@ -382,9 +433,66 @@ class BlastAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private fun openChat(pkg: String, task: Task, withText: Boolean = true) {
-        val text = if (withText) "&text=${Uri.encode(task.message)}" else ""
-        val uri = Uri.parse("https://api.whatsapp.com/send?phone=${task.phone}$text")
+    /**
+     * Pastikan [phone] adalah akun yang login di WhatsApp [pkg]: buka chat ke nomor itu; bila itu
+     * nomor sendiri, WhatsApp menampilkannya sebagai "(Anda)" / "Kirim pesan ke diri sendiri".
+     * Mengembalikan null bila cocok, atau pesan galat. Tidak ada pesan yang dikirim.
+     */
+    private suspend fun verifySelf(pkg: String, phone: String): String? {
+        Engine.update { it.copy(verifyStatus = "running", verifyPhone = phone, verifyMessage = "") }
+        Engine.status("Memeriksa nomor WhatsApp $phone")
+        val screen = WaScreen(pkg)
+        val err: String? = try {
+            openChatTo(pkg, phone, null)
+            var entrySince = 0L
+            var result: String? = "WhatsApp tidak terbuka. Pastikan WhatsApp sudah login di HP ini."
+            val deadline = SystemClock.elapsedRealtime() + 20_000
+            while (SystemClock.elapsedRealtime() < deadline) {
+                delay(600)
+                val root = waRoot(pkg) ?: continue
+                val entry = screen.findEntry(root)
+                if (entry == null) {
+                    if (screen.findBlockedText(root) != null) {
+                        result = "Akun WhatsApp di HP ini dibatasi/diblokir atau belum login."
+                        break
+                    }
+                    if (screen.findInvalidNumberText(root) != null) {
+                        screen.dismissDialog(root)
+                        result = "Nomor $phone tidak terdaftar di WhatsApp."
+                        break
+                    }
+                    continue
+                }
+                if (screen.isSelfChat(root)) { result = null; break }
+                if (entrySince == 0L) entrySince = SystemClock.elapsedRealtime()
+                if (SystemClock.elapsedRealtime() - entrySince > 4_000) {
+                    result = "Nomor $phone bukan akun WhatsApp yang login di HP ini. Isi nomor WhatsApp kamu sendiri."
+                    break
+                }
+            }
+            result
+        } catch (e: ActivityNotFoundException) {
+            "Aplikasi WhatsApp tidak ditemukan."
+        }
+        Engine.update { it.copy(verifyStatus = if (err == null) "ok" else "fail", verifyMessage = err ?: "Nomor terverifikasi") }
+        Engine.status(if (err == null) "Nomor WhatsApp $phone terverifikasi" else err)
+        bringAppToFront()
+        return err
+    }
+
+    /** Verifikasi dari tombol di aplikasi (saat blast tidak berjalan). */
+    fun startVerify(phone: String): Boolean {
+        if (job?.isActive == true) return false
+        job = scope.launch { verifySelf(prefs.waPackage, phone.filter { it.isDigit() }) }
+        return true
+    }
+
+    private fun openChat(pkg: String, task: Task, withText: Boolean = true) =
+        openChatTo(pkg, task.phone, if (withText) task.message else null)
+
+    private fun openChatTo(pkg: String, phone: String, message: String?) {
+        val text = if (message != null) "&text=${Uri.encode(message)}" else ""
+        val uri = Uri.parse("https://api.whatsapp.com/send?phone=$phone$text")
         val intent = Intent(Intent.ACTION_VIEW, uri).apply {
             setPackage(pkg)
             // Bersihkan tumpukan WhatsApp agar setiap pesan membuka chat baru yang bersih.
@@ -489,6 +597,9 @@ class BlastAccessibilityService : AccessibilityService() {
 
     companion object {
         const val ACTION_STOP = "com.mnwspro.manual.STOP"
+        private const val REVERIFY_EVERY = 40
+        private const val MAX_FAILED_STREAK = 3
+        private const val BLOCKED_PREFIX = "BLOCKED:"
         private const val MEDIA_DIR = "media"
         private const val CHANNEL = "blast"
         private const val NOTIF_ID = 7

@@ -21,6 +21,13 @@ object Engine {
         val failed: Int = 0,
         val reward: Double = 0.0,
         val log: List<LogEntry> = emptyList(), // terbaru di depan
+        /** Pesan penting untuk ditampilkan sebagai pop up (mis. alasan blast berhenti). */
+        val notice: String? = null,
+        val noticeId: Int = 0,
+        /** Verifikasi nomor WhatsApp: "", "running", "ok", "fail". */
+        val verifyStatus: String = "",
+        val verifyPhone: String = "",
+        val verifyMessage: String = "",
     )
 
     private const val LOG_MAX_AGE_MS = 24 * 60 * 60 * 1000L
@@ -35,6 +42,12 @@ object Engine {
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
     fun update(fn: (State) -> State) = _state.update(fn)
+
+    /** Catat di log dan tampilkan sebagai pop up di aplikasi. */
+    fun notice(text: String) {
+        status(text)
+        _state.update { it.copy(notice = text, noticeId = it.noticeId + 1) }
+    }
 
     fun status(text: String, log: Boolean = true) {
         _state.update { s ->

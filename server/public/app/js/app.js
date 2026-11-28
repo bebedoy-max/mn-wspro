@@ -1,5 +1,5 @@
 // Aplikasi worker APRO BC (dibuka di WebView APK): login, navigasi bawah dengan tombol START di tengah.
-import { $, api, esc, icon, session, setUnauthorizedHandler, toast } from '/admin/js/lib.js';
+import { $, api, esc, icon, modal, modalHead, session, setUnauthorizedHandler, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from './bridge.js';
 import home from './pages/home.js';
 import blast from './pages/blast.js';
@@ -34,14 +34,22 @@ export async function toggleBlast() {
   const st = bridge.state();
   if (st?.running) { bridge.stop(); return; }
   if (updateBlocked()) { toast('Pasang update aplikasi dulu sebelum START.', 'bad'); location.hash = '#/settings'; return; }
-  // Nomor WhatsApp pengirim wajib diisi agar tercatat di laporan admin.
-  const me = store.me?.user || {};
+  try { await refreshMe(); } catch (ex) { toast(ex.message, 'bad'); return; }
+  if (!Number(store.me.user.queue_running)) {
+    showNotice('Tidak ada kampanye aktif', 'Belum ada kampanye yang berjalan saat ini. Coba lagi nanti.');
+    return;
+  }
+  // Nomor WhatsApp pengirim wajib terverifikasi (dicek ulang oleh aplikasi setiap START).
+  const me = store.me.user;
   const kind = st?.waPackage === 'com.whatsapp.w4b' ? 'business' : 'normal';
-  if (!(kind === 'business' ? me.wa_business_phone : me.wa_phone)) {
-    toast(`Isi dulu nomor ${kind === 'business' ? 'WA Business' : 'WhatsApp'} yang dipakai blast.`, 'bad');
+  const phone = kind === 'business' ? me.wa_business_phone : me.wa_phone;
+  const verified = kind === 'business' ? me.wa_business_phone_verified_at : me.wa_phone_verified_at;
+  if (!phone || !verified) {
+    toast(`Isi dan verifikasi dulu nomor ${kind === 'business' ? 'WA Business' : 'WhatsApp'} kamu.`, 'bad');
     location.hash = '#/blast';
     return;
   }
+  bridge.setSenderPhone(phone);
   if (me.wa_active !== kind) {
     try { Object.assign(me, await api('PUT', '/me/wa', { active: kind })); } catch (ex) { toast(ex.message, 'bad'); return; }
   }
@@ -50,6 +58,14 @@ export async function toggleBlast() {
     toast(r?.error || 'Tidak bisa mulai blast', 'bad');
     if (r?.need === 'accessibility') location.hash = '#/blast';
   }
+}
+
+/** Pop up info (mis. tidak ada kampanye, blast berhenti karena WhatsApp dibatasi). */
+export function showNotice(title, text) {
+  document.querySelectorAll('dialog.modal.notice').forEach((d) => d.close());
+  const d = modal(`${modalHead(esc(title))}<div class="modal-body"><p>${esc(text)}</p></div>
+    <div class="modal-foot"><button type="button" data-close>OK</button></div>`);
+  d.classList.add('notice');
 }
 
 function renderNav() {
@@ -154,8 +170,16 @@ window.addEventListener('hashchange', () => { if (store.me) route(); });
 // Pantau status mesin blast (APK) untuk tombol tengah & halaman WhatsApp.
 if (inApp) {
   let last = '';
+  let lastNotice = null;
   setInterval(() => {
     store.engine = bridge.state();
+    // Pesan penting dari mesin blast (alasan berhenti) tampil sebagai pop up sekali.
+    const nid = store.engine?.noticeId ?? 0;
+    if (lastNotice === null) lastNotice = nid;
+    else if (nid !== lastNotice) {
+      lastNotice = nid;
+      if (store.me && store.engine.notice) showNotice('Info blast', store.engine.notice);
+    }
     const sig = store.engine ? String(store.engine.running) : '';
     if (sig !== last && store.me) { last = sig; renderNav(); }
   }, 1000);

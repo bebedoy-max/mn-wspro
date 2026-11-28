@@ -499,7 +499,12 @@ test('nomor WhatsApp pengirim dicatat per pesan', { skip }, async () => {
   const tok = reg.body.token;
   assert.equal((await call('PUT', '/api/me/wa', { wa_phone: 'abc' }, tok)).status, 400);
   const wa = await call('PUT', '/api/me/wa', { wa_phone: '0812-3456-7890', wa_business_phone: '085511112222', active: 'business' }, tok);
-  assert.deepEqual(wa.body, { wa_phone: '6281234567890', wa_business_phone: '6285511112222', wa_active: 'business', send_image: true });
+  assert.equal(wa.body.wa_phone, '6281234567890');
+  assert.equal(wa.body.wa_business_phone, '6285511112222');
+  assert.equal(wa.body.wa_active, 'business');
+  assert.equal(wa.body.wa_phone_verified_at, null);
+  const ver = (await call('PUT', '/api/me/wa', { wa_business_phone: '085511112222', verified: true }, tok)).body;
+  assert.ok(ver.wa_business_phone_verified_at);
   assert.equal((await call('GET', '/api/me', null, tok)).body.user.wa_active, 'business');
   const camp = (await call('POST', '/api/admin/campaigns', { name: 'Pengirim', message: 'Halo', targets: '089900001111' }, admin)).body;
   await call('POST', `/api/admin/campaigns/${camp.campaign?.id ?? camp.id}/status`, { status: 'running' }, admin);

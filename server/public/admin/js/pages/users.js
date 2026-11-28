@@ -123,9 +123,9 @@ export async function openUser(id, onChange) {
         <div class="kv-list">
           <div class="kv"><span>Username</span><b>${esc(u.username)} ${copyBtn(u.username, 'Username disalin')}</b></div>
           <div class="kv"><span>Peran</span><b>${ROLE_LABEL[u.role]}</b></div>
-          ${u.role === 'blaster' ? `<div class="kv"><span>Nomor WhatsApp</span><b class="mono">${u.wa_phone ? `${esc(u.wa_phone)} ${copyBtn(u.wa_phone, 'Nomor disalin')}` : '<span class="muted">-</span>'}${u.wa_active !== 'business' && u.wa_phone ? ' ' + badge('sending', 'Dipakai') : ''}</b></div>
+          ${u.role === 'blaster' ? `<div class="kv"><span>Nomor WhatsApp</span><b class="mono">${u.wa_phone ? `${esc(u.wa_phone)} ${copyBtn(u.wa_phone, 'Nomor disalin')}` : '<span class="muted">-</span>'}${u.wa_phone ? ' ' + (u.wa_phone_verified_at ? badge('delivered', 'Terverifikasi') : badge('unconfirmed', 'Belum verifikasi')) : ''}${u.wa_active !== 'business' && u.wa_phone ? ' ' + badge('sending', 'Dipakai') : ''}</b></div>
           <div class="kv"><span>Mode kirim</span><b>${u.send_image === false ? 'Tanpa gambar' : 'Pakai gambar'}</b></div>
-          <div class="kv"><span>Nomor WA Business</span><b class="mono">${u.wa_business_phone ? `${esc(u.wa_business_phone)} ${copyBtn(u.wa_business_phone, 'Nomor disalin')}` : '<span class="muted">-</span>'}${u.wa_active === 'business' && u.wa_business_phone ? ' ' + badge('sending', 'Dipakai') : ''}</b></div>` : ''}
+          <div class="kv"><span>Nomor WA Business</span><b class="mono">${u.wa_business_phone ? `${esc(u.wa_business_phone)} ${copyBtn(u.wa_business_phone, 'Nomor disalin')}` : '<span class="muted">-</span>'}${u.wa_business_phone ? ' ' + (u.wa_business_phone_verified_at ? badge('delivered', 'Terverifikasi') : badge('unconfirmed', 'Belum verifikasi')) : ''}${u.wa_active === 'business' && u.wa_business_phone ? ' ' + badge('sending', 'Dipakai') : ''}</b></div>` : ''}
           <div class="kv"><span>Terakhir kirim</span><b>${time(u.last_claim_at)}</b></div>
           <div class="kv"><span>Terakhir aktif</span><b>${time(u.last_seen_at)}</b></div>
           <div class="kv"><span>Tanggal daftar</span><b>${time(u.created_at)}</b></div>

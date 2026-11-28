@@ -62,7 +62,7 @@ appRouter.get('/me', wrap(async (req, res) => {
     getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), getAccount(req.user.id), latestRelease(),
   ]);
   const { rows: extra } = await pool.query(
-    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image,
+    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
        (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
        (select count(*) from targets t join campaigns c on c.id = t.campaign_id
           where c.status = 'running' and t.status = 'pending') as queue_running,
@@ -91,6 +91,8 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
     }
     vals.push(v);
     sets.push(`${key} = $${vals.length}`);
+    // Nomor hanya bertanda terverifikasi bila aplikasi berhasil membuka chat "(Anda)" untuk nomor itu.
+    sets.push(`${key}_verified_at = ${b.verified === true && v ? 'now()' : 'null'}`);
   }
   if (b.active !== undefined) {
     if (!['normal', 'business'].includes(b.active)) throw new HttpError(400, 'Aplikasi WhatsApp tidak dikenal');
@@ -102,7 +104,7 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
     sets.push(`send_image = $${vals.length}`);
   }
   if (sets.length) await pool.query(`update users set ${sets.join(', ')} where id = $1`, vals);
-  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image from users where id = $1', [req.user.id]);
+  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
   res.json(rows[0]);
 }));
 

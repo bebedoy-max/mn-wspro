@@ -21,7 +21,8 @@ export default async function blast(el) {
     const st = bridge.state() || {};
     const me = store.me;
     const u = me.user;
-    const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone, u.send_image]);
+    const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone, u.send_image,
+      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -37,11 +38,16 @@ export default async function blast(el) {
           ${(() => {
             const biz = st.waPackage === 'com.whatsapp.w4b';
             const cur = biz ? u.wa_business_phone : u.wa_phone;
+            const ok = cur && (biz ? u.wa_business_phone_verified_at : u.wa_phone_verified_at);
+            const busy = st.verify?.status === 'running';
+            const msg = busy ? `<span class="muted">Memverifikasi... WhatsApp akan terbuka sebentar, jangan sentuh layar.</span>`
+              : ok ? `<span class="ok">${icon('check')} Terverifikasi.</span> Dicek ulang otomatis setiap START.`
+                : '<span class="warn">Wajib diverifikasi sebelum START.</span> Isi nomor WhatsApp kamu sendiri, lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat "Anda"). Tidak ada pesan yang dikirim.';
             return `<div class="panel-body wa-num">
               <label>Nomor ${biz ? 'WA Business' : 'WhatsApp'} di HP ini
-                <div class="wa-num-row"><input id="waNum" inputmode="tel" autocomplete="tel" placeholder="Contoh: 081234567890" value="${esc(cur || '')}" ${st.running ? 'disabled' : ''}>
-                <button type="button" class="sm" data-act="savenum" ${st.running ? 'disabled' : ''}>Simpan</button></div></label>
-              <p class="hint">${cur ? 'Nomor pengirim ini tercatat di laporan admin.' : '<span class="warn">Wajib diisi sebelum START.</span> Dicatat sebagai nomor pengirim di laporan admin.'}</p></div>`;
+                <div class="wa-num-row"><input id="waNum" inputmode="tel" autocomplete="tel" placeholder="Contoh: 081234567890" value="${esc(cur || '')}" ${st.running || busy ? 'disabled' : ''}>
+                <button type="button" class="sm" data-act="savenum" ${st.running || busy ? 'disabled' : ''}>${ok ? 'Verifikasi ulang' : 'Verifikasi'}</button></div></label>
+              <p class="hint">${msg}</p></div>`;
           })()}
         </section>
 
@@ -103,17 +109,39 @@ export default async function blast(el) {
       api('PUT', '/me/wa', { active: b.dataset.pkg === 'com.whatsapp.w4b' ? 'business' : 'normal' }).then((r) => Object.assign(store.me.user, r)).catch(() => {});
       lastSig = ''; render(); return;
     }
-    if (b.dataset.act === 'savenum') {
-      const biz = (bridge.state() || {}).waPackage === 'com.whatsapp.w4b';
-      api('PUT', '/me/wa', { [biz ? 'wa_business_phone' : 'wa_phone']: $('#waNum').value, active: biz ? 'business' : 'normal' })
-        .then((r) => { Object.assign(store.me.user, r); toast('Nomor WhatsApp tersimpan'); lastSig = ''; render(); })
-        .catch((ex) => toast(ex.message, 'bad'));
-      return;
-    }
+    if (b.dataset.act === 'savenum') { verifyNumber(); return; }
     ({ a11y: bridge.openAccessibility, appinfo: bridge.openAppInfo, battery: bridge.openBattery, toggle: toggleBlast,
       a11yoff: () => { bridge.disableAccessibility(); toast('Aksesibilitas dimatikan. Aplikasi bank sudah bisa dibuka.'); } })[b.dataset.act]?.();
     setTimeout(() => { lastSig = ''; render(); }, 300);
   });
+
+  // Simpan nomor (belum terverifikasi), minta aplikasi membuka chat "(Anda)", lalu tandai terverifikasi.
+  async function verifyNumber() {
+    if (!bridge.canVerify()) { toast('Update aplikasi APRO BC ke versi terbaru untuk verifikasi nomor.', 'bad'); location.hash = '#/settings'; return; }
+    const biz = (bridge.state() || {}).waPackage === 'com.whatsapp.w4b';
+    const key = biz ? 'wa_business_phone' : 'wa_phone';
+    try {
+      const saved = await api('PUT', '/me/wa', { [key]: $('#waNum').value, active: biz ? 'business' : 'normal' });
+      Object.assign(store.me.user, saved);
+      const phone = saved[key];
+      if (!phone) { toast('Isi nomor WhatsApp dulu', 'bad'); lastSig = ''; render(); return; }
+      if (!bridge.verifyNumber(phone)) { toast('Aktifkan Aksesibilitas dulu agar nomor bisa diverifikasi.', 'bad'); return; }
+      lastSig = ''; render();
+      const t0 = Date.now();
+      await new Promise((r) => setTimeout(r, 800));
+      while (Date.now() - t0 < 40000) {
+        const v = (bridge.state() || {}).verify || {};
+        if (v.status === 'ok' && v.phone === phone) {
+          Object.assign(store.me.user, await api('PUT', '/me/wa', { [key]: phone, verified: true }));
+          toast('Nomor WhatsApp terverifikasi');
+          break;
+        }
+        if (v.status === 'fail') { toast(v.message || 'Verifikasi gagal', 'bad'); break; }
+        await new Promise((r) => setTimeout(r, 700));
+      }
+    } catch (ex) { toast(ex.message, 'bad'); }
+    lastSig = ''; render();
+  }
 
   render();
   const timer = setInterval(render, 1000);

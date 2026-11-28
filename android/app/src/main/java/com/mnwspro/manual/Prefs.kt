@@ -32,6 +32,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_AUTO_OFF, false)
         set(value) = sp.edit().putBoolean(KEY_AUTO_OFF, value).apply()
 
+    /** Nomor WhatsApp yang harus login di aplikasi WhatsApp terpilih (diverifikasi setiap START). */
+    var senderPhone: String
+        get() = sp.getString(KEY_SENDER, "") ?: ""
+        set(value) = sp.edit().putString(KEY_SENDER, value.filter { it.isDigit() }).apply()
+
     fun clearSession() {
         sp.edit().remove(KEY_TOKEN).remove(KEY_USER).apply()
     }
@@ -45,5 +50,6 @@ class Prefs(context: Context) {
         private const val KEY_WA = "wa"
         private const val KEY_NOTIFIED = "notified_version"
         private const val KEY_AUTO_OFF = "auto_a11y_off"
+        private const val KEY_SENDER = "sender_phone"
     }
 }

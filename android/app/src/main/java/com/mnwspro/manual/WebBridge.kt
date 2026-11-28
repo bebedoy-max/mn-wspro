@@ -39,6 +39,10 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
             .put("a11y", MainActivity.isAccessibilityEnabled(activity) && Engine.service != null)
             .put("waPackage", prefs.waPackage)
             .put("autoA11yOff", prefs.autoA11yOff)
+            .put("notice", s.notice ?: JSONObject.NULL)
+            .put("noticeId", s.noticeId)
+            .put("verify", JSONObject().put("status", s.verifyStatus).put("phone", s.verifyPhone).put("message", s.verifyMessage))
+            .put("senderPhone", prefs.senderPhone)
             .put("waInstalled", JSONObject().put("normal", installed(Prefs.WA_PACKAGE)).put("business", installed(Prefs.WA_BUSINESS)))
             .toString()
     }
@@ -66,6 +70,21 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
     @JavascriptInterface
     fun setWaPackage(pkg: String) {
         if (pkg == Prefs.WA_PACKAGE || pkg == Prefs.WA_BUSINESS) prefs.waPackage = pkg
+    }
+
+    /** Nomor WhatsApp pengirim yang diverifikasi setiap START. */
+    @JavascriptInterface
+    fun setSenderPhone(phone: String) {
+        prefs.senderPhone = phone
+    }
+
+    /** Verifikasi nomor: WhatsApp dibuka sebentar ke chat nomor itu, hasil dibaca lewat getState().verify. */
+    @JavascriptInterface
+    fun verifyNumber(phone: String): Boolean {
+        val svc = Engine.service ?: return false
+        prefs.senderPhone = phone
+        main.post { svc.startVerify(phone) }
+        return true
     }
 
     @JavascriptInterface
