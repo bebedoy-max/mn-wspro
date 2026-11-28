@@ -76,7 +76,6 @@ export default async function blast(el) {
         </section>
 
         <button class="big-start ${st.running ? 'stop' : ''}" data-act="toggle">${icon(st.running ? 'pause' : 'play')} ${st.running ? 'STOP' : 'START'}</button>
-        <p class="hint center">Jarak kirim acak ${me.settings.delay_min}–${me.settings.delay_max} detik per pesan · reward ${rp(u.send_image === false ? me.settings.reward_per_message_text : me.settings.reward_per_message)}/pesan</p>
 
         <section class="panel">
           <div class="panel-head"><div><h2 id="bStatus">-</h2><p id="bSession"></p></div></div>
