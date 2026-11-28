@@ -205,6 +205,12 @@ class Api(private val prefs: Prefs) {
         }
     }
 
+    /** Pesan sendiri yang masih centang 1, untuk dicek ulang di sela jeda kirim: (id, nomor). */
+    suspend fun recheck(limit: Int = 2): List<Pair<Long, String>> {
+        val items = request("GET", "/tasks/recheck?limit=$limit").optJSONArray("items") ?: return emptyList()
+        return (0 until items.length()).map { i -> items.getJSONObject(i).let { it.getLong("id") to it.getString("phone") } }
+    }
+
     suspend fun report(taskId: Long, status: String, reason: String? = null): ReportResult {
         val body = JSONObject().put("status", status)
         if (reason != null) body.put("reason", reason)

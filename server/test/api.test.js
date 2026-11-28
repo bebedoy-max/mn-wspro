@@ -540,3 +540,23 @@ test('pilihan worker: dengan gambar / tanpa gambar, tarif reward berbeda', { ski
   assert.equal((await call('POST', `/api/tasks/${ta.id}/report`, { status: 'sent' }, a)).body.rewarded, 1100);
   assert.equal((await call('POST', `/api/tasks/${tb.id}/report`, { status: 'sent' }, b)).body.rewarded, 1000);
 });
+
+test('cek ulang pesan centang 1: delivered menyusul', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await call('PUT', '/api/admin/settings', { reward_on: 'delivered', reward_per_message: 500, reward_per_message_text: 500 }, T);
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'Cek ulang', message: 'Halo', targets: '081277700001' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  const tok = (await call('POST', '/api/auth/register', { username: 'cekulang', password: 'rahasia1' })).body.token;
+  const task = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+  assert.equal((await call('POST', `/api/tasks/${task.id}/report`, { status: 'sent' }, tok)).body.rewarded, 0);
+  // Belum 3 menit: belum dicek ulang.
+  assert.deepEqual((await call('GET', '/api/tasks/recheck', null, tok)).body.items, []);
+  await pool.query(`update targets set sent_at = now() - interval '10 minutes' where id = $1`, [task.id]);
+  const items = (await call('GET', '/api/tasks/recheck', null, tok)).body.items;
+  assert.deepEqual(items.map((x) => x.id), [task.id]);
+  // Baru saja dicek: tidak diberikan lagi.
+  assert.deepEqual((await call('GET', '/api/tasks/recheck', null, tok)).body.items, []);
+  assert.equal((await call('POST', `/api/tasks/${task.id}/report`, { status: 'delivered' }, tok)).body.rewarded, 500);
+  await call('PUT', '/api/admin/settings', { reward_on: 'sent' }, T);
+});

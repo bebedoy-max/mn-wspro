@@ -353,10 +353,22 @@ class BlastAccessibilityService : AccessibilityService() {
         // Beri waktu pesan baru tampil di paling bawah, agar centang pesan lama di chat yang sama tidak terbaca.
         delay(1500)
         Engine.status("Terkirim ke ${task.phone}, memantau centang (jeda ${waitMs / 1000} dtk)")
+        // Pantau chat ini sebentar; sisa jeda dipakai mengecek ulang pesan lama yang masih centang 1.
+        val watchUntil = SystemClock.elapsedRealtime() + WATCH_CURRENT_MS
+        var leftChat = false
         while (true) {
             val left = end - SystemClock.elapsedRealtime()
             if (left <= 0) break
-            val tick = waRoot(pkg)?.let { screen.lastOutgoingTick(it) }
+            if (!leftChat && SystemClock.elapsedRealtime() > watchUntil && left >= RECHECK_MIN_LEFT_MS &&
+                best != null && best.rank >= Tick.SENT.rank
+            ) {
+                // Setelah ini layar menampilkan chat lain: centang pesan ini tidak dibaca lagi
+                // (bila masih centang 1, pesan ini ikut dicek ulang nanti).
+                leftChat = true
+                recheckOld(pkg, screen, end)
+                continue
+            }
+            val tick = if (leftChat) null else waRoot(pkg)?.let { screen.lastOutgoingTick(it) }
             if (tick != null && (best == null || tick.rank > best.rank)) {
                 val first = best == null || best.rank < Tick.SENT.rank
                 best = tick
@@ -383,6 +395,44 @@ class BlastAccessibilityService : AccessibilityService() {
             Engine.update { it.copy(failed = it.failed + 1) }
             report(task, "unconfirmed", why)
             Outcome.UNCONFIRMED
+        }
+    }
+
+    /**
+     * Buka chat pesan lama yang masih centang 1 (tanpa mengirim apa pun), baca centangnya, laporkan
+     * bila sudah centang 2 / dibaca. Berhenti sebelum [end] agar jeda kirim tidak bertambah.
+     */
+    private suspend fun recheckOld(pkg: String, screen: WaScreen, end: Long) {
+        val items = try { api.recheck(2) } catch (e: ApiException) { emptyList() }
+        if (items.isEmpty()) {
+            // Tidak ada yang perlu dicek: tunggu sisa jeda saja.
+            while (end - SystemClock.elapsedRealtime() > 0) {
+                Engine.update { it.copy(countdown = ((end - SystemClock.elapsedRealtime() + 999) / 1000).toInt()) }
+                delay(1000)
+            }
+            return
+        }
+        for ((id, phone) in items) {
+            if (end - SystemClock.elapsedRealtime() < RECHECK_MIN_LEFT_MS) break
+            try { openChatTo(pkg, phone, null) } catch (e: ActivityNotFoundException) { return }
+            var tick: Tick? = null
+            val deadline = minOf(end, SystemClock.elapsedRealtime() + 7_000)
+            var entrySeen = 0L
+            while (SystemClock.elapsedRealtime() < deadline) {
+                delay(600)
+                Engine.update { it.copy(countdown = ((end - SystemClock.elapsedRealtime() + 999) / 1000).coerceAtLeast(0).toInt()) }
+                val root = waRoot(pkg) ?: continue
+                if (screen.findEntry(root) == null) continue
+                if (entrySeen == 0L) entrySeen = SystemClock.elapsedRealtime()
+                tick = screen.lastOutgoingTick(root)
+                if (tick != null && SystemClock.elapsedRealtime() - entrySeen > 1_200) break
+            }
+            val status = tick?.takeIf { it.rank >= Tick.DELIVERED.rank }?.apiStatus ?: continue
+            try {
+                val r = api.report(id, status)
+                Engine.update { it.copy(delivered = it.delivered + 1, reward = it.reward + r.rewarded) }
+                Engine.status("Cek ulang $phone: ${tickLabel(tick)}")
+            } catch (e: ApiException) { /* dicoba lagi pada cek berikutnya */ }
         }
     }
 
@@ -598,6 +648,8 @@ class BlastAccessibilityService : AccessibilityService() {
     companion object {
         const val ACTION_STOP = "com.mnwspro.manual.STOP"
         private const val REVERIFY_EVERY = 40
+        private const val WATCH_CURRENT_MS = 10_000L
+        private const val RECHECK_MIN_LEFT_MS = 8_000L
         private const val MAX_FAILED_STREAK = 3
         private const val BLOCKED_PREFIX = "BLOCKED:"
         private const val MEDIA_DIR = "media"

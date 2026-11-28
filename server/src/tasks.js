@@ -88,6 +88,27 @@ export async function claimTask(userId) {
 }
 
 /**
+ * Pesan milik blaster yang masih centang 1 untuk dicek ulang di sela jeda kirim
+ * (penerima yang tadinya offline sering baru menerima beberapa menit kemudian).
+ * Dicek maks 6 kali per pesan, paling cepat 3 menit setelah kirim / cek terakhir, sampai 24 jam.
+ */
+export async function recheckTasks(userId, limit = 2) {
+  const { rows } = await pool.query(
+    `update targets set rechecked_at = now(), recheck_count = recheck_count + 1
+     where id in (
+       select id from targets
+       where claimed_by = $1 and status = 'sent' and recheck_count < 6
+         and sent_at between now() - interval '24 hours' and now() - interval '3 minutes'
+         and (rechecked_at is null or rechecked_at < now() - interval '3 minutes')
+       order by coalesce(rechecked_at, sent_at) limit $2
+     )
+     returning id, phone`,
+    [userId, Math.min(5, Math.max(1, Number(limit) || 2))],
+  );
+  return rows;
+}
+
+/**
  * Catat hasil kirim dari aplikasi.
  *   sent/delivered/read : centang 1 / 2 / biru (hanya naik, tidak pernah turun)
  *   unconfirmed         : tombol kirim ditekan tapi centang tidak muncul -> tidak dikirim ulang, tanpa reward

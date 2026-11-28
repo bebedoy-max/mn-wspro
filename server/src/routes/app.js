@@ -10,7 +10,7 @@ import { getSettings, publicSettings } from '../settings.js';
 import { getAccount, listProviders, saveAccount } from '../payout.js';
 import { latestRelease, publicRelease } from '../releases.js';
 import {
-  claimTask, getBalance, getTodayStats, reportTask, requestWithdrawal, withdrawQuote,
+  claimTask, getBalance, getTodayStats, recheckTasks, reportTask, requestWithdrawal, withdrawQuote,
 } from '../tasks.js';
 
 export const appRouter = Router();
@@ -167,6 +167,10 @@ appRouter.get('/withdrawals/quote', wrap(async (req, res) => {
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {
   res.json(await claimTask(req.user.id));
+}));
+
+appRouter.get('/tasks/recheck', wrap(async (req, res) => {
+  res.json({ items: await recheckTasks(req.user.id, req.query.limit) });
 }));
 
 appRouter.post('/tasks/:id/report', wrap(async (req, res) => {
