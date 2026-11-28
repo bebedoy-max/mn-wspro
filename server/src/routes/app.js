@@ -1,5 +1,6 @@
 // API untuk aplikasi Android blaster (dan login admin).
 import { normalizePhone } from '../message.js';
+import { linkStatus, startLink, withdrawJoinCheck } from '../telegram.js';
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { HttpError, wrap } from '../errors.js';
@@ -210,6 +211,25 @@ appRouter.put('/payout/account', wrap(async (req, res) => {
   res.json({ account: await saveAccount(req.user.id, req.body ?? {}) });
 }));
 
+// Telegram: hubungkan akun (syarat join channel pembayaran sebelum menarik saldo).
+appRouter.get('/telegram', wrap(async (req, res) => {
+  res.json(await linkStatus(req.user.id, await getSettings()));
+}));
+appRouter.post('/telegram/link', wrap(async (req, res) => {
+  const s = await getSettings();
+  try { res.json(await startLink(req.user.id, s)); } catch { throw new HttpError(400, 'Bot Telegram belum diatur admin'); }
+}));
+appRouter.delete('/telegram', wrap(async (req, res) => {
+  await pool.query('delete from telegram_links where user_id = $1', [req.user.id]);
+  res.json({ ok: true });
+}));
+
 appRouter.post('/withdrawals', wrap(async (req, res) => {
+  const block = await withdrawJoinCheck(req.user.id, await getSettings());
+  if (block) {
+    throw new HttpError(409, block.need_link
+      ? 'Hubungkan akun Telegram kamu dulu, lalu join channel pembayaran APRO BC.'
+      : 'Join channel pembayaran APRO BC dulu sebelum menarik saldo.', block);
+  }
   res.status(201).json(await requestWithdrawal(req.user.id, req.body ?? {}));
 }));

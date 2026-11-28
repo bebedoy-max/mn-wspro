@@ -1,4 +1,5 @@
 // Klaim saldo: rekening (Bank / E-wallet / USDT / Binance Pay), penarikan dengan rincian, riwayat.
+import { showJoinDialog } from '../telegram.js';
 import {
   $, $$, api, badge, copyBtn, esc, icon, modal, modalHead, rp, tabs, time, toast,
 } from '/admin/js/lib.js';
@@ -163,7 +164,10 @@ function withdrawDialog(me, onDone) {
       d.close();
       toast('Penarikan diajukan. Admin akan memproses.');
       onDone?.();
-    } catch (ex) { $('[data-err]', d).textContent = ex.message; }
+    } catch (ex) {
+      if (ex.data?.need_link || ex.data?.need_join) { showJoinDialog(ex.data, () => f.requestSubmit()); return; }
+      $('[data-err]', d).textContent = ex.message;
+    }
   });
   void copyBtn;
 }

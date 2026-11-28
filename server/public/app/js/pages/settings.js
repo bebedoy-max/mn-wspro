@@ -1,4 +1,5 @@
 // Pengaturan worker: akun, kata sandi, aplikasi & update, izin HP, keluar.
+import { connectTelegram } from '../telegram.js';
 import { $, api, confirmBox, date, esc, icon, modal, modalHead, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from '../bridge.js';
 import { logout, refreshMe } from '../app.js';
@@ -23,6 +24,7 @@ export default async function settings(el) {
       <button class="block" id="updBtn">${icon('download')} Update sekarang</button></div></section>` : ''}
 
     <section class="panel"><div class="panel-body list">
+      <button class="row-item" id="tgBtn">${icon('send')}<div><b>Telegram</b><span id="tgState">Memuat...</span></div>${icon('chevron')}</button>
       <button class="row-item" id="pwBtn">${icon('lock')}<div><b>Ganti kata sandi</b><span>Ubah kata sandi akun</span></div>${icon('chevron')}</button>
       ${inApp ? `<button class="row-item" id="a11yBtn">${icon('shield')}<div><b>Aksesibilitas</b><span>${st?.a11y ? 'Aktif' : 'Belum aktif'}</span></div>${icon('chevron')}</button>
       <button class="row-item" id="battBtn">${icon('battery')}<div><b>Penghemat baterai</b><span>Atur ke "Tanpa batasan"</span></div>${icon('chevron')}</button>
@@ -33,6 +35,21 @@ export default async function settings(el) {
     <button class="block danger" id="outBtn">${icon('logout')} Keluar</button>`;
 
   $('#updBtn')?.addEventListener('click', () => { if (st?.running) bridge.stop(); bridge.openUrl(`${location.origin}/apk?v=${rel.version_code}`); });
+  // Status akun Telegram (untuk syarat join channel pembayaran).
+  let tg = null;
+  api('GET', '/telegram').then((r) => {
+    tg = r;
+    $('#tgState').textContent = r.connected ? `Terhubung${r.username ? ` · @${r.username}` : ''}` : r.bot_username ? 'Belum terhubung · ketuk untuk menghubungkan' : 'Belum tersedia';
+  }).catch(() => { $('#tgState').textContent = 'Belum tersedia'; });
+  $('#tgBtn').addEventListener('click', async () => {
+    if (!tg?.bot_username) { toast('Fitur Telegram belum diaktifkan admin.', 'bad'); return; }
+    if (tg.connected) {
+      if (tg.join_url) bridge.openUrl(tg.join_url);
+      else toast('Akun Telegram sudah terhubung');
+      return;
+    }
+    connectTelegram();
+  });
   $('#a11yBtn')?.addEventListener('click', bridge.openAccessibility);
   $('#battBtn')?.addEventListener('click', bridge.openBattery);
   $('#infoBtn')?.addEventListener('click', bridge.openAppInfo);

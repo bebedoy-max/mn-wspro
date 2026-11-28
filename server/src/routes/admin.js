@@ -8,7 +8,8 @@ import {
 import { parseTargets, renderMessage, unknownPlaceholders } from '../message.js';
 import { decodeImage } from '../media.js';
 import { roundCandidate, roundStatsSql } from '../tasks.js';
-import { getSettings, saveSettings } from '../settings.js';
+import { getSettings, normalizeSettings, saveSettings } from '../settings.js';
+import { botUsername, callTelegram, postPayout } from '../telegram.js';
 import { reportsRouter } from './reports.js';
 import { monitorRouter } from './monitor.js';
 import { listProviders, saveProviders } from '../payout.js';
@@ -352,6 +353,19 @@ adminRouter.post('/users/:id/role', requireSuperAdmin, wrap(async (req, res) => 
   res.json({ user: rows[0] });
 }));
 
+// ---------- Telegram ----------
+adminRouter.post('/telegram/test', requireSuperAdmin, wrap(async (_req, res) => {
+  const s = await getSettings();
+  let bot;
+  try { bot = await botUsername(s.telegram_bot_token); } catch (e) { throw new HttpError(400, `Token bot ditolak Telegram: ${e.message}`); }
+  if (s.payout_channel_chat_id) {
+    try {
+      await callTelegram(s.telegram_bot_token, 'sendMessage', { chat_id: s.payout_channel_chat_id, text: '🔔 Pesan uji dari APRO BC. Channel pembayaran siap.' });
+    } catch (e) { throw new HttpError(400, `Bot @${bot} tidak bisa mengirim ke channel (jadikan bot admin channel): ${e.message}`); }
+  }
+  res.json({ ok: true, bot_username: bot, channel: !!s.payout_channel_chat_id });
+}));
+
 // ---------- Penarikan ----------
 adminRouter.post('/withdrawals/:id', wrap(async (req, res) => {
   const id = idParam(req);
@@ -386,6 +400,10 @@ adminRouter.post('/withdrawals/:id', wrap(async (req, res) => {
       [id, status, note, txid],
     );
     if (!rows[0]) throw new HttpError(409, 'Penarikan tidak ditemukan atau sudah diproses');
+    if (status === 'approved') {
+      const { rows: u } = await pool.query('select username from users where id = $1', [rows[0].user_id]);
+      postPayout(rows[0], u[0]?.username); // tidak ditunggu; gagal kirim tidak memengaruhi penarikan
+    }
     res.json({ withdrawal: rows[0] });
   } catch (err) {
     if (err.code === '23505') throw new HttpError(409, 'TxID ini sudah dipakai untuk penarikan lain');
@@ -399,7 +417,16 @@ adminRouter.get('/settings', requireSuperAdmin, wrap(async (_req, res) => {
 }));
 
 adminRouter.put('/settings', requireSuperAdmin, wrap(async (req, res) => {
-  res.json({ settings: await saveSettings(req.body ?? {}) });
+  const b = req.body ?? {};
+  const merged = { ...(await getSettings()), ...b };
+  const s = normalizeSettings(merged);
+  if (s.support_telegram && !/^[A-Za-z0-9_]{4,32}$/.test(s.support_telegram)) throw new HttpError(400, 'Username Telegram official tidak valid (contoh: aprobc_official)');
+  if (s.telegram_bot_token && !/^\d{5,15}:[A-Za-z0-9_-]{30,}$/.test(s.telegram_bot_token)) throw new HttpError(400, 'Token bot Telegram tidak valid (dari @BotFather, contoh 123456:ABC...)');
+  if (s.payout_channel_chat_id && !/^(-100\d{5,20}|-?\d{5,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$/.test(s.payout_channel_chat_id)) throw new HttpError(400, 'ID channel tidak valid. Contoh: -1001234567890 atau @namachannel');
+  if (s.payout_channel_link && !/^https:\/\/t\.me\/[A-Za-z0-9_+\/-]{2,}$/.test(s.payout_channel_link)) throw new HttpError(400, 'Tautan channel harus berbentuk https://t.me/...');
+  if ((s.payout_channel_enabled || s.payout_channel_require_join) && (!s.payout_channel_chat_id || !s.telegram_bot_token)) throw new HttpError(400, 'Isi token bot dan ID channel sebelum menyalakan channel pembayaran');
+  if (s.payout_channel_require_join && !s.payout_channel_link && !s.payout_channel_chat_id.startsWith('@')) throw new HttpError(400, 'Isi tautan channel (https://t.me/...) agar worker bisa join');
+  res.json({ settings: await saveSettings(b) });
 }));
 
 // ---------- Bank & e-wallet penarikan (super admin) ----------

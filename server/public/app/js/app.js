@@ -1,6 +1,7 @@
 // Aplikasi worker APRO BC (dibuka di WebView APK): login, navigasi bawah dengan tombol START di tengah.
 import { $, api, esc, icon, modal, modalHead, session, setUnauthorizedHandler, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from './bridge.js';
+import { showSupport } from './telegram.js';
 import home from './pages/home.js';
 import blast from './pages/blast.js';
 import claim from './pages/claim.js';
@@ -161,10 +162,17 @@ async function start() {
   $('#auth').classList.add('hidden');
   $('#shell').classList.remove('hidden');
   $('#gear').innerHTML = icon('settings');
+  const sup = store.me.settings.support_telegram;
+  const fab = $('#supportFab');
+  fab.classList.toggle('hidden', !sup);
+  fab.innerHTML = icon('message');
   route();
 }
 
-document.addEventListener('click', (e) => { if (e.target.closest('#navStart')) toggleBlast(); });
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#navStart')) toggleBlast();
+  if (e.target.closest('#supportFab') && store.me?.settings.support_telegram) showSupport(store.me.settings.support_telegram);
+});
 window.addEventListener('hashchange', () => { if (store.me) route(); });
 
 // Pantau status mesin blast (APK) untuk tombol tengah & halaman WhatsApp.

@@ -606,3 +606,23 @@ test('ronde kirim ulang: tanpa reward diulang lewat worker lain, maks 3 ronde', 
   assert.deepEqual(hist.map((r) => r.round), [1, 2]);
   await call('PUT', '/api/admin/settings', { reward_on: 'sent', max_rounds: 1 }, T);
 });
+
+test('telegram: support official, wajib join channel sebelum WD', { skip }, async () => {
+  const { saveSettings } = await import('../src/settings.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  assert.equal((await call('PUT', '/api/admin/settings', { support_telegram: 'a b' }, T)).status, 400);
+  assert.equal((await call('PUT', '/api/admin/settings', { payout_channel_require_join: true }, T)).status, 400);
+  assert.equal((await call('PUT', '/api/admin/settings', { telegram_bot_token: 'salah' }, T)).status, 400);
+  const ok = await call('PUT', '/api/admin/settings', { support_telegram: 'https://t.me/aprobc_official' }, T);
+  assert.equal(ok.body.settings.support_telegram, 'aprobc_official');
+
+  const tok = (await call('POST', '/api/auth/register', { username: 'wdtele', password: 'rahasia1' })).body.token;
+  assert.equal((await call('GET', '/api/me', null, tok)).body.settings.support_telegram, 'aprobc_official');
+  // Syarat join aktif (token & channel diisi langsung agar tes tidak menghubungi Telegram).
+  await saveSettings({ telegram_bot_token: '123456:' + 'a'.repeat(35), payout_channel_chat_id: '@aprobc_pay', payout_channel_require_join: true });
+  const r = await call('POST', '/api/withdrawals', { amount: 10000 }, tok);
+  assert.equal(r.status, 409);
+  assert.equal(r.body.need_link, true);
+  assert.equal(r.body.join_url, 'https://t.me/aprobc_pay');
+  await saveSettings({ telegram_bot_token: '', payout_channel_chat_id: '', payout_channel_require_join: false });
+});

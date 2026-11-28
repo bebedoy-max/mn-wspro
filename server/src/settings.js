@@ -35,6 +35,13 @@ export const DEFAULTS = {
   usdt_fee_binance: 0,
   usdt_verify_required: true,
   tronscan_api_key: '',
+  // Telegram
+  support_telegram: '', // username akun official untuk bantuan (tanpa @)
+  telegram_bot_token: '',
+  payout_channel_enabled: false, // posting bukti penarikan ke channel
+  payout_channel_chat_id: '',
+  payout_channel_link: '',
+  payout_channel_require_join: false, // worker wajib join channel sebelum menarik saldo
   // Referral (komisi Rp per pesan yang dikirim downline)
   referral_levels: 1,
   referral_rate_l1: 0,
@@ -88,6 +95,12 @@ export function normalizeSettings(raw) {
     usdt_fee_binance: num(s.usdt_fee_binance, 0, 0, 100),
     usdt_verify_required: bool(s.usdt_verify_required, true),
     tronscan_api_key: String(s.tronscan_api_key ?? '').trim().slice(0, 100),
+    support_telegram: String(s.support_telegram ?? '').trim().replace(/^(https?:\/\/)?(t\.me\/|telegram\.me\/)/i, '').replace(/^@/, '').slice(0, 64),
+    telegram_bot_token: String(s.telegram_bot_token ?? '').trim().slice(0, 100),
+    payout_channel_enabled: s.payout_channel_enabled === true || s.payout_channel_enabled === 'true',
+    payout_channel_chat_id: String(s.payout_channel_chat_id ?? '').trim().slice(0, 64),
+    payout_channel_link: String(s.payout_channel_link ?? '').trim().slice(0, 200),
+    payout_channel_require_join: s.payout_channel_require_join === true || s.payout_channel_require_join === 'true',
     referral_levels: clamp(int(s.referral_levels, 1), 0, 3),
     referral_rate_l1: clamp(int(s.referral_rate_l1, 0), 0, 1_000_000),
     referral_rate_l2: clamp(int(s.referral_rate_l2, 0), 0, 1_000_000),
@@ -123,6 +136,7 @@ export function publicSettings(s) {
     reward_on: s.reward_on,
     reward_per_message: s.reward_per_message,
     reward_per_message_text: s.reward_per_message_text,
+    support_telegram: s.support_telegram,
     min_withdraw: s.min_withdraw,
     max_unconfirmed_streak: s.max_unconfirmed_streak,
     withdraw_fee: s.withdraw_fee,

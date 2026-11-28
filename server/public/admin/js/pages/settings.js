@@ -12,7 +12,7 @@ export default async function settings(el) {
   const field = (name, label, attrs = '', hint = '') => `<label>${label}<input name="${name}" ${attrs}>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 
   function renderTabs() {
-    $('#sTabs').innerHTML = tabs([['send', 'Pengiriman'], ['money', 'Reward & Penarikan'], ['usdt', 'USDT & Binance'], ['referral', 'Referral'], ['apk', 'Aplikasi (APK)'], ['account', 'Akun & pendaftaran']], state.tab, 'data-stab');
+    $('#sTabs').innerHTML = tabs([['send', 'Pengiriman'], ['money', 'Reward & Penarikan'], ['usdt', 'USDT & Binance'], ['referral', 'Referral'], ['telegram', 'Telegram'], ['apk', 'Aplikasi (APK)'], ['account', 'Akun & pendaftaran']], state.tab, 'data-stab');
   }
 
   function render() {
@@ -78,6 +78,32 @@ export default async function settings(el) {
           <li>Setiap pesan berbayar downline memberi komisi ke upline sesuai level (dari saldo platform, tidak mengurangi reward downline).</li>
           <li>Komisi masuk ke saldo dan bisa ditarik seperti reward biasa.</li></ol>` })}
       </div></form>`;
+    } else if (state.tab === 'telegram') {
+      $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2"><div>
+        ${panel({ title: 'Bantuan & support', desc: 'Tombol chat mengambang di aplikasi worker membuka akun Telegram official ini.',
+          body: field('support_telegram', 'Username Telegram official', 'placeholder="aprobc_official" autocomplete="off"', 'Tanpa @. Kosongkan untuk menyembunyikan tombol chat.') })}
+        ${panel({ title: 'Bot Telegram', desc: 'Dipakai untuk menghubungkan akun Telegram worker, cek anggota channel, dan posting bukti penarikan.',
+          body: `${field('telegram_bot_token', 'Token bot', 'type="password" autocomplete="off" placeholder="123456789:AA..."', 'Buat bot di @BotFather lalu tempel tokennya. Jadikan bot ini <b>admin</b> di channel pembayaran.')}` })}
+        </div>
+        ${panel({ title: 'Channel pembayaran', desc: 'Bukti penarikan yang disetujui diposting ke channel (nama & rekening disamarkan).',
+          body: `<label class="check"><input name="payout_channel_enabled" type="checkbox"> Posting bukti penarikan ke channel</label>
+            ${field('payout_channel_chat_id', 'ID channel', 'placeholder="-1001234567890 atau @namachannel" autocomplete="off"')}
+            ${field('payout_channel_link', 'Tautan join channel', 'placeholder="https://t.me/namachannel" autocomplete="off"', 'Ditunjukkan ke worker yang belum join')}
+            <label class="check"><input name="payout_channel_require_join" type="checkbox"> Wajib join channel sebelum menarik saldo</label>
+            <p class="hint">Worker menghubungkan akun Telegram-nya lewat bot (Pengaturan aplikasi), lalu diperiksa sudah join atau belum saat menekan Tarik.</p>
+            <div class="row-btns">${save.replace('<div class="save-bar">', '<div class="save-bar" style="margin:0">')}<button type="button" class="ghost" id="tgTest">${icon('send')} Kirim pesan uji</button></div>` })}
+      </div></form>`;
+      fillForm();
+      $('#tgTest').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          const r = await api('POST', '/admin/telegram/test');
+          toast(r.channel ? `Bot @${r.bot_username} berhasil mengirim pesan uji ke channel` : `Bot @${r.bot_username} aktif. Isi ID channel untuk uji kirim.`);
+        } catch (ex) { toast(ex.message, 'bad'); }
+        btn.disabled = false;
+      });
+      return;
     } else if (state.tab === 'apk') {
       $('#sBody').innerHTML = `<div class="grid-2"><div id="apkPanel"></div>${panel({ title: 'Cara update blaster',
         body: `<ol class="steps"><li>Setiap perbaikan, GitHub Actions membuat APK baru (nomor build naik otomatis).</li>

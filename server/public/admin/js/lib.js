@@ -52,7 +52,7 @@ export async function api(method, path, body) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) { onUnauthorized(); throw new Error(data.error || 'Silakan login'); }
-  if (!res.ok) throw new Error(data.error || `Gagal (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Gagal (${res.status})`), { status: res.status, data });
   return data;
 }
 
