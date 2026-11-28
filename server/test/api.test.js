@@ -635,3 +635,22 @@ test('telegram: support official, wajib join channel sebelum WD', { skip }, asyn
   assert.equal(r.body.join_url, 'https://t.me/aprobc_pay');
   await saveSettings({ telegram_bot_token: '', payout_channel_chat_id: '', payout_channel_require_join: false });
 });
+
+test('STOP sebelum terkirim: tugas kembali ke antrean; klaim kedaluwarsa dilepas', { skip }, async () => {
+  const { releaseExpiredClaims } = await import('../src/tasks.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'Lepas', message: 'Halo', targets: '081255500001\n081255500002' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  const tok = (await call('POST', '/api/auth/register', { username: 'stopper', password: 'rahasia1' })).body.token;
+  const t = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+  assert.equal((await call('POST', `/api/tasks/${t.id}/release`, null, tok)).body.released, true);
+  const row = (await pool.query('select status, claimed_by, attempts from targets where id = $1', [t.id])).rows[0];
+  assert.deepEqual([row.status, row.claimed_by, row.attempts], ['pending', null, 0]);
+  // Klaim lama (lebih dari batas klaim) dilepas oleh pembersih berkala.
+  await pool.query('update users set last_claim_at = null');
+  const t2 = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+  await pool.query(`update targets set claimed_at = now() - interval '1 hour' where id = $1`, [t2.id]);
+  assert.ok(await releaseExpiredClaims() >= 1);
+  assert.equal((await pool.query('select status from targets where id = $1', [t2.id])).rows[0].status, 'pending');
+});

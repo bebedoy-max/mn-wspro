@@ -205,6 +205,11 @@ class Api(private val prefs: Prefs) {
         }
     }
 
+    /** STOP sebelum pesan terkirim: kembalikan nomor ke antrean. */
+    suspend fun release(taskId: Long) {
+        request("POST", "/tasks/$taskId/release")
+    }
+
     /** Pesan sendiri yang masih centang 1, untuk dicek ulang di sela jeda kirim: (id, nomor). */
     suspend fun recheck(limit: Int = 2): List<Pair<Long, String>> {
         val items = request("GET", "/tasks/recheck?limit=$limit").optJSONArray("items") ?: return emptyList()

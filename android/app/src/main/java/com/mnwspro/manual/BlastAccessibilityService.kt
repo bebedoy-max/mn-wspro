@@ -50,6 +50,10 @@ class BlastAccessibilityService : AccessibilityService() {
     private lateinit var api: Api
     private var wakeLock: PowerManager.WakeLock? = null
 
+    /** Tugas yang sedang dikerjakan; dilepas ke antrean bila STOP sebelum tombol Kirim ditekan. */
+    @Volatile private var currentTaskId: Long? = null
+    @Volatile private var currentClicked = false
+
     private val stopReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             stopBlast()
@@ -214,6 +218,13 @@ class BlastAccessibilityService : AccessibilityService() {
                 }
             }
         } catch (e: CancellationException) {
+            val pending = currentTaskId
+            if (pending != null && !currentClicked) {
+                withContext(NonCancellable) {
+                    runCatching { api.release(pending) }
+                    Engine.status("Nomor yang belum terkirim dikembalikan ke antrean")
+                }
+            }
             Engine.status("Blast dihentikan")
         } catch (e: Exception) {
             Engine.notice("Blast berhenti karena galat: ${e.message}")
@@ -234,6 +245,15 @@ class BlastAccessibilityService : AccessibilityService() {
     private enum class Outcome { SENT, UNCONFIRMED, FAILED, INVALID, NO_WHATSAPP, BLOCKED }
 
     private suspend fun sendOne(task: Task, me: Me): Outcome {
+        currentTaskId = task.id
+        currentClicked = false
+        // Tidak memakai finally: saat STOP (pembatalan), id tugas masih dibutuhkan runLoop untuk melepasnya.
+        val outcome = sendOneInner(task, me)
+        currentTaskId = null
+        return outcome
+    }
+
+    private suspend fun sendOneInner(task: Task, me: Me): Outcome {
         val pkg = prefs.waPackage
         val screen = WaScreen(pkg)
         Engine.status("[${task.campaignName}] membuka chat ${task.phone}")
@@ -321,6 +341,7 @@ class BlastAccessibilityService : AccessibilityService() {
             delay(Random.nextLong(500, 1500)) // jeda kecil seperti manusia
             if (screen.click(send)) {
                 clicked = true
+                currentClicked = true
                 break
             }
         }

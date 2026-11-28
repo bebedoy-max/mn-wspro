@@ -101,6 +101,30 @@ export function roundCandidate(a, s) {
     and not exists (select 1 from reward_ledger rl where rl.target_id = ${a}.id and rl.kind = 'message')`;
 }
 
+/** Kembalikan klaim kedaluwarsa (aplikasi tertutup / mati tanpa melapor) ke antrean. */
+export async function releaseExpiredClaims(s = null) {
+  s = s || await getSettings();
+  const { rowCount } = await pool.query(
+    `update targets set status = 'pending', claimed_by = null, claimed_at = null
+     where status = 'claimed' and claimed_at < now() - make_interval(secs => $1::int)`,
+    [s.claim_timeout_sec],
+  );
+  return rowCount;
+}
+
+/**
+ * Worker menekan STOP sebelum pesan terkirim: nomor langsung kembali ke antrean
+ * (percobaan tidak dihitung). Hanya untuk tugas yang masih diklaim worker ini.
+ */
+export async function releaseTask(userId, targetId) {
+  const { rowCount } = await pool.query(
+    `update targets set status = 'pending', claimed_by = null, claimed_at = null, attempts = greatest(attempts - 1, 0)
+     where id = $1 and claimed_by = $2 and status = 'claimed'`,
+    [targetId, userId],
+  );
+  return rowCount > 0;
+}
+
 /** Kolom statistik ronde per kampanye (alias tabel targets = a). */
 export function roundStatsSql(a, s) {
   const notEnough = { sent: "''", delivered: "'sent'", read: "'sent', 'delivered'" }[s.reward_on] || "''";
