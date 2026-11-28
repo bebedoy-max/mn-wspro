@@ -112,6 +112,7 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
     vals.push(b.send_image === true || b.send_image === 'true');
     sets.push(`send_image = $${vals.length}`);
   }
+  if (sets.length) sets.push('wa_issue = null', 'wa_issue_at = null'); // pengaturan WhatsApp diubah -> boleh mencoba lagi
   if (sets.length) await pool.query(`update users set ${sets.join(', ')} where id = $1`, vals);
   const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
   res.json(rows[0]);

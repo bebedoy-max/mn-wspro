@@ -193,6 +193,13 @@ class BlastAccessibilityService : AccessibilityService() {
                             Engine.notice("Aplikasi WhatsApp tidak ditemukan. Blast dihentikan.")
                             break
                         }
+                        if (outcome == Outcome.WA_NOT_READY) {
+                            Engine.notice(
+                                "WhatsApp yang dipilih belum terdaftar / belum login di HP ini. Kalau kamu memakai " +
+                                    "WhatsApp Business, pilih \"WA Business\" di menu WhatsApp lalu START lagi.",
+                            )
+                            break
+                        }
                         if (outcome == Outcome.BLOCKED) {
                             Engine.notice(
                                 "Akun WhatsApp kamu sepertinya dibatasi/diblokir atau keluar (logout). " +
@@ -242,7 +249,7 @@ class BlastAccessibilityService : AccessibilityService() {
         }
     }
 
-    private enum class Outcome { SENT, UNCONFIRMED, FAILED, INVALID, NO_WHATSAPP, BLOCKED }
+    private enum class Outcome { SENT, UNCONFIRMED, FAILED, INVALID, NO_WHATSAPP, BLOCKED, WA_NOT_READY }
 
     private suspend fun sendOne(task: Task, me: Me): Outcome {
         currentTaskId = task.id
@@ -287,6 +294,10 @@ class BlastAccessibilityService : AccessibilityService() {
                         return Outcome.FAILED
                     }
                     else -> {
+                        if (r.startsWith(SELF_PREFIX)) {
+                            runCatching { api.release(task.id) }
+                            return Outcome.WA_NOT_READY
+                        }
                         if (r.startsWith(BLOCKED_PREFIX)) {
                             report(task, "failed", "WhatsApp dibatasi / logout")
                             return Outcome.BLOCKED
@@ -325,6 +336,11 @@ class BlastAccessibilityService : AccessibilityService() {
                     invalidText = err
                     screen.dismissDialog(root)
                     break
+                }
+                if (screen.findEntry(root) == null && screen.findSelfIssueText(root) != null) {
+                    screen.dismissDialog(root)
+                    runCatching { api.release(task.id) }
+                    return Outcome.WA_NOT_READY
                 }
                 if (screen.findEntry(root) == null && screen.findBlockedText(root) != null) {
                     report(task, "failed", "WhatsApp dibatasi / logout")
@@ -494,7 +510,10 @@ class BlastAccessibilityService : AccessibilityService() {
         while (SystemClock.elapsedRealtime() < deadline) {
             delay(700)
             val root = waRoot(pkg) ?: continue
-            if (screen.findEntry(root) == null) screen.findBlockedText(root)?.let { return BLOCKED_PREFIX + it }
+            if (screen.findEntry(root) == null) {
+                screen.findSelfIssueText(root)?.let { screen.dismissDialog(root); return SELF_PREFIX + it }
+                screen.findBlockedText(root)?.let { return BLOCKED_PREFIX + it }
+            }
             screen.findInvalidNumberText(root)?.let { err ->
                 screen.dismissDialog(root)
                 return err
@@ -523,6 +542,11 @@ class BlastAccessibilityService : AccessibilityService() {
                 val root = waRoot(pkg) ?: continue
                 val entry = screen.findEntry(root)
                 if (entry == null) {
+                    if (screen.findSelfIssueText(root) != null) {
+                        screen.dismissDialog(root)
+                        result = "WhatsApp yang dipilih belum terdaftar / belum login di HP ini. Pakai WA Business? Pilih \"WA Business\"."
+                        break
+                    }
                     if (screen.findBlockedText(root) != null) {
                         result = "Akun WhatsApp di HP ini dibatasi/diblokir atau belum login."
                         break
@@ -673,6 +697,7 @@ class BlastAccessibilityService : AccessibilityService() {
         private const val RECHECK_MIN_LEFT_MS = 8_000L
         private const val MAX_FAILED_STREAK = 3
         private const val BLOCKED_PREFIX = "BLOCKED:"
+        private const val SELF_PREFIX = "SELF:"
         private const val MEDIA_DIR = "media"
         private const val CHANNEL = "blast"
         private const val NOTIF_ID = 7

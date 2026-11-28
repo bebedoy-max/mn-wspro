@@ -27,12 +27,18 @@ export async function claimTask(userId) {
   const s = await getSettings();
   return tx(async (c) => {
     const { rows: urows } = await c.query(
-      `select id, active, send_image, send_speed, extract(epoch from (now() - last_claim_at))::float as since
+      `select id, active, send_image, send_speed, wa_issue,
+         wa_issue_at > now() - make_interval(mins => ${WA_ISSUE_HOLD_MIN}) as wa_hold,
+         extract(epoch from (now() - last_claim_at))::float as since
        from users where id = $1 for update`,
       [userId],
     );
     const u = urows[0];
     if (!u || !u.active) throw new HttpError(403, 'Akun nonaktif');
+    if (u.wa_hold) {
+      throw new HttpError(403, 'WhatsApp di HP kamu belum terdaftar / belum login di aplikasi yang dipilih. '
+        + 'Kalau kamu memakai WhatsApp Business, pilih "WA Business" di menu WhatsApp, lalu START lagi.');
+    }
 
     // Tugas yang belum dilaporkan (misal aplikasi tertutup) dilanjutkan, bukan diganti baru.
     // Harga per pesan global (Pengaturan > Reward & Penarikan).
@@ -198,6 +204,10 @@ export async function recheckTasks(userId, limit = 2) {
   return rows;
 }
 
+/** Pesan WhatsApp tentang akun WhatsApp worker sendiri (bukan nomor tujuan). */
+export const SELF_WA_ISSUE = /nomor telepon anda|your phone number|aplikasi whatsapp business|with whatsapp business|whatsapp business app/i;
+export const WA_ISSUE_HOLD_MIN = 5;
+
 /**
  * Catat hasil kirim dari aplikasi.
  *   sent/delivered/read : centang 1 / 2 / biru (hanya naik, tidak pernah turun)
@@ -209,6 +219,13 @@ export async function recheckTasks(userId, limit = 2) {
 export async function reportTask(userId, targetId, status, reason) {
   if (!REPORT_STATUSES.includes(status)) throw new HttpError(400, 'Status tidak dikenal');
   const s = await getSettings();
+  // Aplikasi lama salah membaca "Nomor telepon Anda tidak terdaftar di WhatsApp Messenger" sebagai nomor
+  // tujuan tidak terdaftar. Itu masalah WhatsApp worker: kembalikan nomor ke antrean & tahan klaim sebentar.
+  if ((status === 'invalid' || status === 'failed') && reason && SELF_WA_ISSUE.test(String(reason))) {
+    await releaseTask(userId, targetId);
+    await pool.query('update users set wa_issue = $2, wa_issue_at = now() where id = $1', [userId, String(reason).slice(0, 200)]);
+    return { status: 'pending', rewarded: 0, stop: true };
+  }
   return tx(async (c) => {
     const { rows } = await c.query(
       `select t.id, t.status, t.claimed_by, t.attempts, t.campaign_id, t.with_image

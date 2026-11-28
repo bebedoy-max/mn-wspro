@@ -60,13 +60,26 @@ class WaScreen(private val pkg: String) {
         return found
     }
 
-    /** Pesan galat WhatsApp: nomor tidak valid / tidak terdaftar. */
+    /**
+     * Dialog tentang akun WhatsApp di HP ini sendiri, mis. "Nomor telepon Anda tidak terdaftar di WhatsApp
+     * Messenger. Anda bisa membuka tautan dengan aplikasi WhatsApp Business." (aplikasi yang dipilih salah).
+     */
+    fun findSelfIssueText(root: AccessibilityNodeInfo): String? {
+        var found: String? = null
+        walk(root) { n ->
+            val t = n.text?.toString() ?: return@walk true
+            if (SELF_ISSUE_WORDS.any { t.lowercase().contains(it) }) { found = t; false } else true
+        }
+        return found
+    }
+
+    /** Pesan galat WhatsApp: nomor tujuan tidak valid / tidak terdaftar. */
     fun findInvalidNumberText(root: AccessibilityNodeInfo): String? {
         var found: String? = null
         walk(root) { n ->
             val t = n.text?.toString() ?: return@walk true
             val low = t.lowercase()
-            if (INVALID_WORDS.any { low.contains(it) }) {
+            if (SELF_ISSUE_WORDS.none { low.contains(it) } && INVALID_WORDS.any { low.contains(it) }) {
                 found = t
                 false
             } else {
@@ -142,6 +155,10 @@ class WaScreen(private val pkg: String) {
     companion object {
         private val SEND_WORDS = setOf("send", "kirim", "enviar", "envoyer", "senden", "भेजें")
         private val OK_WORDS = setOf("ok", "oke", "baik", "aceptar")
+        private val SELF_ISSUE_WORDS = listOf(
+            "nomor telepon anda", "your phone number", "aplikasi whatsapp business", "with whatsapp business",
+            "whatsapp business app", "tu número de teléfono", "seu número de telefone",
+        )
         private val PICKER_WORDS = listOf("send to", "kirim ke", "enviar a", "envoyer à")
         private val SELF_WORDS = listOf(
             "(you)", "(anda)", "(kamu)", "message yourself", "kirim pesan ke diri sendiri", "pesan ke diri sendiri",

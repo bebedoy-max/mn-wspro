@@ -654,3 +654,22 @@ test('STOP sebelum terkirim: tugas kembali ke antrean; klaim kedaluwarsa dilepas
   assert.ok(await releaseExpiredClaims() >= 1);
   assert.equal((await pool.query('select status from targets where id = $1', [t2.id])).rows[0].status, 'pending');
 });
+
+test('"Nomor telepon Anda tidak terdaftar" = masalah WhatsApp worker: nomor diantre ulang, klaim ditahan', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'WA worker', message: 'Halo', targets: '081244400001' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  const tok = (await call('POST', '/api/auth/register', { username: 'waissue', password: 'rahasia1' })).body.token;
+  const t = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+  const r = (await call('POST', `/api/tasks/${t.id}/report`, { status: 'invalid', reason: 'Nomor telepon Anda tidak terdaftar di WhatsApp Messenger. Anda bisa membuka tautan dengan aplikasi WhatsApp Business.' }, tok)).body;
+  assert.equal(r.stop, true);
+  assert.equal((await pool.query('select status from targets where id = $1', [t.id])).rows[0].status, 'pending');
+  await pool.query('update users set last_claim_at = null');
+  const blocked = await call('POST', '/api/tasks/claim', null, tok);
+  assert.equal(blocked.status, 403);
+  assert.match(blocked.body.error, /WA Business/);
+  // Ganti pilihan WhatsApp -> boleh mencoba lagi.
+  await call('PUT', '/api/me/wa', { active: 'business' }, tok);
+  assert.ok((await call('POST', '/api/tasks/claim', null, tok)).body.task);
+});
