@@ -197,6 +197,26 @@ export function avatar(name) {
   return `<span class="avatar" style="--h:${h}">${esc(initials)}</span>`;
 }
 
+// ---------- Tabel jadi kartu di HP ----------
+// Setiap <td> diberi data-label dari judul kolomnya; CSS mobile menampilkannya sebagai kartu.
+function labelTables() {
+  document.querySelectorAll('table.tbl').forEach((t) => {
+    const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    if (!heads.length) return;
+    t.querySelectorAll('tbody tr').forEach((tr) => {
+      [...tr.children].forEach((td, i) => { if (!td.hasAttribute('data-label')) td.setAttribute('data-label', td.colSpan > 1 ? '' : (heads[i] || '')); });
+    });
+  });
+}
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; labelTables(); });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+}
+
 // ---------- Toast & salin ----------
 export function toast(msg, tone = 'ok') {
   let box = $('#toasts');
