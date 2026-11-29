@@ -184,11 +184,10 @@ input.switch[type=checkbox]:disabled { opacity: .5; }
 
 /* Logo kanan atas sejajar judul halaman (bar atas dihapus). */
 #shell { position: relative; }
-.app-top { min-height: calc(30px + env(safe-area-inset-top)); padding: 0; }
-.page-logo { position: absolute; top: calc(46px + env(safe-area-inset-top)); right: max(16px, calc((100% - 640px) / 2 + 14px)); z-index: 5; display: block; }
-.page-logo img { height: 34px; width: auto; display: block; }
+.page-logo { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: max(16px, calc((100% - 640px) / 2 + 14px)); z-index: 5; display: block; }
+.page-logo img { height: 52px; width: auto; display: block; }
 .app-main { padding-top: 18px; }
-.page-title, .hello { padding-right: 120px; min-height: 40px; }
+.page-title, .hello { padding-right: 132px; min-height: 52px; }
 /* Ikon Pengaturan di slot tengah menu bawah, di bawah tombol START. */
 .app-start { bottom: calc(36px + env(safe-area-inset-bottom)); }
 .app-nav a.nav-gear { justify-content: flex-end; padding: 0 0 2px; }

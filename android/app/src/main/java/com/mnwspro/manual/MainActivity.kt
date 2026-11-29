@@ -11,7 +11,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.FrameLayout
+import android.view.View
+import android.widget.LinearLayout
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -43,6 +44,10 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#0a2623"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            // Tanpa zoom: zoom tak sengaja membuat elemen tetap (menu bawah) tampak ikut tergulir.
+            settings.setSupportZoom(false)
+            settings.builtInZoomControls = false
+            settings.displayZoomControls = false
             settings.userAgentString = "${settings.userAgentString} AproBCApp/${BuildConfig.VERSION_NAME}"
             addJavascriptInterface(WebBridge(this@MainActivity, prefs), "WSProNative")
             webChromeClient = WebChromeClient()
@@ -60,20 +65,28 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        // WebView dibungkus FrameLayout: padding pada WebView sendiri tidak menggeser isi halaman
-        // (konten tetap tergambar di bawah status bar), jadi jaraknya dipasang di pembungkus.
-        val root = FrameLayout(this).apply {
+        // Tata letak: [area status bar berwarna hijau] [WebView] [area navigasi HP].
+        // Area atas/bawah adalah view terpisah (bukan padding), sehingga tinggi WebView pas dengan layar
+        // dan menu bawah halaman (position: fixed) selalu tetap di tempatnya saat digulir.
+        val topBar = View(this).apply { setBackgroundColor(Color.parseColor("#0f4c47")) }
+        val bottomBar = View(this).apply { setBackgroundColor(Color.parseColor("#0f2f2b")) }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#0a2623"))
-            addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            addView(topBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0))
+            addView(web, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(bottomBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0))
         }
         setContentView(root)
-        // Android 15 (targetSdk 35) selalu edge-to-edge: beri jarak sebesar status bar, navigasi, dan keyboard
-        // agar isi halaman tidak tertutup. Diterapkan sama di semua versi Android.
+        // Android 15 (targetSdk 35) selalu edge-to-edge; diterapkan sama di semua versi Android.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, root).isAppearanceLightStatusBars = false
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, 0, bars.right, 0)
+            topBar.layoutParams = topBar.layoutParams.apply { height = bars.top }
+            bottomBar.layoutParams = bottomBar.layoutParams.apply { height = maxOf(bars.bottom, ime.bottom) }
             WindowInsetsCompat.CONSUMED
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
