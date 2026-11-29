@@ -14,7 +14,7 @@ export default async function settings(el) {
   el.innerHTML = `<div class="page-title"><h1>Pengaturan</h1><p>Akun dan aplikasi APRO BC.</p></div>
     <section class="panel"><div class="panel-body">
       <div class="profile">${'<span class="avatar big">' + esc(u.username.slice(0, 2).toUpperCase()) + '</span>'}
-        <div><b>${esc(u.username)}</b><span>WORKER'S · bergabung ${date(u.created_at)}</span><span>Kode referal: <b class="mono">${esc(u.referral_code || '-')}</b></span></div></div>
+        <div><b>${esc(u.username)}</b><span>Bergabung ${date(u.created_at)}</span><span>Kode referal: <b class="mono">${esc(u.referral_code || '-')}</b></span></div></div>
     </div></section>
 
     ${hasUpdate ? `<section class="panel update-panel"><div class="panel-body">

@@ -15,7 +15,7 @@ export default async function home(el) {
 
   el.innerHTML = `
     ${hasUpdate ? `<a class="app-update" href="#/settings">${icon('download')}<div><b>Update ${esc(rel.version_name)} tersedia</b><span>Ketuk untuk memasang (tanpa uninstall)</span></div>${icon('chevron')}</a>` : ''}
-    <div class="hello"><div><span class="muted">Selamat datang,</span><h1>${esc(u.username)}</h1></div>${badge('blaster', "WORKER'S")}</div>
+    <div class="hello"><div><span class="muted">Selamat datang,</span><h1>${esc(u.username)}</h1></div></div>
 
     <section class="hero-card">
       <span class="hero-label">Total saldo tersedia</span>

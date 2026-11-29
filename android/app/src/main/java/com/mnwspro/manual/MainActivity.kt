@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.FrameLayout
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -59,12 +60,18 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        setContentView(web)
+        // WebView dibungkus FrameLayout: padding pada WebView sendiri tidak menggeser isi halaman
+        // (konten tetap tergambar di bawah status bar), jadi jaraknya dipasang di pembungkus.
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#0a2623"))
+            addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        setContentView(root)
         // Android 15 (targetSdk 35) selalu edge-to-edge: beri jarak sebesar status bar, navigasi, dan keyboard
         // agar isi halaman tidak tertutup. Diterapkan sama di semua versi Android.
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, web).isAppearanceLightStatusBars = false
-        ViewCompat.setOnApplyWindowInsetsListener(web) { v, insets ->
+        WindowInsetsControllerCompat(window, root).isAppearanceLightStatusBars = false
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             WindowInsetsCompat.CONSUMED

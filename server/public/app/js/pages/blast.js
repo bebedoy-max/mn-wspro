@@ -2,6 +2,14 @@
 import { $, api, esc, icon, num, rp, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from '../bridge.js';
 import { countryPicker, isoFromPhone } from '/admin/js/country-picker.js';
+import { countryByIso } from '/admin/js/countries.js';
+
+/** Nomor tanpa kode negara (kode negara sudah tampil di pemilih), mis. 6285770... -> 85770... */
+const localPart = (phone) => {
+  const iso = isoFromPhone(phone);
+  const dial = iso ? countryByIso(iso).dial : '';
+  return phone && dial && phone.startsWith(dial) ? phone.slice(dial.length) : (phone || '');
+};
 import { refreshMe, store, toggleBlast } from '../app.js';
 
 export default async function blast(el) {
@@ -47,8 +55,8 @@ export default async function blast(el) {
                 : '<span class="warn">Wajib diverifikasi sebelum START.</span> Pilih kode negara, isi nomor WhatsApp kamu sendiri, lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat "Anda"). Tidak ada pesan yang dikirim.';
             return `<div class="panel-body wa-num">
               <label>Nomor ${biz ? 'WA Business' : 'WhatsApp'} di HP ini
-                <div class="wa-num-row"><div id="waCountry"></div><input id="waNum" inputmode="tel" autocomplete="tel" placeholder="Nomor WhatsApp" value="${esc(cur || '')}" ${st.running || busy ? 'disabled' : ''}>
-                <button type="button" class="sm" data-act="savenum" ${st.running || busy ? 'disabled' : ''}>${ok ? 'Verifikasi ulang' : 'Verifikasi'}</button></div></label>
+                <div class="wa-num-row"><div id="waCountry"></div><input id="waNum" inputmode="tel" autocomplete="tel" placeholder="Nomor WhatsApp" value="${esc(localPart(cur))}" ${st.running || busy ? 'disabled' : ''}>
+                <button type="button" class="sm" data-act="savenum" ${st.running || busy ? 'disabled' : ''}>Verifikasi</button></div></label>
               <p class="hint">${msg}</p></div>`;
           })()}
         </section>
