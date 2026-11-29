@@ -22,7 +22,7 @@ export default async function blast(el) {
     const me = store.me;
     const u = me.user;
     const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone, u.send_image,
-      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, u.send_speed]);
+      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, u.send_speed, u.typing_effect]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -65,6 +65,15 @@ export default async function blast(el) {
                 `<option value="${k}" ${(u.send_speed || 'aman') === k ? 'selected' : ''}>${esc(v.label)} (${v.min}–${v.max} detik)</option>`).join('')}</select></label>
             <p class="hint">Jeda acak antar pesan. Makin lambat makin aman untuk akun WhatsApp kamu.</p>
           </div>
+          ${(() => {
+            const ok = u.send_speed === 'aman_banget' && u.send_image === false;
+            return `<div class="panel-body typing-pick ${ok ? '' : 'off'}">
+              <label class="switch-row"><div><b>Efek Mengetik</b>
+                <span>${ok ? 'Pesan diketik huruf demi huruf di WhatsApp, bukan ditempel sekaligus. Penerima melihat "sedang mengetik…".'
+                  : 'Hanya bisa dinyalakan dengan kecepatan <b>Aman Banget (40–60 detik)</b> dan <b>Tanpa gambar</b>.'}</span></div>
+                <input type="checkbox" class="switch" data-act="typing" ${ok && u.typing_effect ? 'checked' : ''} ${!ok || st.running ? 'disabled' : ''}></label>
+            </div>`;
+          })()}
         </section>
 
         <section class="panel">
@@ -96,9 +105,15 @@ export default async function blast(el) {
   }
 
   el.addEventListener('change', (e) => {
+    if (e.target.dataset?.act === 'typing') {
+      api('PUT', '/me/wa', { typing_effect: e.target.checked })
+        .then((r) => { Object.assign(store.me.user, r); toast(r.typing_effect ? 'Efek Mengetik aktif' : 'Efek Mengetik mati'); refreshMe().catch(() => {}); })
+        .catch((ex) => toast(ex.message, 'bad'));
+      return;
+    }
     if (e.target.id === 'speedSel') {
       api('PUT', '/me/wa', { send_speed: e.target.value })
-        .then((r) => { Object.assign(store.me.user, r); toast('Kecepatan kirim tersimpan'); refreshMe().catch(() => {}); })
+        .then((r) => { Object.assign(store.me.user, r); toast('Kecepatan kirim tersimpan'); lastSig = ''; render(); refreshMe().catch(() => {}); })
         .catch((ex) => toast(ex.message, 'bad'));
       return;
     }
@@ -106,12 +121,12 @@ export default async function blast(el) {
   });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act],[data-pkg],[data-img]');
-    if (b?.dataset.act === 'autooff') return;
+    if (b?.dataset.act === 'autooff' || b?.dataset.act === 'typing') return;
     if (!b) return;
     e.preventDefault();
     if (b.dataset.img) {
       api('PUT', '/me/wa', { send_image: b.dataset.img === 'true' })
-        .then((r) => { Object.assign(store.me.user, r); lastSig = ''; render(); })
+        .then((r) => { Object.assign(store.me.user, r); lastSig = ''; render(); refreshMe().catch(() => {}); })
         .catch((ex) => toast(ex.message, 'bad'));
       return;
     }

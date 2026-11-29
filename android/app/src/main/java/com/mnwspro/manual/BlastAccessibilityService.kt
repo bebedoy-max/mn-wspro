@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
@@ -280,7 +281,8 @@ class BlastAccessibilityService : AccessibilityService() {
         }
 
         try {
-            if (image != null) {
+            val typed = image == null && me.typingEffect
+            if (image != null || typed) {
                 // Nomor yang belum tersimpan di kontak: WhatsApp mengabaikan nomor tujuan pada
                 // berbagi gambar dan membuka layar "Send to...". Buka chat nomor itu dulu lewat link
                 // (WhatsApp memeriksa & mengenali nomornya), baru gambar dibagikan ke chat tersebut.
@@ -309,7 +311,14 @@ class BlastAccessibilityService : AccessibilityService() {
                     }
                 }
                 delay(Random.nextLong(600, 1200))
-                openImageChat(pkg, task, image)
+                if (image != null) {
+                    openImageChat(pkg, task, image)
+                } else if (!typeMessage(pkg, screen, task.message)) {
+                    Engine.status("${task.phone}: gagal mengetik pesan")
+                    Engine.update { it.copy(failed = it.failed + 1) }
+                    report(task, "failed", "Gagal mengetik pesan")
+                    return Outcome.FAILED
+                }
             } else {
                 openChat(pkg, task)
             }
@@ -502,6 +511,43 @@ class BlastAccessibilityService : AccessibilityService() {
             )
         }
         startActivity(intent)
+    }
+
+    /**
+     * Efek mengetik: isi kolom ketik WhatsApp huruf demi huruf (bukan tempel sekaligus), dengan jeda acak
+     * antar huruf dan jeda lebih lama setelah tanda baca / baris baru. Penerima melihat "sedang mengetik".
+     */
+    private suspend fun typeMessage(pkg: String, screen: WaScreen, message: String): Boolean {
+        Engine.status("Mengetik pesan (${message.length} karakter)")
+        var entry = waRoot(pkg)?.let { screen.findEntry(it) } ?: return false
+        entry.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        delay(Random.nextLong(400, 900))
+        val typed = StringBuilder()
+        var i = 0
+        while (i < message.length) {
+            val cp = message.codePointAt(i)
+            val ch = String(Character.toChars(cp))
+            i += Character.charCount(cp)
+            typed.append(ch)
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, typed.toString())
+            }
+            if (!entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+                // Node lama tidak berlaku lagi (layar dirender ulang): cari ulang kolom ketik.
+                entry = waRoot(pkg)?.let { screen.findEntry(it) } ?: return false
+                if (!entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false
+            }
+            delay(
+                when {
+                    ch == "\n" -> Random.nextLong(350, 800)
+                    ch in listOf(".", ",", "!", "?", ":") -> Random.nextLong(220, 600)
+                    ch == " " && Random.nextInt(5) == 0 -> Random.nextLong(150, 420)
+                    else -> Random.nextLong(55, 170)
+                },
+            )
+        }
+        delay(Random.nextLong(500, 1200))
+        return true
     }
 
     /** Tunggu layar chat terbuka: "ok", teks galat nomor tidak terdaftar, atau null bila habis waktu. */

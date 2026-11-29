@@ -165,3 +165,14 @@ body.app { background: var(--bg); }
 .speed-pick { border-top: 1px dashed var(--line-soft); padding-top: 12px; }
 .speed-pick select { margin-top: 6px; font-size: 16px; }
 .speed-pick .hint { margin: 6px 0 0; }
+
+.typing-pick { border-top: 1px dashed var(--line-soft); }
+.typing-pick.off { opacity: .6; }
+.switch-row { display: flex; align-items: center; gap: 14px; margin: 0; }
+.switch-row > div { color: var(--text); flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.switch-row span { font-size: 12.5px; color: var(--muted); }
+input.switch[type=checkbox] { appearance: none; padding: 0; min-width: 48px; max-width: 48px; box-shadow: none; cursor: pointer; -webkit-appearance: none; flex: 0 0 auto; width: 48px; height: 28px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); position: relative; transition: background .2s; margin: 0; }
+input.switch[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
+input.switch[type=checkbox]:checked { background: var(--brand); border-color: var(--brand); }
+input.switch[type=checkbox]:checked::after { transform: translateX(20px); background: var(--brand-ink); }
+input.switch[type=checkbox]:disabled { opacity: .5; }

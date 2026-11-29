@@ -39,6 +39,8 @@ data class Me(
     val rewardOn: String,
     val minWithdraw: Double,
     val maxUnconfirmedStreak: Int,
+    /** Ketik pesan huruf demi huruf (Aman Banget + Tanpa gambar, dipilih worker). */
+    val typingEffect: Boolean = false,
     val payoutAccount: PayoutAccount?,
     val appRelease: AppRelease?,
 )
@@ -139,6 +141,7 @@ class Api(private val prefs: Prefs) {
             rewardOn = s.optString("reward_on", "sent"),
             minWithdraw = s.optDouble("min_withdraw", 0.0),
             maxUnconfirmedStreak = s.optInt("max_unconfirmed_streak", 5),
+            typingEffect = s.optBoolean("typing_effect", false),
             payoutAccount = r.optJSONObject("payout_account")?.let(::parseAccount),
             appRelease = r.optJSONObject("app_release")?.let(::parseRelease),
         )

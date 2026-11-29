@@ -725,3 +725,13 @@ test('proses penarikan: satu admin mengunci, admin lain tidak bisa membayar bers
   assert.equal(ok.status, 200);
   assert.equal(ok.body.withdrawal.claimed_by, null);
 });
+
+test('efek mengetik: hanya aktif untuk Aman Banget + Tanpa gambar', { skip }, async () => {
+  const tok = (await call('POST', '/api/auth/register', { username: 'pengetik', password: 'rahasia1' })).body.token;
+  await call('PUT', '/api/me/wa', { typing_effect: true }, tok);
+  assert.equal((await call('GET', '/api/me', null, tok)).body.settings.typing_effect, false); // Aman + pakai gambar
+  await call('PUT', '/api/me/wa', { send_speed: 'aman_banget', send_image: false }, tok);
+  assert.equal((await call('GET', '/api/me', null, tok)).body.settings.typing_effect, true);
+  await call('PUT', '/api/me/wa', { send_speed: 'barbar' }, tok);
+  assert.equal((await call('GET', '/api/me', null, tok)).body.settings.typing_effect, false);
+});

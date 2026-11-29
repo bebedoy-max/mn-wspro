@@ -63,7 +63,7 @@ appRouter.get('/me', wrap(async (req, res) => {
     getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), getAccount(req.user.id), latestRelease(),
   ]);
   const { rows: extra } = await pool.query(
-    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
+    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
        (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
        (select count(*) from targets t join campaigns c on c.id = t.campaign_id
           where c.status = 'running' and t.status = 'pending') as queue_running,
@@ -75,10 +75,17 @@ appRouter.get('/me', wrap(async (req, res) => {
   const sp = speedOf(extra[0]?.send_speed);
   res.json({
     user: { ...req.user, ...extra[0] }, ...balance, today, payout_account: payoutAccount,
-    settings: { ...publicSettings(s), delay_min: sp.min, delay_max: sp.max, speeds: SPEEDS },
+    settings: {
+      ...publicSettings(s), delay_min: sp.min, delay_max: sp.max, speeds: SPEEDS,
+      // Dibaca APK: ketik pesan huruf demi huruf (hanya Aman Banget + Tanpa gambar).
+      typing_effect: typingAllowed(extra[0]) && extra[0].typing_effect === true,
+    },
     app_release: publicRelease(release),
   });
 }));
+
+/** Efek mengetik hanya untuk kecepatan Aman Banget dan mode Tanpa gambar. */
+const typingAllowed = (u) => !!u && u.send_speed === 'aman_banget' && u.send_image === false;
 
 // Nomor WhatsApp di HP blaster (WhatsApp biasa / Business) dan aplikasi yang sedang dipakai blast.
 appRouter.put('/me/wa', wrap(async (req, res) => {
@@ -108,13 +115,17 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
     vals.push(b.send_speed);
     sets.push(`send_speed = $${vals.length}`);
   }
+  if (b.typing_effect !== undefined) {
+    vals.push(b.typing_effect === true || b.typing_effect === 'true');
+    sets.push(`typing_effect = $${vals.length}`);
+  }
   if (b.send_image !== undefined) {
     vals.push(b.send_image === true || b.send_image === 'true');
     sets.push(`send_image = $${vals.length}`);
   }
   if (sets.length) sets.push('wa_issue = null', 'wa_issue_at = null'); // pengaturan WhatsApp diubah -> boleh mencoba lagi
   if (sets.length) await pool.query(`update users set ${sets.join(', ')} where id = $1`, vals);
-  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
+  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, typing_effect, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
   res.json(rows[0]);
 }));
 
