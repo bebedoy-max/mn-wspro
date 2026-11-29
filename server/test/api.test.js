@@ -735,3 +735,11 @@ test('efek mengetik: hanya aktif untuk Aman Banget + Tanpa gambar', { skip }, as
   await call('PUT', '/api/me/wa', { send_speed: 'barbar' }, tok);
   assert.equal((await call('GET', '/api/me', null, tok)).body.settings.typing_effect, false);
 });
+
+test('nomor WhatsApp worker dengan pemilih kode negara (Laos +856)', { skip }, async () => {
+  const tok = (await call('POST', '/api/auth/register', { username: 'laosworker', password: 'rahasia1' })).body.token;
+  assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '20 5746 2914', country: '856' }, tok)).body.wa_phone, '8562057462914');
+  assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '020 5746 2914', country: '856' }, tok)).body.wa_phone, '8562057462914');
+  assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '+856 20 5746 2914', country: '62' }, tok)).body.wa_phone, '8562057462914');
+  assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '0812 3456 7890', country: '62' }, tok)).body.wa_phone, '6281234567890');
+});

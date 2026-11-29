@@ -588,6 +588,12 @@ class BlastAccessibilityService : AccessibilityService() {
                 val root = waRoot(pkg) ?: continue
                 val entry = screen.findEntry(root)
                 if (entry == null) {
+                    // Nomor tidak valid dicek dulu: biasanya kode negara salah (mis. nomor Laos diberi 62).
+                    if (screen.findInvalidNumberText(root) != null) {
+                        screen.dismissDialog(root)
+                        result = "Nomor +$phone tidak valid / tidak terdaftar di WhatsApp. Periksa kode negara di menu WhatsApp, lalu verifikasi ulang."
+                        break
+                    }
                     if (screen.findSelfIssueText(root) != null) {
                         screen.dismissDialog(root)
                         result = "WhatsApp yang dipilih belum terdaftar / belum login di HP ini. Pakai WA Business? Pilih \"WA Business\"."

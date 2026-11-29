@@ -60,5 +60,7 @@ test('normalizeOwnPhone: nomor WhatsApp worker Indonesia & luar negeri', () => {
   assert.equal(normalizeOwnPhone('+1 (415) 555-0123'), '14155550123');
   assert.equal(normalizeOwnPhone('60123456789'), '60123456789');
   assert.equal(normalizeOwnPhone('0060123456789'), '60123456789');
+  assert.equal(normalizeOwnPhone('8562057462914'), '8562057462914'); // Laos, bukan 62856...
+  assert.equal(normalizeOwnPhone('8613812345678'), '8613812345678'); // Tiongkok
   assert.equal(normalizeOwnPhone('123'), null);
 });

@@ -32,7 +32,9 @@ export function normalizeOwnPhone(raw) {
   if (s.startsWith('+')) { /* sudah internasional */ }
   else if (d.startsWith('00')) d = d.slice(2);
   else if (d.startsWith('0')) d = '62' + d.slice(1);
-  else if (d.startsWith('8') && d.length >= 9 && d.length <= 13) d = '62' + d;
+  // Tanpa 0: hanya nomor pendek (9-11 digit, mis. 812 3456 7890) yang dianggap Indonesia; nomor luar negeri
+  // yang diawali 8 (Laos 856, Tiongkok 86, ...) lebih panjang dan dipakai apa adanya.
+  else if (d.startsWith('8') && d.length >= 9 && d.length <= 11) d = '62' + d;
   if (d.length < 8 || d.length > 15) return null;
   return d;
 }

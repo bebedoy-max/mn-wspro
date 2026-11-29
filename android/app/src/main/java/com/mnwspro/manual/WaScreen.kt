@@ -177,6 +177,8 @@ class WaScreen(private val pkg: String) {
             "invalid", "tidak valid", "isn't on whatsapp", "is not on whatsapp", "not on whatsapp",
             "tidak ada di whatsapp", "tidak terdaftar di whatsapp", "tidak menggunakan whatsapp",
             "no está en whatsapp", "no es válido",
+            "bukan nomor telepon yang valid", "not a valid phone number", "isn't a valid phone number",
+            "is not a valid phone number", "no es un número de teléfono válido", "não é um número de telefone válido",
         )
 
         // Urutan penting: periksa "dibaca" sebelum "terkirim", dst.

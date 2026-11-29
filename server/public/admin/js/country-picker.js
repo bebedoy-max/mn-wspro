@@ -2,9 +2,16 @@
 import { COUNTRIES, countryByIso } from './countries.js';
 import { esc } from './lib.js';
 
-const KEY = 'mnw_target_country';
-const load = () => { try { return localStorage.getItem(KEY) || 'ID'; } catch { return 'ID'; } };
-const save = (iso) => { try { localStorage.setItem(KEY, iso); } catch { /* abaikan */ } };
+const load = (key) => { try { return localStorage.getItem(key) || 'ID'; } catch { return 'ID'; } };
+const save = (key, iso) => { try { localStorage.setItem(key, iso); } catch { /* abaikan */ } };
+
+/** Negara dari nomor internasional (kode terpanjang yang cocok), mis. 8562057462914 -> LA. */
+export function isoFromPhone(phone) {
+  const d = String(phone || '').replace(/\D/g, '');
+  if (!d) return null;
+  const hit = COUNTRIES.filter((c) => d.startsWith(c.dial)).sort((a, b) => b.dial.length - a.dial.length || (a.iso === 'ID' ? -1 : 0))[0];
+  return hit?.iso || null;
+}
 
 /** Rapikan nomor seperti server (src/message.js normalizePhone) untuk contoh hasil. */
 export function normalizeLike(raw, dial) {
@@ -18,8 +25,8 @@ export function normalizeLike(raw, dial) {
 }
 
 /** Pasang pemilih di [host]; mengembalikan { get dial(), get iso() }. onChange dipanggil saat negara berubah. */
-export function countryPicker(host, onChange) {
-  let iso = load();
+export function countryPicker(host, onChange, { key = 'mnw_target_country', initialIso = null } = {}) {
+  let iso = initialIso || load(key);
   host.classList.add('cpick');
   const render = () => {
     const c = countryByIso(iso);
@@ -42,7 +49,7 @@ export function countryPicker(host, onChange) {
       return;
     }
     const it = e.target.closest('.cpick-item');
-    if (it) { iso = it.dataset.iso; save(iso); render(); onChange?.(); }
+    if (it) { iso = it.dataset.iso; save(key, iso); render(); onChange?.(); }
   });
   host.addEventListener('input', (e) => { if (e.target.classList.contains('cpick-search')) list(e.target.value); });
   document.addEventListener('click', (e) => { if (!host.contains(e.target)) host.querySelector('.cpick-pop')?.classList.add('hidden'); });

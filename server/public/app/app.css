@@ -176,3 +176,6 @@ input.switch[type=checkbox]::after { content: ""; position: absolute; top: 3px; 
 input.switch[type=checkbox]:checked { background: var(--brand); border-color: var(--brand); }
 input.switch[type=checkbox]:checked::after { transform: translateX(20px); background: var(--brand-ink); }
 input.switch[type=checkbox]:disabled { opacity: .5; }
+
+.wa-num-row .cpick-btn { height: 100%; padding: 0 10px; }
+.wa-num-row .cpick-pop { width: min(300px, 82vw); }

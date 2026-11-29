@@ -523,3 +523,5 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
   .tbl.m-sends .m-d { grid-area: d; font-size: 12.5px; }
   .tbl.m-sends .m-c { grid-area: c; justify-self: end; }
 }
+/* Panel yang sedang membuka pemilih negara naik ke atas panel lain (kartu kaca membuat stacking context). */
+.panel:has(.cpick-pop:not(.hidden)), dialog .modal-body:has(.cpick-pop:not(.hidden)) { position: relative; z-index: 50; }

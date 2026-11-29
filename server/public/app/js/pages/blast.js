@@ -1,6 +1,7 @@
 // Halaman WhatsApp (pengganti "Perangkat" WS Pro web): WhatsApp di HP ini, izin, START/STOP, status & log langsung.
 import { $, api, esc, icon, num, rp, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from '../bridge.js';
+import { countryPicker, isoFromPhone } from '/admin/js/country-picker.js';
 import { refreshMe, store, toggleBlast } from '../app.js';
 
 export default async function blast(el) {
@@ -17,6 +18,7 @@ export default async function blast(el) {
     <div id="bBody"></div>`;
 
   let lastSig = '';
+  let waCountry = null;
   function render() {
     const st = bridge.state() || {};
     const me = store.me;
@@ -42,10 +44,10 @@ export default async function blast(el) {
             const busy = st.verify?.status === 'running';
             const msg = busy ? `<span class="muted">Memverifikasi... WhatsApp akan terbuka sebentar, jangan sentuh layar.</span>`
               : ok ? `<span class="ok">${icon('check')} Terverifikasi.</span> Dicek ulang otomatis setiap START.`
-                : '<span class="warn">Wajib diverifikasi sebelum START.</span> Isi nomor WhatsApp kamu sendiri (nomor luar negeri: tulis lengkap dengan kode negara, mis. +60 12 345 6789), lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat "Anda"). Tidak ada pesan yang dikirim.';
+                : '<span class="warn">Wajib diverifikasi sebelum START.</span> Pilih kode negara, isi nomor WhatsApp kamu sendiri, lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat "Anda"). Tidak ada pesan yang dikirim.';
             return `<div class="panel-body wa-num">
               <label>Nomor ${biz ? 'WA Business' : 'WhatsApp'} di HP ini
-                <div class="wa-num-row"><input id="waNum" inputmode="tel" autocomplete="tel" placeholder="0812... atau +60 12... (luar negeri)" value="${esc(cur || '')}" ${st.running || busy ? 'disabled' : ''}>
+                <div class="wa-num-row"><div id="waCountry"></div><input id="waNum" inputmode="tel" autocomplete="tel" placeholder="Nomor WhatsApp" value="${esc(cur || '')}" ${st.running || busy ? 'disabled' : ''}>
                 <button type="button" class="sm" data-act="savenum" ${st.running || busy ? 'disabled' : ''}>${ok ? 'Verifikasi ulang' : 'Verifikasi'}</button></div></label>
               <p class="hint">${msg}</p></div>`;
           })()}
@@ -98,6 +100,12 @@ export default async function blast(el) {
         </section>
         <p class="hint">Selama blast: biarkan layar menyala dan HP tidak terkunci, jangan sentuh layar saat WhatsApp terbuka otomatis. Hentikan kapan saja dengan STOP di sini atau di notifikasi.</p>`;
     }
+    if (structural) {
+      // Pemilih kode negara nomor WhatsApp worker (mis. Laos +856): dipasang ulang tiap render struktur.
+      const biz = st.waPackage === 'com.whatsapp.w4b';
+      const cur = biz ? u.wa_business_phone : u.wa_phone;
+      waCountry = countryPicker($('#waCountry'), null, { key: 'mnw_own_country', initialIso: isoFromPhone(cur) });
+    }
     $('#bStatus').textContent = st.countdown > 0 ? `${st.status} · ${st.countdown} dtk` : (st.status || 'Siap');
     $('#bSession').textContent = `Sesi ini: ${num(st.sent)} centang · ${num(st.delivered)} centang 2 · ${num(st.failed)} gagal · ${rp(st.reward)}`;
     const log = (st.log || []).map(esc).join('\n');
@@ -147,7 +155,7 @@ export default async function blast(el) {
     const biz = (bridge.state() || {}).waPackage === 'com.whatsapp.w4b';
     const key = biz ? 'wa_business_phone' : 'wa_phone';
     try {
-      const saved = await api('PUT', '/me/wa', { [key]: $('#waNum').value, active: biz ? 'business' : 'normal' });
+      const saved = await api('PUT', '/me/wa', { [key]: $('#waNum').value, country: waCountry?.dial || '62', active: biz ? 'business' : 'normal' });
       Object.assign(store.me.user, saved);
       const phone = saved[key];
       if (!phone) { toast('Isi nomor WhatsApp dulu', 'bad'); lastSig = ''; render(); return; }
