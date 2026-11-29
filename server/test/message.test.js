@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePhone, parseTargets, renderMessage } from '../src/message.js';
+import { normalizeOwnPhone, normalizePhone, parseTargets, renderMessage } from '../src/message.js';
 import { normalizeSettings } from '../src/settings.js';
 
 test('normalizePhone', () => {
@@ -50,4 +50,15 @@ test('spintax merapikan spasi & mendeteksi placeholder tidak dikenal', async () 
   assert.equal(renderMessage('{Halo | Hai} kak', {}, () => 0), 'Halo kak');
   assert.deepEqual(unknownPlaceholders('{HaloIHai} {nama}, {Pagi|Siang} {kota}', ['kota']), ['{HaloIHai}']);
   assert.deepEqual(unknownPlaceholders('{Halo|Hai} {nama}'), []);
+});
+
+test('normalizeOwnPhone: nomor WhatsApp worker Indonesia & luar negeri', () => {
+  assert.equal(normalizeOwnPhone('0812-3456-7890'), '6281234567890');
+  assert.equal(normalizeOwnPhone('81234567890'), '6281234567890');
+  assert.equal(normalizeOwnPhone('6285137581886'), '6285137581886');
+  assert.equal(normalizeOwnPhone('5511987654321'), '5511987654321');
+  assert.equal(normalizeOwnPhone('+1 (415) 555-0123'), '14155550123');
+  assert.equal(normalizeOwnPhone('60123456789'), '60123456789');
+  assert.equal(normalizeOwnPhone('0060123456789'), '60123456789');
+  assert.equal(normalizeOwnPhone('123'), null);
 });

@@ -21,6 +21,22 @@ export function normalizePhone(raw, defaultCountry = '62') {
   return d;
 }
 
+/**
+ * Nomor WhatsApp milik worker (bisa nomor luar negeri): diawali 0 / 8 = Indonesia, diawali + atau
+ * kode negara lain = dipakai apa adanya. Berbeda dengan nomor target yang memakai kode negara terpilih.
+ */
+export function normalizeOwnPhone(raw) {
+  const s = String(raw ?? '').trim();
+  let d = s.replace(/\D/g, '');
+  if (!d) return null;
+  if (s.startsWith('+')) { /* sudah internasional */ }
+  else if (d.startsWith('00')) d = d.slice(2);
+  else if (d.startsWith('0')) d = '62' + d.slice(1);
+  else if (d.startsWith('8') && d.length >= 9 && d.length <= 13) d = '62' + d;
+  if (d.length < 8 || d.length > 15) return null;
+  return d;
+}
+
 function splitCsvLine(line) {
   return line.split(/[,;\t|]/).map((c) => c.trim().replace(/^"(.*)"$/, '$1'));
 }

@@ -1,5 +1,5 @@
 // API untuk aplikasi Android blaster (dan login admin).
-import { normalizePhone } from '../message.js';
+import { normalizeOwnPhone } from '../message.js';
 import { linkStatus, startLink, withdrawJoinCheck } from '../telegram.js';
 import { Router } from 'express';
 import { pool } from '../db.js';
@@ -90,7 +90,7 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
     if (b[key] === undefined) continue;
     let v = null;
     if (String(b[key] || '').trim()) {
-      v = normalizePhone(b[key], s.default_country);
+      v = normalizeOwnPhone(b[key]);
       if (!v) throw new HttpError(400, 'Nomor WhatsApp tidak valid');
     }
     vals.push(v);

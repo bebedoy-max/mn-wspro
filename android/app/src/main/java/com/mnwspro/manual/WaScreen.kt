@@ -162,7 +162,9 @@ class WaScreen(private val pkg: String) {
         private val PICKER_WORDS = listOf("send to", "kirim ke", "enviar a", "envoyer à")
         private val SELF_WORDS = listOf(
             "(you)", "(anda)", "(kamu)", "message yourself", "kirim pesan ke diri sendiri", "pesan ke diri sendiri",
-            "(tú)", "(você)", "(vous)", "(du)",
+            "(tú)", "(você)", "(vous)", "(du)", "(tu)", "(ikaw)", "(bạn)", "(คุณ)", "(आप)", "(أنت)", "(вы)", "(ты)",
+            "(你)", "(您)", "(あなた)", "(나)", "(sen)", "(siz)", "(jij)", "(ty)",
+            "envie uma mensagem para você mesmo", "envíate un mensaje", "envoyez-vous un message", "hantar mesej kepada diri sendiri",
         )
         private val BLOCKED_WORDS = listOf(
             "banned", "is banned", "account is restricted", "account restricted", "is restricted",

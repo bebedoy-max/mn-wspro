@@ -42,10 +42,10 @@ export default async function blast(el) {
             const busy = st.verify?.status === 'running';
             const msg = busy ? `<span class="muted">Memverifikasi... WhatsApp akan terbuka sebentar, jangan sentuh layar.</span>`
               : ok ? `<span class="ok">${icon('check')} Terverifikasi.</span> Dicek ulang otomatis setiap START.`
-                : '<span class="warn">Wajib diverifikasi sebelum START.</span> Isi nomor WhatsApp kamu sendiri, lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat "Anda"). Tidak ada pesan yang dikirim.';
+                : '<span class="warn">Wajib diverifikasi sebelum START.</span> Isi nomor WhatsApp kamu sendiri (nomor luar negeri: tulis lengkap dengan kode negara, mis. +60 12 345 6789), lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat "Anda"). Tidak ada pesan yang dikirim.';
             return `<div class="panel-body wa-num">
               <label>Nomor ${biz ? 'WA Business' : 'WhatsApp'} di HP ini
-                <div class="wa-num-row"><input id="waNum" inputmode="tel" autocomplete="tel" placeholder="Contoh: 081234567890" value="${esc(cur || '')}" ${st.running || busy ? 'disabled' : ''}>
+                <div class="wa-num-row"><input id="waNum" inputmode="tel" autocomplete="tel" placeholder="0812... atau +60 12... (luar negeri)" value="${esc(cur || '')}" ${st.running || busy ? 'disabled' : ''}>
                 <button type="button" class="sm" data-act="savenum" ${st.running || busy ? 'disabled' : ''}>${ok ? 'Verifikasi ulang' : 'Verifikasi'}</button></div></label>
               <p class="hint">${msg}</p></div>`;
           })()}
