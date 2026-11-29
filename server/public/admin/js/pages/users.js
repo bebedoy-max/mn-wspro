@@ -142,8 +142,8 @@ export async function openUser(id, onChange) {
         </div>
       </div>
       <h4>Pengiriman terakhir</h4>
-      ${d.sends.length ? table(['Waktu', 'Kampanye', 'Nomor blast', 'Nomor tujuan', 'Status', 'Reward'], d.sends.map((x) => `<tr><td>${time(x.at)}</td><td>${esc(x.campaign_name)}</td>
-        <td class="mono">${x.sender_phone ? esc(x.sender_phone) : '<span class="muted">-</span>'}</td><td class="mono">${esc(x.phone)}</td><td>${badge(x.status)}</td><td>${x.reward ? rp(x.reward) : '-'}</td></tr>`)) : empty('Belum pernah mengirim')}
+      ${d.sends.length ? table(['Waktu', 'Kampanye', 'Nomor blast', 'Nomor tujuan', 'Status', 'Reward'], d.sends.map((x) => `<tr><td class="m-t">${time(x.at)}</td><td class="m-hide">${esc(x.campaign_name)}</td>
+        <td class="mono m-s">${x.sender_phone ? esc(x.sender_phone) : '<span class="muted">-</span>'}</td><td class="mono m-d">${esc(x.phone)}</td><td class="m-c">${badge(x.status)}</td><td class="m-hide">${x.reward ? rp(x.reward) : '-'}</td></tr>`), 'Belum pernah mengirim', 'm-rows m-sends') : empty('Belum pernah mengirim')}
       <h4>Riwayat penarikan</h4>
       ${d.withdrawals.length ? table(['Diajukan', 'Jumlah', 'Tujuan', 'Status'], d.withdrawals.map((w) => `<tr><td>${time(w.created_at)}</td><td><b>${rp(w.amount)}</b></td>
         <td>${esc(w.method)} · <span class="mono">${esc(w.account)}</span></td><td>${badge(w.status)}${w.note ? ` <span class="muted small">${esc(w.note)}</span>` : ''}</td></tr>`)) : empty('Belum ada penarikan')}

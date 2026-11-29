@@ -103,18 +103,18 @@ export default async function dashboard(el) {
     const slice = rows.slice((state.page - 1) * PAGE, state.page * PAGE);
     const body = isB
       ? table(['Blaster', 'Mode', '10 mnt', '1 jam', 'Median jeda', 'Tanpa centang', 'Terakhir kirim'],
-        slice.map((r) => `<tr class="click" data-user="${r.id}"><td><b>${esc(r.username)}</b></td><td>${badge(r.mode)}</td>
-          <td>${num(r.m10)}</td><td>${num(r.h1)}</td><td>${r.median_gap ? Math.round(r.median_gap) + ' dtk' : '-'}</td>
-          <td>${Number(r.unconfirmed) ? `<span class="warn">${num(r.unconfirmed)}</span>` : '0'}</td>
-          <td>${r.last_sent ? `${clock(r.last_sent)} <span class="muted">· ${ago(r.last_sent)}</span>` : '-'}</td></tr>`),
-        'Belum ada blaster yang aktif dalam 60 menit terakhir')
+        slice.map((r) => `<tr class="click" data-user="${r.id}"><td class="m-a"><b class="link">${esc(r.username)}</b></td><td class="m-b">${badge(r.mode)}</td>
+          <td class="m-hide">${num(r.m10)}</td><td class="m-c"><b>${num(r.h1)}</b><span class="m-only muted small"> /jam</span></td><td class="m-hide">${r.median_gap ? Math.round(r.median_gap) + ' dtk' : '-'}</td>
+          <td class="m-hide">${Number(r.unconfirmed) ? `<span class="warn">${num(r.unconfirmed)}</span>` : '0'}</td>
+          <td class="m-hide">${r.last_sent ? `${clock(r.last_sent)} <span class="muted">· ${ago(r.last_sent)}</span>` : '-'}</td></tr>`),
+        'Belum ada blaster yang aktif dalam 60 menit terakhir', 'm-rows m-rows-3')
       : table(['Waktu', 'Blaster', 'Nomor blast', 'Kampanye', 'Nomor tujuan', 'Status', 'Reward'],
-        slice.map((r) => `<tr${r.user_id ? ` class="click" data-user="${r.user_id}"` : ''}><td>${clock(r.at)}</td>
-          <td>${r.user_id ? `<b class="link">${esc(r.username || '-')}</b>` : '-'}</td>
-          <td class="mono">${r.sender_phone ? esc(r.sender_phone) : '<span class="muted">-</span>'}</td><td>${esc(r.campaign_name)}</td>
-          <td class="mono">${esc(r.phone)}</td><td>${badge(r.status)}${r.fail_reason ? ` <span class="muted small">${esc(r.fail_reason)}</span>` : ''}</td>
-          <td>${r.reward ? rp(r.reward) : '-'}</td></tr>`),
-        'Belum ada pesan dalam 60 menit terakhir');
+        slice.map((r) => `<tr${r.user_id ? ` class="click" data-user="${r.user_id}"` : ''}><td class="m-hide">${clock(r.at)}</td>
+          <td class="m-a">${r.user_id ? `<b class="link">${esc(r.username || '-')}</b>` : '-'}</td>
+          <td class="mono m-hide">${r.sender_phone ? esc(r.sender_phone) : '<span class="muted">-</span>'}</td><td class="m-hide">${esc(r.campaign_name)}</td>
+          <td class="mono m-b">${esc(r.phone)}</td><td class="m-c">${badge(r.status)}${r.fail_reason ? ` <span class="muted small m-hide-i">${esc(r.fail_reason)}</span>` : ''}</td>
+          <td class="m-hide">${r.reward ? rp(r.reward) : '-'}</td></tr>`),
+        'Belum ada pesan dalam 60 menit terakhir', 'm-rows m-rows-3');
     return panel({
       title: 'Aktivitas blast 60 menit', desc: `${PAGE} baris per halaman · diperbarui tiap 15 detik`,
       actions: tabs([['blasters', 'Live Blaster 60M', d.live_blasters.length], ['blasts', 'Live Blast 60M', d.live_blasts.length]], state.tab, 'data-act-tab'),

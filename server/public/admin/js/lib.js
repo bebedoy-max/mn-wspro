@@ -157,8 +157,8 @@ export const tabs = (items, active, attr = 'data-tab') => `<div class="tabs" rol
 
 export const empty = (title, desc = '') => `<div class="empty"><p>${esc(title)}</p>${desc ? `<span>${desc}</span>` : ''}</div>`;
 
-export function table(headers, rows, emptyText = 'Belum ada data') {
-  return `<div class="tbl-wrap"><table class="tbl">
+export function table(headers, rows, emptyText = 'Belum ada data', cls = '') {
+  return `<div class="tbl-wrap"><table class="tbl ${cls}">
     <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${rows.length ? rows.join('') : `<tr><td colspan="${headers.length}">${empty(emptyText)}</td></tr>`}</tbody>
   </table></div>`;
