@@ -778,5 +778,5 @@ test('landing page di halaman utama, variasi dipilih admin', { skip }, async () 
   await call('PUT', '/api/admin/settings', { landing_variant: '3' }, T);
   assert.match(await (await fetch(`${base}/`)).text(), /Ubah WhatsApp kamu jadi sumber penghasilan/);
   assert.equal((await fetch(`${base}/panduan`)).headers.get('content-type'), 'application/pdf');
-  await call('PUT', '/api/admin/settings', { landing_variant: 1 }, T);
+  await call('PUT', '/api/admin/settings', { landing_variant: 4 }, T);
 });

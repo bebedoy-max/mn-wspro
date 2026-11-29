@@ -46,7 +46,7 @@ export const DEFAULTS = {
   tronscan_api_key: '',
   // Telegram
   support_telegram: '', // username akun official untuk bantuan (tanpa @)
-  landing_variant: 1, // tampilan landing page di halaman utama (1-5)
+  landing_variant: 4, // tampilan landing page di halaman utama (1-5); dipilih: Phone Mockup
   telegram_bot_token: '',
   payout_channel_enabled: false, // posting bukti penarikan ke channel
   payout_channel_chat_id: '',
@@ -105,7 +105,7 @@ export function normalizeSettings(raw) {
     usdt_fee_binance: num(s.usdt_fee_binance, 0, 0, 100),
     usdt_verify_required: bool(s.usdt_verify_required, true),
     tronscan_api_key: String(s.tronscan_api_key ?? '').trim().slice(0, 100),
-    landing_variant: clamp(int(s.landing_variant, 1), 1, 5),
+    landing_variant: clamp(int(s.landing_variant, 4), 1, 5),
     support_telegram: String(s.support_telegram ?? '').trim().replace(/^(https?:\/\/)?(t\.me\/|telegram\.me\/)/i, '').replace(/^@/, '').slice(0, 64),
     telegram_bot_token: String(s.telegram_bot_token ?? '').trim().slice(0, 100),
     payout_channel_enabled: s.payout_channel_enabled === true || s.payout_channel_enabled === 'true',
