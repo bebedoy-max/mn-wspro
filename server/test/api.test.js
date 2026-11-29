@@ -171,6 +171,9 @@ test('alur admin -> blaster -> reward', { skip }, async () => {
   // Rekening terkunci selama penarikan diproses.
   assert.equal((await call('PUT', '/api/payout/account', { provider_id: bca.id, account_number: '1234567890', account_name: 'Budi' }, budi)).status, 409);
   assert.equal((await call('GET', '/api/me', null, budi)).body.balance, 0);
+  // Tanpa "Proses" dulu: ditolak.
+  assert.equal((await call('POST', `/api/admin/withdrawals/${wd.body.id}`, { status: 'rejected' }, admin)).status, 409);
+  assert.equal((await call('POST', `/api/admin/withdrawals/${wd.body.id}/claim`, null, admin)).status, 200);
   const rej = await call('POST', `/api/admin/withdrawals/${wd.body.id}`, { status: 'rejected' }, admin);
   assert.equal(rej.status, 200);
   assert.equal((await call('GET', '/api/me', null, budi)).body.balance, 100);
@@ -478,6 +481,7 @@ test('penarikan USDT / Binance Pay: kurs, biaya, minimal, TxID', { skip }, async
   assert.equal(again.status, 400);
 
   // Admin: TxID wajib & format dicek (verifikasi on-chain dimatikan untuk tes tanpa internet).
+  await call('POST', `/api/admin/withdrawals/${wd.body.id}/claim`, null, T);
   assert.equal((await call('POST', `/api/admin/withdrawals/${wd.body.id}`, { status: 'approved' }, T)).status, 400);
   await call('PUT', '/api/admin/settings', { usdt_verify_required: false, max_withdrawals_per_day: 0 }, T);
   assert.equal((await call('POST', `/api/admin/withdrawals/${wd.body.id}`, { status: 'approved', txid: 'abc' }, T)).status, 400);
@@ -495,6 +499,7 @@ test('penarikan USDT / Binance Pay: kurs, biaya, minimal, TxID', { skip }, async
   const wb = await call('POST', '/api/withdrawals', { amount: 18000 }, u); // (18000-2000)/16000 - 0 = 1 USDT
   assert.equal(wb.status, 201, JSON.stringify(wb.body));
   assert.equal(Number(wb.body.usdt_amount), 1);
+  await call('POST', `/api/admin/withdrawals/${wb.body.id}/claim`, null, T);
   assert.equal((await call('POST', `/api/admin/withdrawals/${wb.body.id}`, { status: 'approved' }, T)).status, 200);
 
   // USDT dimatikan -> metode USDT hilang dari daftar worker.
@@ -680,4 +685,43 @@ test('"Nomor telepon Anda tidak terdaftar" = masalah WhatsApp worker: nomor dian
   // Ganti pilihan WhatsApp -> boleh mencoba lagi.
   await call('PUT', '/api/me/wa', { active: 'business' }, tok);
   assert.ok((await call('POST', '/api/tasks/claim', null, tok)).body.task);
+});
+
+test('proses penarikan: satu admin mengunci, admin lain tidak bisa membayar bersamaan', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await call('PUT', '/api/admin/settings', { min_withdraw: 10, withdraw_fee: 0 }, T);
+  await call('POST', '/api/admin/users', { username: 'kasir2', password: 'rahasia1', role: 'admin' }, T);
+  const A2 = (await call('POST', '/api/auth/login', { username: 'kasir2', password: 'rahasia1' })).body.token;
+  const reg = (await call('POST', '/api/auth/register', { username: 'wdlock', password: 'rahasia1' })).body;
+  await pool.query(`insert into reward_ledger (user_id, amount, kind) values ($1, 500, 'bonus')`, [reg.user.id]).catch(async () => {
+    const t = (await pool.query(`insert into targets (campaign_id, phone, status) select id, '6289911119999', 'sent' from campaigns limit 1 returning id`)).rows[0];
+    await pool.query(`insert into reward_ledger (user_id, target_id, amount) values ($1, $2, 500)`, [reg.user.id, t.id]);
+  });
+  const prov = (await call('GET', '/api/payout/providers', null, reg.token)).body.items.find((p) => p.kind === 'ewallet');
+  await call('PUT', '/api/payout/account', { provider_id: prov.id, account_number: '081234567890', account_name: 'Wd Lock' }, reg.token);
+  const wd = (await call('POST', '/api/withdrawals', { amount: 100 }, reg.token)).body;
+  assert.ok(wd.id, JSON.stringify(wd));
+
+  // Daftar: nomor rekening disamarkan sebelum diproses.
+  let row = (await call('GET', '/api/admin/withdrawals?status=pending', null, T)).body.items.find((x) => x.id === wd.id);
+  assert.match(row.account_number, /•+7890$/);
+  // Admin 1 memproses -> data rekening penuh; admin 2 tidak bisa memproses / membayar.
+  const c1 = await call('POST', `/api/admin/withdrawals/${wd.id}/claim`, null, T);
+  assert.equal(c1.body.withdrawal.account_number, '081234567890');
+  const c2 = await call('POST', `/api/admin/withdrawals/${wd.id}/claim`, null, A2);
+  assert.equal(c2.status, 409);
+  assert.match(c2.body.error, /admin/);
+  assert.equal((await call('POST', `/api/admin/withdrawals/${wd.id}`, { status: 'approved' }, A2)).status, 409);
+  row = (await call('GET', '/api/admin/withdrawals?status=pending', null, A2)).body.items.find((x) => x.id === wd.id);
+  assert.equal(row.claimed_by_name, 'admin');
+  assert.equal(row.claimed_by_me, false);
+  // Admin biasa tidak bisa melepas kunci admin lain; kunci kedaluwarsa bisa diambil alih.
+  assert.equal((await call('POST', `/api/admin/withdrawals/${wd.id}/release`, null, A2)).status, 409);
+  await pool.query(`update withdrawals set claimed_at = now() - interval '11 minutes' where id = $1`, [wd.id]);
+  assert.equal((await call('POST', `/api/admin/withdrawals/${wd.id}/claim`, null, A2)).status, 200);
+  // Admin 1 (kunci sudah diambil alih) tidak bisa membayar lagi; admin 2 bisa.
+  assert.equal((await call('POST', `/api/admin/withdrawals/${wd.id}`, { status: 'approved' }, T)).status, 409);
+  const ok = await call('POST', `/api/admin/withdrawals/${wd.id}`, { status: 'approved' }, A2);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.withdrawal.claimed_by, null);
 });

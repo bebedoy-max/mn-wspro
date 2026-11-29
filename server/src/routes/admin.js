@@ -11,7 +11,7 @@ import { roundCandidate, roundStatsSql } from '../tasks.js';
 import { getSettings, normalizeSettings, saveSettings } from '../settings.js';
 import { botUsername, callTelegram, postPayout } from '../telegram.js';
 import { reportsRouter } from './reports.js';
-import { monitorRouter } from './monitor.js';
+import { monitorRouter, WD_CLAIM_TTL_MIN } from './monitor.js';
 import { listProviders, saveProviders } from '../payout.js';
 import { latestRelease, uploadRelease } from '../releases.js';
 import { isOnchain, LABEL, normalizeTxid, verifyTransfer } from '../usdt.js';
@@ -369,6 +369,49 @@ adminRouter.post('/telegram/test', requireSuperAdmin, wrap(async (_req, res) => 
 }));
 
 // ---------- Penarikan ----------
+const CLAIM_LIVE = `claimed_by is not null and claimed_at > now() - make_interval(mins => ${WD_CLAIM_TTL_MIN})`;
+
+/** "Proses": kunci penarikan untuk admin ini. Gagal bila sedang dikunci admin lain. */
+adminRouter.post('/withdrawals/:id/claim', wrap(async (req, res) => {
+  const id = idParam(req);
+  const { rows } = await pool.query(
+    `update withdrawals set claimed_by = $2, claimed_at = now()
+     where id = $1 and status = 'pending' and (claimed_by = $2 or not (${CLAIM_LIVE}))
+     returning *`,
+    [id, req.user.id],
+  );
+  if (!rows[0]) {
+    const { rows: cur } = await pool.query(
+      `select w.status, u.username from withdrawals w left join users u on u.id = w.claimed_by where w.id = $1`, [id],
+    );
+    if (!cur[0] || cur[0].status !== 'pending') throw new HttpError(409, 'Penarikan ini sudah diproses');
+    throw new HttpError(409, `Sedang diproses oleh admin ${cur[0].username || 'lain'}`);
+  }
+  const [number, holder] = String(rows[0].account).split(' a.n. ');
+  res.json({ withdrawal: { ...rows[0], account_number: number, account_name: holder || '', claimed_by_me: true } });
+}));
+
+/** Perpanjang kunci selama pop up Proses terbuka. */
+adminRouter.post('/withdrawals/:id/touch', wrap(async (req, res) => {
+  const { rowCount } = await pool.query(
+    `update withdrawals set claimed_at = now() where id = $1 and status = 'pending' and claimed_by = $2`, [idParam(req), req.user.id],
+  );
+  if (!rowCount) throw new HttpError(409, 'Kunci proses sudah lepas');
+  res.json({ ok: true });
+}));
+
+/** Lepas kunci: pemilik kunci, atau super admin (melepas paksa kunci admin lain). */
+adminRouter.post('/withdrawals/:id/release', wrap(async (req, res) => {
+  const superAdmin = req.user.role === 'superadmin';
+  const { rowCount } = await pool.query(
+    `update withdrawals set claimed_by = null, claimed_at = null
+     where id = $1 and status = 'pending' and (claimed_by = $2 or $3::boolean)`,
+    [idParam(req), req.user.id, superAdmin],
+  );
+  if (!rowCount) throw new HttpError(409, 'Tidak bisa melepas: kunci milik admin lain');
+  res.json({ ok: true });
+}));
+
 adminRouter.post('/withdrawals/:id', wrap(async (req, res) => {
   const id = idParam(req);
   const status = req.body?.status;
@@ -377,6 +420,10 @@ adminRouter.post('/withdrawals/:id', wrap(async (req, res) => {
   const { rows: cur } = await pool.query('select * from withdrawals where id = $1', [id]);
   const w = cur[0];
   if (!w || w.status !== 'pending') throw new HttpError(409, 'Penarikan tidak ditemukan atau sudah diproses');
+  // Hanya admin yang memegang kunci "Proses" yang boleh membayar / menolak (mencegah transfer ganda).
+  if (Number(w.claimed_by) !== Number(req.user.id)) {
+    throw new HttpError(409, 'Tekan "Proses" dulu. Penarikan hanya bisa dibayar / ditolak oleh admin yang memprosesnya.');
+  }
 
   let txid = null;
   if (status === 'approved' && w.usdt_network) {
@@ -397,9 +444,10 @@ adminRouter.post('/withdrawals/:id', wrap(async (req, res) => {
   }
   try {
     const { rows } = await pool.query(
-      `update withdrawals set status = $2, note = $3, txid = $4, processed_at = now()
-       where id = $1 and status = 'pending' returning *`,
-      [id, status, note, txid],
+      `update withdrawals set status = $2, note = $3, txid = $4, processed_at = now(), processed_by = $5,
+         claimed_by = null, claimed_at = null
+       where id = $1 and status = 'pending' and claimed_by = $5 returning *`,
+      [id, status, note, txid, req.user.id],
     );
     if (!rows[0]) throw new HttpError(409, 'Penarikan tidak ditemukan atau sudah diproses');
     if (status === 'approved') {

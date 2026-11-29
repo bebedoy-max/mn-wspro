@@ -225,6 +225,10 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
 }));
 
 // ---------- Penarikan ----------
+// Kunci proses penarikan berlaku selama ada perpanjangan (pop up Proses terbuka); lewat 10 menit = lepas.
+export const WD_CLAIM_TTL_MIN = 10;
+const mask = (v) => { const d = String(v || '').replace(/\s+/g, ''); return d.length > 4 ? `${'•'.repeat(Math.min(8, d.length - 4))}${d.slice(-4)}` : d; };
+
 monitorRouter.get('/withdrawals', wrap(async (req, res) => {
   const status = String(req.query.status || 'pending');
   const q = String(req.query.q || '').trim().toLowerCase();
@@ -236,11 +240,14 @@ monitorRouter.get('/withdrawals', wrap(async (req, res) => {
   const wh = where.length ? `where ${where.join(' and ')}` : '';
   const [list, count, summary] = await Promise.all([
     pool.query(`
-      select w.*, u.username, p.kind as provider_kind,
+      select w.*, u.username, p.kind as provider_kind, ca.username as claimed_by_name, pa.username as processed_by_name,
+        (w.claimed_by is not null and w.claimed_at > now() - make_interval(mins => ${WD_CLAIM_TTL_MIN})) as claim_active,
         (select count(*) from withdrawals x where x.user_id = w.user_id and x.created_at >= ${DAY_START}) as today_count,
         (select coalesce(sum(amount), 0) from reward_ledger where user_id = w.user_id)::numeric as earned_total
       from withdrawals w join users u on u.id = w.user_id
       left join payout_providers p on lower(p.name) = lower(w.method)
+      left join users ca on ca.id = w.claimed_by
+      left join users pa on pa.id = w.processed_by
       ${wh} order by ${status === 'pending' ? 'w.created_at asc' : 'coalesce(w.processed_at, w.created_at) desc'}
       limit ${PAGE_SIZE} offset ${(page - 1) * PAGE_SIZE}`, vals),
     pool.query(`select count(*) as n from withdrawals w join users u on u.id = w.user_id ${wh}`, vals),
@@ -254,9 +261,18 @@ monitorRouter.get('/withdrawals', wrap(async (req, res) => {
         count(*) filter (where status = 'rejected') as rejected_count
       from withdrawals`),
   ]);
+  const me = req.user.id;
   const items = list.rows.map((r) => {
     const [number, holder] = String(r.account).split(' a.n. ');
-    return { ...r, account_number: number, account_name: holder || '' };
+    const mine = r.claim_active && Number(r.claimed_by) === Number(me);
+    const out = { ...r, account_number: number, account_name: holder || '', claimed_by_me: mine };
+    if (!r.claim_active) { out.claimed_by = null; out.claimed_by_name = null; }
+    // Data rekening penarikan yang menunggu hanya terlihat penuh oleh admin yang sedang memprosesnya.
+    if (r.status === 'pending' && !mine) {
+      out.account = mask(number);
+      out.account_number = mask(number);
+    }
+    return out;
   });
   res.json({ items, total: count.rows[0].n, page, size: PAGE_SIZE, summary: summary.rows[0] });
 }));
