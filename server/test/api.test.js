@@ -203,6 +203,10 @@ test('peran super admin, admin, dan laporan', { skip }, async () => {
   // Admin biasa: tidak bisa Pengaturan, tidak bisa membuat admin, tidak bisa mengubah peran.
   assert.equal((await call('GET', '/api/admin/settings', null, adm)).status, 403);
   assert.equal((await call('PUT', '/api/admin/settings', { delay_min: 20 }, adm)).status, 403);
+  for (const [m, path] of [['GET', '/api/admin/payout-providers'], ['PUT', '/api/admin/payout-providers'], ['GET', '/api/admin/app-release'],
+    ['PUT', '/api/admin/app-release'], ['POST', '/api/admin/telegram/test']]) {
+    assert.equal((await call(m, path, m === 'GET' ? undefined : {}, adm)).status, 403, `${m} ${path}`);
+  }
   assert.equal((await call('POST', '/api/admin/users', { username: 'adm2', password: 'rahasia1', role: 'admin' }, adm)).status, 403);
   const blaster = (await call('POST', '/api/admin/users', { username: 'blaster9', password: 'rahasia1' }, adm));
   assert.equal(blaster.status, 201);
