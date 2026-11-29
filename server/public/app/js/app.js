@@ -77,7 +77,8 @@ function renderNav() {
   btn.setAttribute('aria-label', running ? 'STOP' : 'START');
   btn.innerHTML = `${icon(running ? 'pause' : 'play')}<span>${running ? 'STOP' : 'START'}</span>`;
   $('#nav').innerHTML = NAV.map((n) => {
-    if (!n) return '<span></span>';
+    // Slot tengah: ikon Pengaturan kecil di bawah tombol START (berjarak, tidak menempel).
+    if (!n) return `<a href="#/settings" class="nav-gear ${current === 'settings' ? 'active' : ''}" aria-label="Pengaturan" title="Pengaturan">${icon('settings')}</a>`;
     const [key, label, ic] = n;
     return `<a href="#/${key}" class="${key === current ? 'active' : ''}">${icon(ic)}<span>${label}</span></a>`;
   }).join('');
@@ -91,7 +92,6 @@ async function route() {
   document.querySelectorAll('dialog.modal').forEach((d) => d.close());
   current = page;
   renderNav();
-  $('#gear').classList.toggle('active', page === 'settings');
   // Elemen baru per halaman agar pendengar klik halaman sebelumnya tidak menumpuk.
   const old = $('#page');
   const el = old.cloneNode(false);
@@ -161,7 +161,6 @@ async function start() {
   bridge.setSession(session.token, store.me.user.username);
   $('#auth').classList.add('hidden');
   $('#shell').classList.remove('hidden');
-  $('#gear').innerHTML = icon('settings');
   const sup = store.me.settings.support_telegram;
   const fab = $('#supportFab');
   fab.classList.toggle('hidden', !sup);

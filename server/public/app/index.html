@@ -13,10 +13,9 @@
 <body class="app">
   <div id="auth" class="hidden"></div>
   <div id="shell" class="hidden">
-    <header class="app-top">
-      <a href="#/settings" class="icon-btn app-gear" id="gear" title="Pengaturan"></a>
-      <a href="#/home" class="app-brand"><img src="/assets/logo-wide.png" alt="APRO BC"></a>
-    </header>
+    <!-- Bar atas dibiarkan kosong (efek layar penuh); logo di kanan sejajar judul halaman. -->
+    <header class="app-top" aria-hidden="true"></header>
+    <a href="#/home" class="page-logo" aria-label="APRO BC"><img src="/assets/logo-wide.png" alt="APRO BC"></a>
     <main id="page" class="app-main"></main>
     <nav class="app-nav" id="nav"></nav>
     <!-- Di luar <nav> agar tidak ikut terpotong lekukan (mask) navigasi. -->
