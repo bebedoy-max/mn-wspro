@@ -83,7 +83,7 @@ button:disabled { opacity: .5; cursor: default; filter: none; }
 .logo-lg { width: 76px; height: 76px; border-radius: 20px; }
 
 /* ---------- Kerangka ---------- */
-.topbar { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 10px 22px; background: linear-gradient(135deg, var(--hero1), var(--nav)); border-bottom: 1px solid var(--line-soft); }
+.topbar { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 10px max(22px, calc((100% - 1400px) / 2 + 22px)); background: linear-gradient(135deg, var(--hero1), var(--nav)); border-bottom: 1px solid var(--line-soft); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 700; font-size: 15px; white-space: nowrap; }
 .brand img { height: 40px; width: auto; display: block; }
 .logo-wide { display: block; width: 100%; max-width: 260px; height: auto; margin: -6px auto 4px; }
