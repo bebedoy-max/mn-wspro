@@ -55,6 +55,12 @@ class BlastAccessibilityService : AccessibilityService() {
     @Volatile private var currentTaskId: Long? = null
     @Volatile private var currentClicked = false
 
+    /** Mode Batch: nomor batch yang belum dilaporkan (dilepas ke antrean bila STOP). */
+    private val batchOpen = java.util.Collections.synchronizedSet(LinkedHashSet<Long>())
+
+    /** Penghitung beruntun untuk berhenti otomatis (dipakai mode Normal & Batch). */
+    private class Streaks { var unconfirmed = 0; var failed = 0 }
+
     private val stopReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             stopBlast()
@@ -121,6 +127,7 @@ class BlastAccessibilityService : AccessibilityService() {
         notify("Blast berjalan")
         var unconfirmedStreak = 0
         var failedStreak = 0
+        val streaks = Streaks()
         var me: Me? = null
         var tasksSinceRefresh = 0
         var tasksSinceVerify = 0
@@ -160,6 +167,14 @@ class BlastAccessibilityService : AccessibilityService() {
                     Updates.maybeNotify(this@BlastAccessibilityService, me?.appRelease)
                 }
                 val settings = me!!
+
+                if (settings.sendMode == "batch") {
+                    val n = settings.batchSize
+                    tasksSinceRefresh += n
+                    tasksSinceVerify += n
+                    if (!runBatch(settings, streaks)) break
+                    continue
+                }
 
                 val claim = try {
                     api.claim()
@@ -226,6 +241,13 @@ class BlastAccessibilityService : AccessibilityService() {
                 }
             }
         } catch (e: CancellationException) {
+            val openBatch = synchronized(batchOpen) { batchOpen.toList().also { batchOpen.clear() } }
+            if (openBatch.isNotEmpty()) {
+                withContext(NonCancellable) {
+                    openBatch.forEach { id -> runCatching { api.release(id) } }
+                    Engine.status("${openBatch.size} nomor batch yang belum terkirim dikembalikan ke antrean")
+                }
+            }
             val pending = currentTaskId
             if (pending != null && !currentClicked) {
                 withContext(NonCancellable) {
@@ -511,6 +533,173 @@ class BlastAccessibilityService : AccessibilityService() {
             )
         }
         startActivity(intent)
+    }
+
+    // ---------------------------------------------------------------- mode Batch
+
+    /**
+     * Mode Batch: ambil N nomor, buat draft di WhatsApp satu per satu (pesan terisi lalu chat ditinggal),
+     * kirim beruntun dengan jeda 2-3 dtk sambil membaca centang, cek ulang yang belum bercentang, lalu
+     * istirahat 45-90 dtk (dipakai cek ulang centang 2). Mengembalikan false bila blast harus berhenti.
+     */
+    private suspend fun runBatch(me: Me, streaks: Streaks): Boolean {
+        val pkg = prefs.waPackage
+        val screen = WaScreen(pkg)
+        val tasks = when (val c = try { api.claimBatch(me.batchSize) } catch (e: ApiException) {
+            if (e.code == 401 || e.code == 403) { Engine.notice("Blast berhenti: ${e.message}"); return false }
+            Engine.status("Server: ${e.message}. Coba lagi 15 dtk"); countdown(15); return true
+        }) {
+            is BatchClaim.None -> { Engine.notice("Tidak ada kampanye aktif saat ini. Blast dihentikan, coba lagi nanti."); return false }
+            is BatchClaim.Wait -> { countdown(c.seconds, "Menunggu jeda batch"); return true }
+            is BatchClaim.Got -> c.tasks
+        }
+        batchOpen.addAll(tasks.map { it.id })
+        val releaseRest = suspend { batchOpen.toList().forEach { runCatching { api.release(it) } }; batchOpen.clear() }
+        notify("Batch ${tasks.size} nomor")
+
+        // 1) Draft
+        val drafted = mutableListOf<Task>()
+        for ((i, t) in tasks.withIndex()) {
+            Engine.status("[Batch] draft ${i + 1}/${tasks.size} · ${t.phone}")
+            try { openChat(pkg, t, withText = true) } catch (e: ActivityNotFoundException) {
+                releaseRest(); Engine.notice("Aplikasi WhatsApp tidak ditemukan. Blast dihentikan."); return false
+            }
+            when (val r = waitChatOpen(pkg, screen)) {
+                "ok" -> {
+                    delay(Random.nextLong(500, 900))
+                    performGlobalAction(GLOBAL_ACTION_BACK) // tinggalkan chat: WhatsApp menyimpan pesan sebagai draft
+                    delay(Random.nextLong(400, 700))
+                    drafted.add(t)
+                }
+                null -> { batchDone(t); report(t, "failed", "Chat tidak terbuka"); Engine.update { it.copy(failed = it.failed + 1) } }
+                else -> when {
+                    r.startsWith(SELF_PREFIX) -> {
+                        releaseRest()
+                        Engine.notice("WhatsApp yang dipilih belum terdaftar / belum login di HP ini. Kalau kamu memakai WhatsApp Business, pilih \"WA Business\" di menu WhatsApp lalu START lagi.")
+                        return false
+                    }
+                    r.startsWith(BLOCKED_PREFIX) -> {
+                        batchDone(t); report(t, "failed", "WhatsApp dibatasi / logout"); releaseRest()
+                        Engine.notice("Akun WhatsApp kamu sepertinya dibatasi/diblokir atau keluar (logout). Blast dihentikan. Buka WhatsApp untuk memeriksanya.")
+                        return false
+                    }
+                    else -> { batchDone(t); report(t, "invalid", r.take(120)); Engine.update { it.copy(failed = it.failed + 1) } }
+                }
+            }
+        }
+
+        // 2) Kirim beruntun, jeda 2-3 dtk sambil membaca centang
+        val pending = mutableListOf<Task>()
+        for ((i, t) in drafted.withIndex()) {
+            Engine.status("[Batch] kirim ${i + 1}/${drafted.size} · ${t.phone}")
+            val res = sendDraft(pkg, screen, t)
+            when (res) {
+                is SendRes.Tick -> { batchDone(t); reportTick(t, res.tick); streaks.unconfirmed = 0; streaks.failed = 0 }
+                SendRes.Pending -> pending.add(t)
+                SendRes.Failed -> {
+                    batchDone(t); report(t, "failed", "Tombol kirim tidak ditemukan"); Engine.update { it.copy(failed = it.failed + 1) }
+                    if (++streaks.failed >= MAX_FAILED_STREAK) {
+                        releaseRest()
+                        Engine.notice("Blast berhenti: ${streaks.failed} pesan beruntun gagal dikirim. Periksa WhatsApp kamu (mungkin dibatasi atau logout).")
+                        return false
+                    }
+                }
+                SendRes.Blocked -> {
+                    batchDone(t); report(t, "failed", "WhatsApp dibatasi / logout"); releaseRest()
+                    Engine.notice("Akun WhatsApp kamu sepertinya dibatasi/diblokir atau keluar (logout). Blast dihentikan. Buka WhatsApp untuk memeriksanya.")
+                    return false
+                }
+            }
+        }
+
+        // 3) Cek ulang yang belum bercentang
+        for (t in pending) {
+            Engine.status("[Batch] cek centang · ${t.phone}")
+            val tick = try { openChatTo(pkg, t.phone, null); readTick(pkg, screen, 3500) } catch (e: ActivityNotFoundException) { null }
+            batchDone(t)
+            if (tick != null && tick.rank >= Tick.SENT.rank) {
+                reportTick(t, tick); streaks.unconfirmed = 0
+            } else {
+                val why = if (tick == Tick.PENDING) "Masih ikon jam (tertunda)" else "Centang tidak terbaca"
+                report(t, "unconfirmed", why); Engine.update { it.copy(failed = it.failed + 1) }
+                if (++streaks.unconfirmed >= me.maxUnconfirmedStreak) {
+                    releaseRest()
+                    Engine.notice("Blast berhenti: ${streaks.unconfirmed} pesan beruntun tanpa centang. Periksa internet / akun WhatsApp kamu (mungkin dibatasi).")
+                    return false
+                }
+            }
+        }
+        releaseRest()
+
+        // 4) Istirahat antar batch (sekalian cek ulang centang 2 pesan lama)
+        val restEnd = SystemClock.elapsedRealtime() + Random.nextLong(45_000, 90_001)
+        Engine.status("[Batch] selesai ${tasks.size} nomor. Istirahat sebelum batch berikutnya")
+        notify("Istirahat batch")
+        while (SystemClock.elapsedRealtime() < restEnd - 1000) recheckOld(pkg, screen, restEnd)
+        Engine.update { it.copy(countdown = 0) }
+        return true
+    }
+
+    private fun batchDone(t: Task) { batchOpen.remove(t.id) }
+
+    private sealed class SendRes {
+        data class Tick(val tick: com.mnwspro.manual.Tick) : SendRes()
+        object Pending : SendRes()
+        object Failed : SendRes()
+        object Blocked : SendRes()
+    }
+
+    /** Buka lagi chat draft, pastikan pesan terisi, tekan Kirim, baca centang 2-3 dtk. */
+    private suspend fun sendDraft(pkg: String, screen: WaScreen, t: Task): SendRes {
+        try { openChatTo(pkg, t.phone, null) } catch (e: ActivityNotFoundException) { return SendRes.Failed }
+        when (val r = waitChatOpen(pkg, screen)) {
+            "ok" -> {}
+            null -> return SendRes.Failed
+            else -> return if (r.startsWith(BLOCKED_PREFIX) || r.startsWith(SELF_PREFIX)) SendRes.Blocked else SendRes.Failed
+        }
+        // Draft biasanya sudah ada di kolom ketik; bila hilang, isi ulang pesannya.
+        val entry = waRoot(pkg)?.let { screen.findEntry(it) } ?: return SendRes.Failed
+        if (entry.isShowingHintText || entry.text.isNullOrBlank()) {
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t.message) }
+            entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            delay(400)
+        }
+        var clicked = false
+        val deadline = SystemClock.elapsedRealtime() + 5_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val root = waRoot(pkg)
+            val send = root?.let { screen.findSendButton(it) }
+            if (send != null && screen.click(send)) { clicked = true; break }
+            delay(300)
+        }
+        if (!clicked) return SendRes.Failed
+        val tick = readTick(pkg, screen, Random.nextLong(2_000, 3_001))
+        return if (tick != null && tick.rank >= Tick.SENT.rank) SendRes.Tick(tick) else SendRes.Pending
+    }
+
+    /** Baca centang pesan keluar terakhir di chat yang terbuka selama [ms]; mengembalikan yang tertinggi. */
+    private suspend fun readTick(pkg: String, screen: WaScreen, ms: Long): Tick? {
+        val end = SystemClock.elapsedRealtime() + ms
+        var best: Tick? = null
+        while (SystemClock.elapsedRealtime() < end) {
+            delay(350)
+            val tick = waRoot(pkg)?.let { screen.lastOutgoingTick(it) }
+            if (tick != null && (best == null || tick.rank > best.rank)) best = tick
+            if (best != null && best.rank >= Tick.DELIVERED.rank) break
+        }
+        return best
+    }
+
+    private suspend fun reportTick(t: Task, tick: Tick) {
+        val status = tick.apiStatus ?: return
+        val r = report(t, status)
+        Engine.update {
+            it.copy(
+                sent = it.sent + 1,
+                delivered = it.delivered + if (tick.rank >= Tick.DELIVERED.rank) 1 else 0,
+                reward = it.reward + (r?.rewarded ?: 0.0),
+            )
+        }
     }
 
     /**

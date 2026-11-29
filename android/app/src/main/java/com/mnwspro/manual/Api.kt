@@ -23,6 +23,12 @@ data class Task(
     val imageMime: String? = null,
 )
 
+sealed class BatchClaim {
+    data class Got(val tasks: List<Task>) : BatchClaim()
+    data class Wait(val seconds: Int) : BatchClaim()
+    object None : BatchClaim()
+}
+
 sealed class Claim {
     data class Got(val task: Task) : Claim()
     data class Wait(val seconds: Int) : Claim()
@@ -41,6 +47,9 @@ data class Me(
     val maxUnconfirmedStreak: Int,
     /** Ketik pesan huruf demi huruf (Aman Banget + Tanpa gambar, dipilih worker). */
     val typingEffect: Boolean = false,
+    /** "normal" atau "batch" (tab yang dipilih worker). */
+    val sendMode: String = "normal",
+    val batchSize: Int = 10,
     val payoutAccount: PayoutAccount?,
     val appRelease: AppRelease?,
 )
@@ -142,6 +151,8 @@ class Api(private val prefs: Prefs) {
             minWithdraw = s.optDouble("min_withdraw", 0.0),
             maxUnconfirmedStreak = s.optInt("max_unconfirmed_streak", 5),
             typingEffect = s.optBoolean("typing_effect", false),
+            sendMode = s.optString("send_mode", "normal"),
+            batchSize = s.optInt("batch_size", 10).coerceIn(10, 50),
             payoutAccount = r.optJSONObject("payout_account")?.let(::parseAccount),
             appRelease = r.optJSONObject("app_release")?.let(::parseRelease),
         )
@@ -186,23 +197,33 @@ class Api(private val prefs: Prefs) {
         return parseAccount(r.getJSONObject("account"))
     }
 
+    private fun parseTask(t: JSONObject) = Task(
+        id = t.getLong("id"),
+        phone = t.getString("phone"),
+        message = t.getString("message"),
+        campaignName = t.optString("campaign_name"),
+        reward = t.optDouble("reward", 0.0),
+        imageSha = if (t.isNull("image_sha")) null else t.optString("image_sha").ifBlank { null },
+        imageMime = if (t.isNull("image_mime")) null else t.optString("image_mime").ifBlank { null },
+    )
+
+    /** Mode Batch: ambil hingga [n] nomor sekaligus (hanya teks). */
+    suspend fun claimBatch(n: Int): BatchClaim {
+        val r = request("POST", "/tasks/claim-batch", JSONObject().put("n", n))
+        return when {
+            r.has("tasks") -> {
+                val arr = r.getJSONArray("tasks")
+                BatchClaim.Got((0 until arr.length()).map { parseTask(arr.getJSONObject(it)) })
+            }
+            r.has("wait") -> BatchClaim.Wait(r.getInt("wait").coerceAtLeast(1))
+            else -> BatchClaim.None
+        }
+    }
+
     suspend fun claim(): Claim {
         val r = request("POST", "/tasks/claim")
         return when {
-            r.has("task") -> {
-                val t = r.getJSONObject("task")
-                Claim.Got(
-                    Task(
-                        id = t.getLong("id"),
-                        phone = t.getString("phone"),
-                        message = t.getString("message"),
-                        campaignName = t.optString("campaign_name"),
-                        reward = t.optDouble("reward", 0.0),
-                        imageSha = if (t.isNull("image_sha")) null else t.optString("image_sha").ifBlank { null },
-                        imageMime = if (t.isNull("image_mime")) null else t.optString("image_mime").ifBlank { null },
-                    ),
-                )
-            }
+            r.has("task") -> Claim.Got(parseTask(r.getJSONObject("task")))
             r.has("wait") -> Claim.Wait(r.getInt("wait").coerceAtLeast(1))
             else -> Claim.None
         }

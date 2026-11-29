@@ -32,7 +32,7 @@ export default async function blast(el) {
     const me = store.me;
     const u = me.user;
     const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone, u.send_image,
-      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, u.send_speed, u.typing_effect]);
+      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, u.send_speed, u.typing_effect, u.send_mode, u.batch_size]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -62,7 +62,21 @@ export default async function blast(el) {
         </section>
 
         <section class="panel">
-          <div class="panel-head"><div><h2>Kirim pesan</h2><p>Pilih sebelum START. Reward mengikuti pilihan kamu.</p></div></div>
+          <div class="panel-head"><div><h2>Kirim pesan</h2><p>Tab yang dipilih = mode kirim yang aktif.</p></div>
+            <div class="tabs send-tabs">${[['normal', 'Normal'], ['batch', 'Batch']].map(([k, l]) =>
+              `<button type="button" data-mode="${k}" class="${(u.send_mode || 'normal') === k ? 'active' : ''}" ${st.running ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
+          ${(u.send_mode || 'normal') === 'batch' ? `
+          <div class="panel-body batch-pick">
+            <div class="wa-opt active static"><span class="radio"></span><div><b>Tanpa gambar</b><span>${rp(me.settings.reward_per_message_text)}/pesan</span></div></div>
+            <label>Jumlah per batch
+              <select id="batchSel" ${st.running ? 'disabled' : ''}>${(me.settings.batch_sizes || [10, 20, 30, 40, 50]).map((n) =>
+                `<option value="${n}" ${Number(u.batch_size || 10) === n ? 'selected' : ''}>${n} nomor</option>`).join('')}</select></label>
+            <ol class="batch-steps">
+              <li>Aplikasi membuat <b>draft</b> pesan untuk ${Number(u.batch_size || 10)} nomor (nomor tidak terdaftar langsung ketahuan).</li>
+              <li>Semua draft <b>dikirim beruntun</b>, jeda 2–3 detik per pesan sambil membaca centang.</li>
+              <li><b>Istirahat</b> 45–90 detik antar batch (sekalian cek ulang centang 2), lalu batch berikutnya.</li></ol>
+            <p class="hint">Batch hanya untuk pesan teks (draft WhatsApp tidak bisa menyimpan gambar). Pengiriman beruntun lebih berisiko dibatasi WhatsApp.</p>
+          </div>` : `
           <div class="panel-body wa-pick">
             ${[[true, 'Pakai gambar', me.settings.reward_per_message], [false, 'Tanpa gambar', me.settings.reward_per_message_text]].map(([v, label, r]) => `
               <button type="button" class="wa-opt ${(u.send_image !== false) === v ? 'active' : ''}" data-img="${v}" ${st.running ? 'disabled' : ''}>
@@ -84,6 +98,7 @@ export default async function blast(el) {
                 <input type="checkbox" class="switch" data-act="typing" ${ok && u.typing_effect ? 'checked' : ''} ${!ok || st.running ? 'disabled' : ''}></label>
             </div>`;
           })()}
+`}
         </section>
 
         <section class="panel">
@@ -121,6 +136,12 @@ export default async function blast(el) {
   }
 
   el.addEventListener('change', (e) => {
+    if (e.target.id === 'batchSel') {
+      api('PUT', '/me/wa', { batch_size: Number(e.target.value) })
+        .then((r) => { Object.assign(store.me.user, r); toast(`Batch ${r.batch_size} nomor`); lastSig = ''; render(); refreshMe().catch(() => {}); })
+        .catch((ex) => toast(ex.message, 'bad'));
+      return;
+    }
     if (e.target.dataset?.act === 'typing') {
       api('PUT', '/me/wa', { typing_effect: e.target.checked })
         .then((r) => { Object.assign(store.me.user, r); toast(r.typing_effect ? 'Efek Mengetik aktif' : 'Efek Mengetik mati'); refreshMe().catch(() => {}); })
@@ -136,10 +157,16 @@ export default async function blast(el) {
     if (e.target.dataset?.act === 'autooff') { bridge.setAutoA11yOff(e.target.checked); lastSig = ''; render(); }
   });
   el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-act],[data-pkg],[data-img]');
+    const b = e.target.closest('[data-act],[data-pkg],[data-img],[data-mode]');
     if (b?.dataset.act === 'autooff' || b?.dataset.act === 'typing') return;
     if (!b) return;
     e.preventDefault();
+    if (b.dataset.mode) {
+      api('PUT', '/me/wa', { send_mode: b.dataset.mode })
+        .then((r) => { Object.assign(store.me.user, r); toast(r.send_mode === 'batch' ? 'Mode Batch aktif' : 'Mode Normal aktif'); lastSig = ''; render(); refreshMe().catch(() => {}); })
+        .catch((ex) => toast(ex.message, 'bad'));
+      return;
+    }
     if (b.dataset.img) {
       api('PUT', '/me/wa', { send_image: b.dataset.img === 'true' })
         .then((r) => { Object.assign(store.me.user, r); lastSig = ''; render(); refreshMe().catch(() => {}); })

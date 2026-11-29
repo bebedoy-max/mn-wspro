@@ -95,6 +95,83 @@ export async function claimTask(userId) {
   });
 }
 
+export const BATCH_SIZES = [10, 20, 30, 40, 50];
+const BATCH_MIN_GAP_SEC = 20; // jeda minimal antar pengambilan batch (aplikasi istirahat 45-90 dtk)
+
+/**
+ * Mode Batch: ambil hingga N nomor sekaligus (hanya teks, tarif tanpa gambar).
+ * Klaim diberi tenggat sesuai ukuran batch (claimed_at di masa depan) agar tidak dilepas pembersih
+ * selama aplikasi membuat draft & mengirim. Tugas batch yang belum dilaporkan dilanjutkan dulu.
+ * Hasil: { tasks: [...] } | { wait: detik } | { none: true }
+ */
+export async function claimBatch(userId, requested) {
+  const s = await getSettings();
+  const n = BATCH_SIZES.includes(Number(requested)) ? Number(requested) : 10;
+  const lease = n * 12; // detik: draft + kirim + cek ulang per nomor
+  return tx(async (c) => {
+    const { rows: urows } = await c.query(
+      `select id, active, wa_issue_at > now() - make_interval(mins => ${WA_ISSUE_HOLD_MIN}) as wa_hold,
+         extract(epoch from (now() - last_claim_at))::float as since
+       from users where id = $1 for update`,
+      [userId],
+    );
+    const u = urows[0];
+    if (!u || !u.active) throw new HttpError(403, 'Akun nonaktif');
+    if (u.wa_hold) {
+      throw new HttpError(403, 'WhatsApp di HP kamu belum terdaftar / belum login di aplikasi yang dipilih. '
+        + 'Kalau kamu memakai WhatsApp Business, pilih "WA Business" di menu WhatsApp, lalu START lagi.');
+    }
+    const cols = `${TASK_COLUMNS.replace(/t\.with_image,[\s\S]*$/, 't.with_image')}`;
+    const open = await c.query(
+      `select ${cols} from targets t join campaigns c on c.id = t.campaign_id
+       where t.claimed_by = $1 and t.status = 'claimed' and c.status = 'running'
+         and t.claimed_at > now() - make_interval(secs => $2::int)
+       order by t.id limit $3`,
+      [userId, s.claim_timeout_sec, n],
+    );
+    if (!open.rows.length && u.since !== null && u.since < BATCH_MIN_GAP_SEC) {
+      return { wait: Math.ceil(BATCH_MIN_GAP_SEC - u.since) };
+    }
+    await c.query(
+      `update targets set status = 'pending', claimed_by = null, claimed_at = null
+       where status = 'claimed' and claimed_at < now() - make_interval(secs => $1::int)`,
+      [s.claim_timeout_sec],
+    );
+    const ids = open.rows.map((r) => r.id);
+    const need = n - ids.length;
+    if (need > 0) {
+      const { rows: picks } = await c.query(
+        `select t.id, t.vars, c.message as template
+         from targets t join campaigns c on c.id = t.campaign_id
+         where c.status = 'running' and t.status = 'pending' and not ($1::bigint = any(t.excluded_users))
+         order by c.id, t.round, t.id
+         limit $2
+         for update of t skip locked`,
+        [userId, need],
+      );
+      for (const pick of picks) {
+        await c.query(
+          `update targets set status = 'claimed', claimed_by = $1, attempts = attempts + 1, message = $2,
+             fail_reason = null, with_image = false,
+             sender_phone = (select case when wa_active = 'business' then wa_business_phone else wa_phone end from users where id = $1)
+           where id = $3`,
+          [userId, renderMessage(pick.template, pick.vars), pick.id],
+        );
+        ids.push(pick.id);
+      }
+    }
+    if (!ids.length) return { none: true };
+    await c.query(`update targets set claimed_at = now() + make_interval(secs => $2::int) where id = any($1)`, [ids, lease]);
+    await c.query('update users set last_claim_at = now() where id = $1', [userId]);
+    const { rows } = await c.query(
+      `select t.id, t.phone, t.message, c.id as campaign_id, c.name as campaign_name
+       from targets t join campaigns c on c.id = t.campaign_id where t.id = any($1) order by t.id`,
+      [ids],
+    );
+    return { tasks: rows.map((r) => ({ ...r, image_sha: null, image_mime: null, reward: rewardFor(s, false) })) };
+  });
+}
+
 /**
  * Kondisi SQL: pesan tanpa reward yang masih bisa masuk ronde berikutnya.
  * Tidak dapat reward = tanpa centang, gagal, atau belum mencapai "Reward diberikan saat".

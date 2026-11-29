@@ -39,7 +39,7 @@ export default async function home(el) {
     <h3 class="sec-title">Ringkasan</h3>
     <div class="grid-2 tight">
       <div class="mini"><span>Terkirim hari ini</span><b>${num(me.today.sent)}</b><small>${num(me.today.delivered)} centang 2</small></div>
-      <div class="mini"><span>Reward hari ini</span><b>${rp(me.today.reward)}</b><small>${rp(u.send_image === false ? s.reward_per_message_text : s.reward_per_message)}/pesan · ${u.send_image === false ? 'tanpa gambar' : 'pakai gambar'}</small></div>
+      <div class="mini"><span>Reward hari ini</span><b>${rp(me.today.reward)}</b><small>${u.send_mode === 'batch' ? `${rp(s.reward_per_message_text)}/pesan · batch ${u.batch_size}` : `${rp(u.send_image === false ? s.reward_per_message_text : s.reward_per_message)}/pesan · ${u.send_image === false ? 'tanpa gambar' : 'pakai gambar'}`}</small></div>
       <div class="mini"><span>Terkirim all time</span><b>${num(u.sent_total)}</b><small>sejak ${new Date(u.created_at).toLocaleDateString('id-ID')}</small></div>
       <div class="mini"><span>Reward all time</span><b>${rp(me.earned)}</b><small>termasuk komisi referal</small></div>
     </div>

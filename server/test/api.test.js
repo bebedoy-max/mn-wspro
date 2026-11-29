@@ -743,3 +743,27 @@ test('nomor WhatsApp worker dengan pemilih kode negara (Laos +856)', { skip }, a
   assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '+856 20 5746 2914', country: '62' }, tok)).body.wa_phone, '8562057462914');
   assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '0812 3456 7890', country: '62' }, tok)).body.wa_phone, '6281234567890');
 });
+
+test('mode Batch: ambil N nomor sekaligus (teks), tugas terbuka dilanjutkan', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  const nums = Array.from({ length: 25 }, (_, i) => `0812777${String(i).padStart(5, '0')}`).join('\n');
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'Batch', message: 'Halo', targets: nums }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  const tok = (await call('POST', '/api/auth/register', { username: 'batcher', password: 'rahasia1' })).body.token;
+  assert.equal((await call('PUT', '/api/me/wa', { batch_size: 15 }, tok)).status, 400);
+  await call('PUT', '/api/me/wa', { send_mode: 'batch', batch_size: 20 }, tok);
+  const me = (await call('GET', '/api/me', null, tok)).body.settings;
+  assert.deepEqual([me.send_mode, me.batch_size], ['batch', 20]);
+  const b1 = (await call('POST', '/api/tasks/claim-batch', { n: 20 }, tok)).body;
+  assert.equal(b1.tasks.length, 20);
+  assert.equal(b1.tasks[0].image_sha, null);
+  // Belum dilaporkan: batch berikutnya melanjutkan tugas yang sama (tidak menunggu jeda).
+  const again = (await call('POST', '/api/tasks/claim-batch', { n: 20 }, tok)).body;
+  assert.deepEqual(again.tasks.map((t) => t.id), b1.tasks.map((t) => t.id));
+  for (const t of b1.tasks) await call('POST', `/api/tasks/${t.id}/report`, { status: 'sent' }, tok);
+  // Jeda minimal antar batch.
+  assert.ok((await call('POST', '/api/tasks/claim-batch', { n: 20 }, tok)).body.wait > 0);
+  await pool.query('update users set last_claim_at = null');
+  assert.equal((await call('POST', '/api/tasks/claim-batch', { n: 20 }, tok)).body.tasks.length, 5);
+});

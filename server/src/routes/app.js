@@ -11,7 +11,7 @@ import { getSettings, publicSettings, SPEEDS, speedOf } from '../settings.js';
 import { getAccount, listProviders, saveAccount } from '../payout.js';
 import { latestRelease, publicRelease } from '../releases.js';
 import {
-  claimTask, getBalance, getTodayStats, recheckTasks, releaseTask, reportTask, requestWithdrawal, withdrawQuote,
+  BATCH_SIZES, claimBatch, claimTask, getBalance, getTodayStats, recheckTasks, releaseTask, reportTask, requestWithdrawal, withdrawQuote,
 } from '../tasks.js';
 
 export const appRouter = Router();
@@ -63,7 +63,7 @@ appRouter.get('/me', wrap(async (req, res) => {
     getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), getAccount(req.user.id), latestRelease(),
   ]);
   const { rows: extra } = await pool.query(
-    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
+    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.send_mode, u.batch_size, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
        (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
        (select count(*) from targets t join campaigns c on c.id = t.campaign_id
           where c.status = 'running' and t.status = 'pending') as queue_running,
@@ -78,7 +78,11 @@ appRouter.get('/me', wrap(async (req, res) => {
     settings: {
       ...publicSettings(s), delay_min: sp.min, delay_max: sp.max, speeds: SPEEDS,
       // Dibaca APK: ketik pesan huruf demi huruf (hanya Aman Banget + Tanpa gambar).
-      typing_effect: typingAllowed(extra[0]) && extra[0].typing_effect === true,
+      typing_effect: extra[0]?.send_mode !== 'batch' && typingAllowed(extra[0]) && extra[0].typing_effect === true,
+      // Mode Batch (dibaca APK): N nomor dibuat draft lalu dikirim beruntun.
+      send_mode: extra[0]?.send_mode === 'batch' ? 'batch' : 'normal',
+      batch_size: extra[0]?.batch_size || 10,
+      batch_sizes: BATCH_SIZES,
     },
     app_release: publicRelease(release),
   });
@@ -116,6 +120,16 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
     vals.push(b.send_speed);
     sets.push(`send_speed = $${vals.length}`);
   }
+  if (b.send_mode !== undefined) {
+    if (!['normal', 'batch'].includes(b.send_mode)) throw new HttpError(400, 'Mode kirim tidak dikenal');
+    vals.push(b.send_mode);
+    sets.push(`send_mode = $${vals.length}`);
+  }
+  if (b.batch_size !== undefined) {
+    if (!BATCH_SIZES.includes(Number(b.batch_size))) throw new HttpError(400, 'Jumlah batch tidak valid');
+    vals.push(Number(b.batch_size));
+    sets.push(`batch_size = $${vals.length}`);
+  }
   if (b.typing_effect !== undefined) {
     vals.push(b.typing_effect === true || b.typing_effect === 'true');
     sets.push(`typing_effect = $${vals.length}`);
@@ -126,7 +140,7 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
   }
   if (sets.length) sets.push('wa_issue = null', 'wa_issue_at = null'); // pengaturan WhatsApp diubah -> boleh mencoba lagi
   if (sets.length) await pool.query(`update users set ${sets.join(', ')} where id = $1`, vals);
-  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, typing_effect, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
+  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, typing_effect, send_mode, batch_size, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
   res.json(rows[0]);
 }));
 
@@ -189,6 +203,10 @@ appRouter.get('/withdrawals/quote', wrap(async (req, res) => {
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {
   res.json(await claimTask(req.user.id));
+}));
+
+appRouter.post('/tasks/claim-batch', wrap(async (req, res) => {
+  res.json(await claimBatch(req.user.id, req.body?.n));
 }));
 
 appRouter.post('/tasks/:id/release', wrap(async (req, res) => {
