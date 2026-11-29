@@ -78,6 +78,7 @@ monitorRouter.get('/dashboard', wrap(async (_req, res) => {
       select u.id, u.username, u.active, u.last_claim_at, u.last_seen_at,
         count(s.sent_at) filter (where s.sent_at > now() - interval '10 minutes') as m10,
         count(s.sent_at) as h1,
+        (select count(*) from targets x where x.claimed_by = u.id and x.sent_at >= ${DAY_START}) as today,
         max(s.sent_at) as last_sent,
         array_remove(array_agg(extract(epoch from s.sent_at) order by s.sent_at), null) as times,
         (select count(*) from targets x where x.claimed_by = u.id and x.status = 'unconfirmed'
@@ -103,7 +104,7 @@ monitorRouter.get('/dashboard', wrap(async (_req, res) => {
     const claim = r.last_claim_at ? now - new Date(r.last_claim_at).getTime() : Infinity;
     const mode = !r.active ? 'blacklist' : claim < 120_000 ? 'sending' : seen < 120_000 ? 'standby' : 'offline';
     return {
-      id: r.id, username: r.username, mode, m10: r.m10, h1: r.h1, last_sent: r.last_sent,
+      id: r.id, username: r.username, mode, m10: r.m10, h1: r.h1, today: r.today, last_sent: r.last_sent,
       median_gap: median(gaps), unconfirmed: r.unconfirmed,
     };
   });

@@ -102,9 +102,9 @@ export default async function dashboard(el) {
     const rows = isB ? d.live_blasters : d.live_blasts;
     const slice = rows.slice((state.page - 1) * PAGE, state.page * PAGE);
     const body = isB
-      ? table(['Blaster', 'Mode', '10 mnt', '1 jam', 'Median jeda', 'Tanpa centang', 'Terakhir kirim'],
+      ? table(['Blaster', 'Mode', '10 mnt', '1 jam', 'Hari ini', 'Median jeda', 'Tanpa centang', 'Terakhir kirim'],
         slice.map((r) => `<tr class="click" data-user="${r.id}"><td class="m-a"><b class="link">${esc(r.username)}</b></td><td class="m-b">${badge(r.mode)}</td>
-          <td class="m-hide">${num(r.m10)}</td><td class="m-c"><b>${num(r.h1)}</b><span class="m-only muted small"> /jam</span></td><td class="m-hide">${r.median_gap ? Math.round(r.median_gap) + ' dtk' : '-'}</td>
+          <td class="m-hide">${num(r.m10)}</td><td class="m-c"><b>${num(r.h1)}</b><span class="m-only muted small"> /jam</span></td><td><b>${num(r.today)}</b></td><td class="m-hide">${r.median_gap ? Math.round(r.median_gap) + ' dtk' : '-'}</td>
           <td class="m-hide">${Number(r.unconfirmed) ? `<span class="warn">${num(r.unconfirmed)}</span>` : '0'}</td>
           <td class="m-hide">${r.last_sent ? `${clock(r.last_sent)} <span class="muted">· ${ago(r.last_sent)}</span>` : '-'}</td></tr>`),
         'Belum ada blaster yang aktif dalam 60 menit terakhir', 'm-rows m-live')
