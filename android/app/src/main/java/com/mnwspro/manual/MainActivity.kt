@@ -19,6 +19,10 @@ import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 /**
  * Aplikasi worker = halaman /app di server (tampilan sama dengan WS Pro web) di dalam WebView.
@@ -56,6 +60,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
         setContentView(web)
+        // Android 15 (targetSdk 35) selalu edge-to-edge: beri jarak sebesar status bar, navigasi, dan keyboard
+        // agar isi halaman tidak tertutup. Diterapkan sama di semua versi Android.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, web).isAppearanceLightStatusBars = false
+        ViewCompat.setOnApplyWindowInsetsListener(web) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (web.canGoBack()) web.goBack() else finish()

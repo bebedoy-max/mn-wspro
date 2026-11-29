@@ -22,15 +22,20 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Build APK debug
+      - name: Build APK release (R8, kunci release)
         working-directory: android
+        env:
+          MNW_KEYSTORE_B64: ${{ secrets.MNW_KEYSTORE_B64 }}
+          MNW_KEYSTORE_PASSWORD: ${{ secrets.MNW_KEYSTORE_PASSWORD }}
+          MNW_KEY_ALIAS: ${{ secrets.MNW_KEY_ALIAS }}
+          MNW_KEY_PASSWORD: ${{ secrets.MNW_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
       - name: Jalankan di emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 35
           arch: x86_64
           target: google_apis
           disable-animations: true

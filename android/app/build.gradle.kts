@@ -22,14 +22,14 @@ val releaseKeystore: File? = System.getenv("MNW_KEYSTORE_B64")?.takeIf { it.isNo
 
 android {
     namespace = "com.mnwspro.manual"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.mnwspro.manual"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 35
         versionCode = buildNumber
-        versionName = "1.6.5"
+        versionName = "1.7.0"
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"$serverUrl\"")
     }
 
@@ -51,9 +51,14 @@ android {
 
     buildTypes {
         release {
-            // Tanpa kunci (build lokal / secret belum diisi) APK release memakai kunci debug.
+            // APK yang dibagikan (CI) wajib kunci release; kunci debug hanya untuk build lokal.
+            if (releaseKeystore == null && System.getenv("CI") == "true") {
+                throw GradleException("Kunci release (MNW_KEYSTORE_B64) wajib untuk build release di CI")
+            }
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-            isMinifyEnabled = false
+            // R8: kode dirapikan & diperkecil (tanpa packer / obfuscator pihak ketiga).
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

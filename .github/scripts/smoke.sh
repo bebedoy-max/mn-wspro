@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pasang APK, buka layar utama, tunggu, lalu cek apakah aplikasi masih hidup.
 set -u
-APK=android/app/build/outputs/apk/debug/app-debug.apk
+APK=android/app/build/outputs/apk/release/app-release.apk
 PKG=com.mnwspro.manual
 adb install -r "$APK"
 adb logcat -c

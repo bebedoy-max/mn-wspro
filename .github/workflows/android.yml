@@ -30,7 +30,8 @@ jobs:
         run: |
           chmod +x gradlew
           if [ -z "$MNW_KEYSTORE_B64" ]; then
-            echo "::warning::Secret MNW_KEYSTORE_B64 belum diisi: APK ditandatangani kunci debug sementara, update tidak bisa dipasang tanpa uninstall."
+            echo "::error::Secret MNW_KEYSTORE_B64 belum diisi. APK release wajib ditandatangani kunci release (tidak pernah kunci debug)."
+            exit 1
           fi
           if [ -n "$SERVER_URL" ]; then EXTRA="-PSERVER_URL=$SERVER_URL"; fi
           ./gradlew assembleRelease --no-daemon $EXTRA
