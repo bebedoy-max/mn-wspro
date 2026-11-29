@@ -108,8 +108,10 @@ export default async function dashboard(el) {
           <td>${Number(r.unconfirmed) ? `<span class="warn">${num(r.unconfirmed)}</span>` : '0'}</td>
           <td>${r.last_sent ? `${clock(r.last_sent)} <span class="muted">· ${ago(r.last_sent)}</span>` : '-'}</td></tr>`),
         'Belum ada blaster yang aktif dalam 60 menit terakhir')
-      : table(['Waktu', 'Blaster', 'Kampanye', 'Nomor', 'Status', 'Reward'],
-        slice.map((r) => `<tr><td>${clock(r.at)}</td><td>${esc(r.username || '-')}</td><td>${esc(r.campaign_name)}</td>
+      : table(['Waktu', 'Blaster', 'Nomor blast', 'Kampanye', 'Nomor tujuan', 'Status', 'Reward'],
+        slice.map((r) => `<tr${r.user_id ? ` class="click" data-user="${r.user_id}"` : ''}><td>${clock(r.at)}</td>
+          <td>${r.user_id ? `<b class="link">${esc(r.username || '-')}</b>` : '-'}</td>
+          <td class="mono">${r.sender_phone ? esc(r.sender_phone) : '<span class="muted">-</span>'}</td><td>${esc(r.campaign_name)}</td>
           <td class="mono">${esc(r.phone)}</td><td>${badge(r.status)}${r.fail_reason ? ` <span class="muted small">${esc(r.fail_reason)}</span>` : ''}</td>
           <td>${r.reward ? rp(r.reward) : '-'}</td></tr>`),
         'Belum ada pesan dalam 60 menit terakhir');

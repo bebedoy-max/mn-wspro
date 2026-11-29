@@ -86,8 +86,8 @@ monitorRouter.get('/dashboard', wrap(async (_req, res) => {
       where u.role = 'blaster' and (s.uid is not null or u.last_seen_at > now() - interval '5 minutes')
       group by u.id order by max(s.sent_at) desc nulls last, u.last_seen_at desc nulls last limit 300`),
     pool.query(`
-      select t.id, t.phone, t.status, coalesce(t.sent_at, t.claimed_at) as at, t.fail_reason,
-             u.username, c.name as campaign_name, r.amount as reward
+      select t.id, t.phone, t.sender_phone, t.status, coalesce(t.sent_at, t.claimed_at) as at, t.fail_reason,
+             t.claimed_by as user_id, u.username, c.name as campaign_name, r.amount as reward
       from targets t join campaigns c on c.id = t.campaign_id
       left join users u on u.id = t.claimed_by
       left join reward_ledger r on r.target_id = t.id and r.kind = 'message'
