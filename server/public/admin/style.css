@@ -83,12 +83,14 @@ button:disabled { opacity: .5; cursor: default; filter: none; }
 .logo-lg { width: 76px; height: 76px; border-radius: 20px; }
 
 /* ---------- Kerangka ---------- */
-.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px; padding: 10px 22px; background: linear-gradient(135deg, var(--hero1), var(--nav)); border-bottom: 1px solid var(--line-soft); }
+.topbar { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 10px 22px; background: linear-gradient(135deg, var(--hero1), var(--nav)); border-bottom: 1px solid var(--line-soft); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 700; font-size: 15px; white-space: nowrap; }
 .brand img { height: 40px; width: auto; display: block; }
 .logo-wide { display: block; width: 100%; max-width: 260px; height: auto; margin: -6px auto 4px; }
 .brand:hover { text-decoration: none; }
-.seg { display: flex; gap: 4px; flex: 1; justify-content: center; background: rgb(0 0 0 / .18); padding: 4px; border-radius: 999px; border: 1px solid var(--line-soft); max-width: 820px; margin: 0 auto; }
+.seg { display: flex; gap: 4px; justify-content: center; background: rgb(0 0 0 / .18); padding: 4px; border-radius: 999px; border: 1px solid var(--line-soft); }
+.topbar > .brand { justify-self: start; }
+.topbar > .me { justify-self: end; }
 .seg a { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 13.5px; white-space: nowrap; }
 .seg a:hover { color: var(--text); text-decoration: none; background: rgb(255 255 255 / .04); }
 .seg a.active { background: var(--brand); color: var(--brand-ink); }
