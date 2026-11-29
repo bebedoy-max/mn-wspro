@@ -114,6 +114,10 @@ export default async function settings(el) {
       return;
     } else {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
+        ${panel({ title: 'Landing page', desc: 'Halaman yang tampil saat pengunjung membuka alamat utama. Admin login lewat /admin.',
+          body: `<label>Tampilan<select name="landing_variant">${[[1, 'Teal Glass'], [2, 'Neon Gold'], [3, 'Clean Light'], [4, 'Phone Mockup'], [5, 'Bold Gradient']]
+            .map(([v, n]) => `<option value="${v}">${v}. ${n}</option>`).join('')}</select></label>
+            <p class="hint">Pratinjau: ${[1, 2, 3, 4, 5].map((v) => `<a href="/landing/v${v}.html" target="_blank" rel="noopener">${v}</a>`).join(' · ')}</p>` })}
         ${panel({ title: 'Pendaftaran', body: `<label class="check"><input name="allow_register" type="checkbox"> Izinkan blaster mendaftar sendiri dari aplikasi</label>
           <p class="hint">Bila dimatikan, akun blaster hanya bisa dibuat admin dari menu Pengguna.</p>` })}
       </div>${save}</form>`;

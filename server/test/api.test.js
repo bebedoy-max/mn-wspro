@@ -767,3 +767,16 @@ test('mode Batch: ambil N nomor sekaligus (teks), tugas terbuka dilanjutkan', { 
   await pool.query('update users set last_claim_at = null');
   assert.equal((await call('POST', '/api/tasks/claim-batch', { n: 20 }, tok)).body.tasks.length, 5);
 });
+
+test('landing page di halaman utama, variasi dipilih admin', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const home = await fetch(`${base}/`, { redirect: 'manual' });
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /Download APK/);
+  const info = await (await fetch(`${base}/api/public/landing`)).json();
+  assert.ok('reward_image' in info && 'min_withdraw' in info);
+  await call('PUT', '/api/admin/settings', { landing_variant: '3' }, T);
+  assert.match(await (await fetch(`${base}/`)).text(), /Ubah WhatsApp kamu jadi sumber penghasilan/);
+  assert.equal((await fetch(`${base}/panduan`)).headers.get('content-type'), 'application/pdf');
+  await call('PUT', '/api/admin/settings', { landing_variant: 1 }, T);
+});

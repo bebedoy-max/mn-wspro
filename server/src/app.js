@@ -6,7 +6,8 @@ import { errorHandler } from './errors.js';
 import { appRouter } from './routes/app.js';
 import { adminRouter } from './routes/admin.js';
 import { mediaHandler } from './media.js';
-import { downloadHandler, versionHandler } from './releases.js';
+import { downloadHandler, latestRelease, versionHandler } from './releases.js';
+import { getSettings } from './settings.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -24,6 +25,17 @@ export function createApp() {
   // Versi APK terbaru & unduhan (publik): blaster cukup membuka https://<server>/apk.
   app.get('/api/app/version', versionHandler);
   app.get('/apk', downloadHandler);
+  // Info publik untuk landing page (tarif, minimal penarikan, versi APK, kontak support).
+  app.get('/api/public/landing', async (_req, res, next) => {
+    try {
+      const [s, rel] = await Promise.all([getSettings(), latestRelease()]);
+      res.set('Cache-Control', 'public, max-age=60').json({
+        reward_image: s.reward_per_message, reward_text: s.reward_per_message_text, min_withdraw: s.min_withdraw,
+        usdt: s.usdt_enabled, referral_l1: s.referral_levels > 0 ? s.referral_rate_l1 : 0,
+        support_telegram: s.support_telegram || null, apk: rel ? { version_name: rel.version_name, size: rel.size } : null,
+      });
+    } catch (e) { next(e); }
+  });
   app.use('/api/admin', adminRouter);
   app.use('/api', appRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Tidak ditemukan' }));
@@ -38,7 +50,16 @@ export function createApp() {
   app.use('/admin', express.static(path.join(here, '..', 'public', 'admin')));
   // Aplikasi worker (dibuka di WebView APK; bisa juga di browser untuk klaim/referal).
   app.use('/app', express.static(path.join(here, '..', 'public', 'app')));
-  app.get('/', (_req, res) => res.redirect('/admin/'));
+  // Halaman utama = landing page (variasi dipilih di Pengaturan admin); admin login lewat /admin.
+  const landingDir = path.join(here, '..', 'public', 'landing');
+  app.get('/', async (_req, res, next) => {
+    try {
+      const v = (await getSettings()).landing_variant || 1;
+      res.set('Cache-Control', 'no-cache').sendFile(path.join(landingDir, `v${v}.html`));
+    } catch (e) { next(e); }
+  });
+  app.get('/panduan', (_req, res) => res.download(path.join(landingDir, 'panduan-apro-bc.pdf'), 'Panduan-Instalasi-APRO-BC.pdf'));
+  app.use('/landing', express.static(landingDir));
 
   app.use(errorHandler);
   return app;
