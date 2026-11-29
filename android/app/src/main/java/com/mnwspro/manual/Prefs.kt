@@ -6,7 +6,9 @@ class Prefs(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("mnw", Context.MODE_PRIVATE)
 
     var serverUrl: String
-        get() = sp.getString(KEY_SERVER, null)?.takeIf { it.isNotBlank() } ?: BuildConfig.DEFAULT_SERVER_URL
+        // Alamat lama (mn.wspro.io) yang tersimpan dari versi awal diabaikan: pindah otomatis ke domain baru.
+        get() = sp.getString(KEY_SERVER, null)?.takeIf { it.isNotBlank() && !it.contains("mn.wspro.io") }
+            ?: BuildConfig.DEFAULT_SERVER_URL
         set(value) = sp.edit().putString(KEY_SERVER, value.trim().trimEnd('/')).apply()
 
     var token: String?

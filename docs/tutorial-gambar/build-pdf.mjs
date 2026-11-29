@@ -70,7 +70,7 @@ th{background:#0f4c47}
     <li>HP Android 8 atau lebih baru</li>
     <li>WhatsApp / WhatsApp Business <b>sudah login</b> di HP ini</li>
     <li>Internet stabil dan baterai cukup</li>
-    <li>File APK dari admin (atau buka <b>mn.wspro.io/apk</b>)</li></ul></div>
+    <li>File APK dari admin (atau buka <b>apro.fly/apk</b>)</li></ul></div>
   <div class="legend"><span><i style="border-color:#ff2d55"></i>Kotak merah = ketuk</span><span><i style="border-color:#f2b33d"></i>Kotak kuning = isi / ketik</span><span><i style="border-color:#4fe0a0"></i>Kotak hijau = berhasil</span></div>
   <p style="margin-top:8mm;font-size:10pt">Gambar diambil dari HP Honor. Nama menu bisa sedikit berbeda di merek HP lain.</p>
 </div>

@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val serverUrl = (project.findProperty("SERVER_URL") as String?)?.trimEnd('/') ?: "https://mn.wspro.io"
+val serverUrl = (project.findProperty("SERVER_URL") as String?)?.trimEnd('/') ?: "https://apro.fly"
 
 // Nomor build naik otomatis di GitHub Actions (100 + nomor run) agar setiap APK baru selalu
 // "lebih baru" dan bisa dipasang sebagai update. Build lokal memakai angka di bawah.
@@ -29,7 +29,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "1.8.0"
+        versionName = "1.8.1"
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"$serverUrl\"")
     }
 
