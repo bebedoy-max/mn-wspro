@@ -1,5 +1,5 @@
 // Laporan: ringkasan per rentang tanggal (WIB) dan unduhan Excel.
-import { $, $$, api, download, esc, icon, num, pageHead, panel, rp, stat, table } from '../lib.js';
+import { $, $$, api, download, esc, icon, num, pageHead, pager, panel, rp, stat, table } from '../lib.js';
 
 const wibDate = (offsetDays = 0) => new Date(Date.now() + 7 * 3600_000 - offsetDays * 86400_000).toISOString().slice(0, 10);
 
@@ -39,16 +39,31 @@ export default async function reports(el) {
       stat({ label: 'Kendala', value: num(Number(t.unconfirmed) + Number(t.failed) + Number(t.invalid)), iconName: 'alert', tone: 'warning', hint: `${num(t.unconfirmed)} tanpa centang · ${num(t.invalid)} tidak terdaftar · ${num(t.failed)} gagal` }),
       stat({ label: 'Reward', value: rp(t.reward), iconName: 'coins', tone: 'info', hint: `${rp(t.paid)} penarikan dibayar` }),
     ].join('');
+    rows = d.rows;
+    rangeLabel = d.from === d.to ? `Tanggal ${d.from}` : `${d.from} s/d ${d.to}`;
+    page = 1;
+    renderTable();
+  }
+
+  // Rekap per blaster: 20 baris per halaman.
+  const PAGE_SIZE = 20;
+  let rows = [];
+  let rangeLabel = '';
+  let page = 1;
+  function renderTable() {
+    const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     $('#rTable').innerHTML = panel({
-      title: 'Rekap per blaster', desc: d.from === d.to ? `Tanggal ${d.from}` : `${d.from} s/d ${d.to}`,
+      title: `Rekap per blaster <span class="count">${num(rows.length)}</span>`, desc: rangeLabel,
       body: table(['Blaster', 'Terkirim', 'Centang 2', 'Dibaca', 'Tanpa centang', 'Gagal', 'Tidak terdaftar', 'Reward', 'Dibayar'],
-        d.rows.map((r) => `<tr><td><b>${esc(r.username)}</b></td><td>${num(r.sent)}</td><td>${num(r.delivered)}</td><td>${num(r.read)}</td>
+        slice.map((r) => `<tr><td><b>${esc(r.username)}</b></td><td>${num(r.sent)}</td><td>${num(r.delivered)}</td><td>${num(r.read)}</td>
           <td>${num(r.unconfirmed)}</td><td>${num(r.failed)}</td><td>${num(r.invalid)}</td><td>${rp(r.reward)}</td><td>${rp(r.paid)}</td></tr>`),
-        'Tidak ada aktivitas di rentang ini'),
+        'Tidak ada aktivitas di rentang ini') + pager(page, PAGE_SIZE, rows.length, 'data-rpage'),
     });
   }
 
   el.addEventListener('click', (e) => {
+    const pg = e.target.closest('[data-rpage]');
+    if (pg && !pg.disabled) { page = Number(pg.dataset.rpage); renderTable(); $('#rTable').scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     const r = e.target.closest('[data-range]');
     const x = e.target.closest('[data-export]');
     if (r) {
