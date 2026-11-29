@@ -504,7 +504,7 @@ function targetsDialog(c) {
     const { items } = await api('GET', `/admin/campaigns/${c.id}/targets?status=${encodeURIComponent(status)}`);
     $('[data-list]', d).innerHTML = table(['Nomor', 'Status', 'Blaster', 'Percobaan', 'Terkirim', 'Centang 2', 'Catatan'],
       items.map((t) => `<tr><td class="mono">${esc(t.phone)}</td><td>${badge(t.status)}</td><td>${esc(t.username || '-')}</td>
-        <td>${t.attempts}</td><td>${time(t.sent_at)}</td><td>${time(t.delivered_at)}</td><td class="muted">${esc(t.fail_reason || '')}</td></tr>`));
+        <td>${t.attempts}</td><td>${time(t.sent_at)}</td><td>${time(t.delivered_at)}</td><td class="muted">${esc(t.fail_reason || '')}</td></tr>`), 'Belum ada nomor', 'm-rows m-targets');
   };
   d.addEventListener('click', (e) => { const b = e.target.closest('[data-ts]'); if (b) load(b.dataset.ts).catch((ex) => toast(ex.message, 'bad')); });
   load('').catch((ex) => toast(ex.message, 'bad'));

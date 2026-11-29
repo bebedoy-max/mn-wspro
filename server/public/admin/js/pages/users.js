@@ -43,7 +43,7 @@ export default async function users(el) {
       desc: `${num(total)} akun${state.q ? ` cocok dengan "${esc(state.q)}"` : ''} · klik baris untuk detail`,
       actions: tabs([['all', 'Semua'], ['active', 'Aktif'], ['blacklist', 'Diblacklist', s.blacklisted], ['staff', 'Admin', s.staff]], state.tab, 'data-utab'),
       body: `<div class="toolbar"><label class="search">${icon('search')}<input id="uSearch" placeholder="Cari username..." value="${esc(state.q)}"></label></div>`
-        + table(['Pengguna', 'Saldo', 'Terkirim', 'Rekening', 'Peran', 'Status', ''], rows, state.q ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna')
+        + table(['Pengguna', 'Saldo', 'Terkirim', 'Rekening', 'Peran', 'Status', ''], rows, state.q ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna', 'm-rows m-users')
         + pager(page, size, total, 'data-upage'),
     });
     const input = $('#uSearch');
@@ -146,7 +146,7 @@ export async function openUser(id, onChange) {
         <td class="mono m-s">${x.sender_phone ? esc(x.sender_phone) : '<span class="muted">-</span>'}</td><td class="mono m-d">${esc(x.phone)}</td><td class="m-c">${badge(x.status)}</td><td class="m-hide">${x.reward ? rp(x.reward) : '-'}</td></tr>`), 'Belum pernah mengirim', 'm-rows m-sends') : empty('Belum pernah mengirim')}
       <h4>Riwayat penarikan</h4>
       ${d.withdrawals.length ? table(['Diajukan', 'Jumlah', 'Tujuan', 'Status'], d.withdrawals.map((w) => `<tr><td>${time(w.created_at)}</td><td><b>${rp(w.amount)}</b></td>
-        <td>${esc(w.method)} · <span class="mono">${esc(w.account)}</span></td><td>${badge(w.status)}${w.note ? ` <span class="muted small">${esc(w.note)}</span>` : ''}</td></tr>`)) : empty('Belum ada penarikan')}
+        <td>${esc(w.method)} · <span class="mono">${esc(w.account)}</span></td><td>${badge(w.status)}${w.note ? ` <span class="muted small">${esc(w.note)}</span>` : ''}</td></tr>`), 'Belum ada penarikan', 'm-rows m-wdh') : empty('Belum ada penarikan')}
     </div>
     <div class="modal-foot spread">
       <div class="row-btns">

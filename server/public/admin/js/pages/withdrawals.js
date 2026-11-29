@@ -60,7 +60,7 @@ export default async function withdrawals(el) {
       title: 'Pengajuan penarikan', desc: `${num(total)} pengajuan${pending ? ' · terlama di atas' : ''} · diperbarui otomatis tiap 10 detik`,
       actions: tabs([['pending', 'Menunggu', s.pending_count], ['approved', 'Selesai'], ['rejected', 'Ditolak'], ['all', 'Semua']], state.status, 'data-wtab'),
       body: `<div class="toolbar"><label class="search">${icon('search')}<input id="wSearch" placeholder="Cari username atau nomor rekening..." value="${esc(state.q)}"></label></div>`
-        + table(['Blaster', 'Jumlah', 'Tujuan pencairan', 'Diajukan', 'Status', ''], rows, pending ? 'Tidak ada pengajuan yang menunggu' : 'Tidak ada pengajuan')
+        + table(['Blaster', 'Jumlah', 'Tujuan pencairan', 'Diajukan', 'Status', ''], rows, pending ? 'Tidak ada pengajuan yang menunggu' : 'Tidak ada pengajuan', `m-rows ${pending ? 'm-wd-pending' : 'm-wd-done'}`)
         + pager(page, size, total, 'data-wpage'),
     });
     const input = $('#wSearch');

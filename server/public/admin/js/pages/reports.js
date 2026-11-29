@@ -57,7 +57,7 @@ export default async function reports(el) {
       body: table(['Blaster', 'Terkirim', 'Centang 2', 'Dibaca', 'Tanpa centang', 'Gagal', 'Tidak terdaftar', 'Reward', 'Dibayar'],
         slice.map((r) => `<tr><td><b>${esc(r.username)}</b></td><td>${num(r.sent)}</td><td>${num(r.delivered)}</td><td>${num(r.read)}</td>
           <td>${num(r.unconfirmed)}</td><td>${num(r.failed)}</td><td>${num(r.invalid)}</td><td>${rp(r.reward)}</td><td>${rp(r.paid)}</td></tr>`),
-        'Tidak ada aktivitas di rentang ini') + pager(page, PAGE_SIZE, rows.length, 'data-rpage'),
+        'Tidak ada aktivitas di rentang ini', 'm-rows m-rekap') + pager(page, PAGE_SIZE, rows.length, 'data-rpage'),
     });
   }
 
