@@ -63,7 +63,7 @@ appRouter.get('/me', wrap(async (req, res) => {
     getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), getAccount(req.user.id), latestRelease(),
   ]);
   const { rows: extra } = await pool.query(
-    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.send_mode, u.batch_size, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
+    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.send_mode, u.batch_size, u.max_messages, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
        (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
        (select count(*) from targets t join campaigns c on c.id = t.campaign_id
           where c.status = 'running' and t.status = 'pending') as queue_running,
@@ -83,6 +83,8 @@ appRouter.get('/me', wrap(async (req, res) => {
       send_mode: extra[0]?.send_mode === 'batch' ? 'batch' : 'normal',
       batch_size: extra[0]?.batch_size || 10,
       batch_sizes: BATCH_SIZES,
+      // Dibaca APK: berhenti otomatis setelah N pesan terkirim dalam satu sesi (mode Normal); 0 = tanpa batas.
+      max_messages: extra[0]?.max_messages || 0,
     },
     app_release: publicRelease(release),
   });
@@ -130,6 +132,12 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
     vals.push(Number(b.batch_size));
     sets.push(`batch_size = $${vals.length}`);
   }
+  if (b.max_messages !== undefined) {
+    const n = b.max_messages === '' || b.max_messages === null ? 0 : Number(b.max_messages);
+    if (!Number.isInteger(n) || n < 0 || n > 100000) throw new HttpError(400, 'Maks pesan harus angka 0 - 100.000 (0 = tanpa batas)');
+    vals.push(n);
+    sets.push(`max_messages = $${vals.length}`);
+  }
   if (b.typing_effect !== undefined) {
     vals.push(b.typing_effect === true || b.typing_effect === 'true');
     sets.push(`typing_effect = $${vals.length}`);
@@ -140,7 +148,7 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
   }
   if (sets.length) sets.push('wa_issue = null', 'wa_issue_at = null'); // pengaturan WhatsApp diubah -> boleh mencoba lagi
   if (sets.length) await pool.query(`update users set ${sets.join(', ')} where id = $1`, vals);
-  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, typing_effect, send_mode, batch_size, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
+  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, typing_effect, send_mode, batch_size, max_messages, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
   res.json(rows[0]);
 }));
 

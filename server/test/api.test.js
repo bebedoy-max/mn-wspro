@@ -780,3 +780,12 @@ test('landing page di halaman utama, variasi dipilih admin', { skip }, async () 
   assert.equal((await fetch(`${base}/panduan`)).headers.get('content-type'), 'application/pdf');
   await call('PUT', '/api/admin/settings', { landing_variant: 4 }, T);
 });
+
+test('maks pesan per sesi (mode Normal)', { skip }, async () => {
+  const tok = (await call('POST', '/api/auth/register', { username: 'maksuser', password: 'rahasia1' })).body.token;
+  assert.equal((await call('GET', '/api/me', null, tok)).body.settings.max_messages, 0);
+  assert.equal((await call('PUT', '/api/me/wa', { max_messages: -1 }, tok)).status, 400);
+  assert.equal((await call('PUT', '/api/me/wa', { max_messages: 150 }, tok)).body.max_messages, 150);
+  assert.equal((await call('GET', '/api/me', null, tok)).body.settings.max_messages, 150);
+  assert.equal((await call('PUT', '/api/me/wa', { max_messages: '' }, tok)).body.max_messages, 0);
+});

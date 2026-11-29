@@ -128,6 +128,7 @@ class BlastAccessibilityService : AccessibilityService() {
         var unconfirmedStreak = 0
         var failedStreak = 0
         val streaks = Streaks()
+        var sessionSent = 0 // pesan yang benar-benar dikirim (tombol Kirim ditekan) dalam sesi ini
         var me: Me? = null
         var tasksSinceRefresh = 0
         var tasksSinceVerify = 0
@@ -198,6 +199,7 @@ class BlastAccessibilityService : AccessibilityService() {
                         tasksSinceRefresh++
                         tasksSinceVerify++
                         val outcome = sendOne(claim.task, settings)
+                        if (outcome == Outcome.SENT || outcome == Outcome.UNCONFIRMED) sessionSent++
                         when (outcome) {
                             Outcome.SENT -> { unconfirmedStreak = 0; failedStreak = 0 }
                             Outcome.UNCONFIRMED -> { unconfirmedStreak++; failedStreak = 0 }
@@ -207,6 +209,11 @@ class BlastAccessibilityService : AccessibilityService() {
                         }
                         if (outcome == Outcome.NO_WHATSAPP) {
                             Engine.notice("Aplikasi WhatsApp tidak ditemukan. Blast dihentikan.")
+                            break
+                        }
+                        val limit = me?.maxMessages ?: 0
+                        if (limit > 0 && sessionSent >= limit) {
+                            Engine.notice("Maks pesan tercapai: $sessionSent pesan terkirim. Blast berhenti otomatis.")
                             break
                         }
                         if (outcome == Outcome.WA_NOT_READY) {

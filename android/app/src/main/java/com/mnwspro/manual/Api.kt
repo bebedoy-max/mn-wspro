@@ -50,6 +50,8 @@ data class Me(
     /** "normal" atau "batch" (tab yang dipilih worker). */
     val sendMode: String = "normal",
     val batchSize: Int = 10,
+    /** Mode Normal: berhenti setelah N pesan terkirim dalam satu sesi; 0 = tanpa batas. */
+    val maxMessages: Int = 0,
     val payoutAccount: PayoutAccount?,
     val appRelease: AppRelease?,
 )
@@ -153,6 +155,7 @@ class Api(private val prefs: Prefs) {
             typingEffect = s.optBoolean("typing_effect", false),
             sendMode = s.optString("send_mode", "normal"),
             batchSize = s.optInt("batch_size", 10).coerceIn(10, 50),
+            maxMessages = s.optInt("max_messages", 0).coerceAtLeast(0),
             payoutAccount = r.optJSONObject("payout_account")?.let(::parseAccount),
             appRelease = r.optJSONObject("app_release")?.let(::parseRelease),
         )

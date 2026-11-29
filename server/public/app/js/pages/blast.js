@@ -32,7 +32,7 @@ export default async function blast(el) {
     const me = store.me;
     const u = me.user;
     const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone, u.send_image,
-      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, u.send_speed, u.typing_effect, u.send_mode, u.batch_size]);
+      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, u.send_speed, u.typing_effect, u.send_mode, u.batch_size, u.max_messages]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -87,7 +87,9 @@ export default async function blast(el) {
             <label>Kecepatan kirim
               <select id="speedSel" ${st.running ? 'disabled' : ''}>${Object.entries(me.settings.speeds || {}).map(([k, v]) =>
                 `<option value="${k}" ${(u.send_speed || 'aman') === k ? 'selected' : ''}>${esc(v.label)} (${v.min}–${v.max} detik)</option>`).join('')}</select></label>
-            <p class="hint">Jeda acak antar pesan. Makin lambat makin aman untuk akun WhatsApp kamu.</p>
+            <label>Maks pesan
+              <input id="maxMsg" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="0 = unlimited"
+                value="${Number(u.max_messages) || 0}" ${st.running ? 'disabled' : ''}><small class="muted max-hint">0 = unlimited</small></label>
           </div>
           ${(() => {
             const ok = u.send_speed === 'aman_banget' && u.send_image === false;
@@ -136,6 +138,12 @@ export default async function blast(el) {
   }
 
   el.addEventListener('change', (e) => {
+    if (e.target.id === 'maxMsg') {
+      api('PUT', '/me/wa', { max_messages: e.target.value === '' ? 0 : Number(e.target.value) })
+        .then((r) => { Object.assign(store.me.user, r); toast(r.max_messages ? `Blast berhenti otomatis setelah ${r.max_messages} pesan` : 'Maks pesan: 0 = unlimited'); refreshMe().catch(() => {}); })
+        .catch((ex) => toast(ex.message, 'bad'));
+      return;
+    }
     if (e.target.id === 'batchSel') {
       api('PUT', '/me/wa', { batch_size: Number(e.target.value) })
         .then((r) => { Object.assign(store.me.user, r); toast(`Batch ${r.batch_size} nomor`); lastSig = ''; render(); refreshMe().catch(() => {}); })
