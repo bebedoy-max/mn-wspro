@@ -52,7 +52,7 @@ export default async function withdrawals(el) {
       <td>${time(w.created_at)}<span class="sub">${ago(w.created_at)}</span></td>
       <td>${badge(w.status)}${w.note ? `<span class="sub">${esc(w.note)}</span>` : ''}${w.processed_at ? `<span class="sub">${time(w.processed_at)}</span>` : ''}</td>
       <td class="right">${w.status !== 'pending' ? (w.processed_by_name ? `<span class="sub">oleh ${esc(w.processed_by_name)}</span>` : '')
-        : w.claimed_by_me ? `<div class="row-btns"><span class="badge tone-warn">Sedang Anda proses</span><button class="sm" data-proc>${icon('play')} Lanjutkan</button></div>`
+        : w.claimed_by_me ? `<button class="sm" data-proc>${icon('play')} Proses</button>`
         : w.claimed_by ? `<div class="row-btns"><span class="badge tone-info">Diproses ${esc(w.claimed_by_name || 'admin lain')}</span>${isSuper() ? '<button class="sm ghost" data-force>Lepas paksa</button>' : ''}</div>`
         : `<button class="sm" data-proc>${icon('play')} Proses</button>`}</td>
     </tr>`);
@@ -111,13 +111,19 @@ export default async function withdrawals(el) {
           <div class="kv"><span>Diajukan</span><b>${time(w.created_at)}</b></div>
         </div>
         ${usdt ? `<label>${onchain ? 'TxID transfer (wajib, diverifikasi server)' : 'Order ID Binance (opsional)'}<input data-txid autocomplete="off"></label>` : ''}
-        <p class="hint">Transfer dulu, lalu tekan <b>Sudah dibayar</b>. Tutup pop up ini bila belum selesai: pengajuan tetap terkunci untuk Anda (lanjutkan dari daftar), dan lepas otomatis bila ditinggal 10 menit.</p>
+        <p class="hint">Transfer dulu, lalu tekan <b>Sudah dibayar</b>. Tekan <b>Cancel</b> (atau tutup pop up) bila batal: pengajuan kembali ke daftar dan bisa diproses admin lain.</p>
         <p class="error" data-err></p>
       </div>
       <div class="modal-foot spread">
-        <button type="button" class="ghost" data-release>Lepas</button>
+        <button type="button" class="ghost" data-release>Cancel</button>
         <div class="row-btns"><button type="button" class="ghost" data-rej>Tolak</button><button type="button" data-paid>${icon('check')} Sudah dibayar</button></div>
-      </div>`, { onClose: () => { clearInterval(beat); load(); } });
+      </div>`, { onClose: () => {
+      clearInterval(beat);
+      // Ditutup tanpa dibayar / ditolak (Cancel, X, ketuk luar): kunci dilepas agar kembali "Proses".
+      const rel = done ? Promise.resolve() : api('POST', `/admin/withdrawals/${w.id}/release`).catch(() => {});
+      rel.finally(() => load());
+    } });
+    let done = false;
     const beat = setInterval(() => api('POST', `/admin/withdrawals/${w.id}/touch`).catch((ex) => { $('[data-err]', d).textContent = ex.message; }), 45000);
     const busy = (on) => d.querySelectorAll('.modal-foot button').forEach((b) => { b.disabled = on; });
     $('[data-paid]', d).addEventListener('click', async () => {
@@ -127,6 +133,7 @@ export default async function withdrawals(el) {
       busy(true);
       try {
         await api('POST', `/admin/withdrawals/${w.id}`, { status: 'approved', txid: txid || undefined });
+        done = true;
         toast(`Penarikan ${w.username} ditandai dibayar`);
         d.close();
       } catch (ex) { $('[data-err]', d).textContent = ex.message; busy(false); }
@@ -137,14 +144,12 @@ export default async function withdrawals(el) {
       busy(true);
       try {
         await api('POST', `/admin/withdrawals/${w.id}`, { status: 'rejected', note });
+        done = true;
         toast('Penarikan ditolak, saldo kembali ke blaster');
         d.close();
       } catch (ex) { $('[data-err]', d).textContent = ex.message; busy(false); }
     });
-    $('[data-release]', d).addEventListener('click', async () => {
-      try { await api('POST', `/admin/withdrawals/${w.id}/release`); toast('Pengajuan dikembalikan ke daftar'); } catch (ex) { toast(ex.message, 'bad'); }
-      d.close();
-    });
+    $('[data-release]', d).addEventListener('click', () => { toast('Dibatalkan, pengajuan kembali ke daftar'); d.close(); });
   }
 
   $('#wReload').addEventListener('click', () => load().then(() => toast('Data diperbarui')));
