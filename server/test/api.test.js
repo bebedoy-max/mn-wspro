@@ -824,6 +824,11 @@ test('rotasi teks & gambar kampanye, istirahat acak', { skip }, async () => {
   const me = (await call('GET', '/api/me', null, tok)).body;
   assert.equal(me.settings.rest_enabled, true);
   assert.ok(me.settings.rest_every_max >= me.settings.rest_every_min);
+  // Blaster bisa mematikan istirahat acak sendiri.
+  assert.equal((await call('PUT', '/api/me/wa', { rest_enabled: false }, tok)).body.rest_enabled, false);
+  assert.equal((await call('GET', '/api/me', null, tok)).body.settings.rest_enabled, false);
+  assert.equal((await call('GET', '/api/me', null, tok)).body.settings.rest_available, true);
+  await call('PUT', '/api/me/wa', { rest_enabled: true }, tok);
   await call('PUT', '/api/me/wa', { send_image: true }, tok);
   const texts = new Set();
   const shas = new Set();

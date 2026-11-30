@@ -27,7 +27,7 @@ export default async function settings(el) {
           body: `<div class="form-2">${field('claim_timeout_sec', 'Batas klaim (detik)', 'type="number" min="60"', 'Nomor kembali ke antrean bila tidak dilaporkan')}
             ${field('max_attempts', 'Maks percobaan per nomor', 'type="number" min="1" max="10"')}</div>
             ${field('max_unconfirmed_streak', 'Berhenti otomatis setelah N pesan tanpa centang beruntun', 'type="number" min="1"')}` })}
-        ${panel({ title: 'Istirahat acak (anti deteksi)', desc: 'Aplikasi blaster berhenti sejenak setelah sejumlah pesan acak, dengan lama istirahat acak, agar pola kirim tidak seragam. Berlaku di mode Normal (APK 1.9.0+).',
+        ${panel({ title: 'Istirahat acak (anti deteksi)', desc: 'Aplikasi blaster berhenti sejenak setelah sejumlah pesan acak, dengan lama istirahat acak, agar pola kirim tidak seragam. Berlaku di mode Normal (APK 1.9.0+); blaster bisa mematikannya sendiri lewat toggle Istirahat Acak di aplikasi.',
           body: `<label class="check"><input name="rest_enabled" type="checkbox"> Aktifkan istirahat acak</label>
             <div class="form-2">${field('rest_every_min', 'Istirahat setiap minimal (pesan)', 'type="number" min="1" max="500"')}
             ${field('rest_every_max', 'Istirahat setiap maksimal (pesan)', 'type="number" min="1" max="500"')}</div>

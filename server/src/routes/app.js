@@ -64,7 +64,7 @@ appRouter.get('/me', wrap(async (req, res) => {
     getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), listAccounts(req.user.id), latestRelease(),
   ]);
   const { rows: extra } = await pool.query(
-    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.send_mode, u.batch_size, u.max_messages, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
+    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.rest_enabled, u.send_mode, u.batch_size, u.max_messages, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
        (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
        (select count(*) from targets t join campaigns c on c.id = t.campaign_id
           where c.status = 'running' and t.status = 'pending') as queue_running,
@@ -86,6 +86,9 @@ appRouter.get('/me', wrap(async (req, res) => {
       batch_sizes: BATCH_SIZES,
       // Dibaca APK: berhenti otomatis setelah N pesan terkirim dalam satu sesi (mode Normal); 0 = tanpa batas.
       max_messages: extra[0]?.max_messages || 0,
+      // Istirahat acak: diizinkan admin (rest_available) dan dinyalakan blaster (dibaca APK sebagai rest_enabled).
+      rest_available: s.rest_enabled,
+      rest_enabled: s.rest_enabled && extra[0]?.rest_enabled !== false,
     },
     app_release: publicRelease(release),
   });
@@ -139,6 +142,10 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
     vals.push(n);
     sets.push(`max_messages = $${vals.length}`);
   }
+  if (b.rest_enabled !== undefined) {
+    vals.push(!(b.rest_enabled === false || b.rest_enabled === 'false'));
+    sets.push(`rest_enabled = $${vals.length}`);
+  }
   if (b.typing_effect !== undefined) {
     vals.push(b.typing_effect === true || b.typing_effect === 'true');
     sets.push(`typing_effect = $${vals.length}`);
@@ -149,7 +156,7 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
   }
   if (sets.length) sets.push('wa_issue = null', 'wa_issue_at = null'); // pengaturan WhatsApp diubah -> boleh mencoba lagi
   if (sets.length) await pool.query(`update users set ${sets.join(', ')} where id = $1`, vals);
-  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, typing_effect, send_mode, batch_size, max_messages, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
+  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, typing_effect, rest_enabled, send_mode, batch_size, max_messages, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
   res.json(rows[0]);
 }));
 

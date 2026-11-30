@@ -32,7 +32,7 @@ export default async function blast(el) {
     const me = store.me;
     const u = me.user;
     const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone, u.send_image,
-      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, u.send_speed, u.typing_effect, u.send_mode, u.batch_size, u.max_messages]);
+      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, u.send_speed, u.typing_effect, u.rest_enabled, u.send_mode, u.batch_size, u.max_messages]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -67,7 +67,7 @@ export default async function blast(el) {
               `<button type="button" data-mode="${k}" class="${(u.send_mode || 'normal') === k ? 'active' : ''}" ${st.running ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
           ${(u.send_mode || 'normal') === 'batch' ? `
           <div class="panel-body batch-pick">
-            <div class="wa-opt active static"><span class="radio"></span><div><b>Tanpa gambar</b><span>${rp(me.settings.reward_per_message_text)}/pesan</span></div></div>
+            <div class="wa-opt active static"><span class="radio"></span><div><b>Tanpa Gambar</b><span>${rp(me.settings.reward_per_message_text)}/pesan</span></div></div>
             <label>Jumlah per batch
               <select id="batchSel" ${st.running ? 'disabled' : ''}>${(me.settings.batch_sizes || [10, 20, 30, 40, 50]).map((n) =>
                 `<option value="${n}" ${Number(u.batch_size || 10) === n ? 'selected' : ''}>${n} nomor</option>`).join('')}</select></label>
@@ -78,7 +78,7 @@ export default async function blast(el) {
             <p class="hint">Batch hanya untuk pesan teks (draft WhatsApp tidak bisa menyimpan gambar). Pengiriman beruntun lebih berisiko dibatasi WhatsApp.</p>
           </div>` : `
           <div class="panel-body wa-pick">
-            ${[[true, 'Pakai gambar', me.settings.reward_per_message], [false, 'Tanpa gambar', me.settings.reward_per_message_text]].map(([v, label, r]) => `
+            ${[[true, 'Pakai Gambar', me.settings.reward_per_message], [false, 'Tanpa Gambar', me.settings.reward_per_message_text]].map(([v, label, r]) => `
               <button type="button" class="wa-opt ${(u.send_image !== false) === v ? 'active' : ''}" data-img="${v}" ${st.running ? 'disabled' : ''}>
                 <span class="radio"></span><div><b>${label}</b><span>${rp(r)}/pesan</span></div></button>`).join('')}
           </div>
@@ -91,12 +91,15 @@ export default async function blast(el) {
               <input id="maxMsg" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="0 = Unlimited"
                 value="${Number(u.max_messages) > 0 ? Number(u.max_messages) : ''}" ${st.running ? 'disabled' : ''}></label>
           </div>
+          ${me.settings.rest_available ? `<div class="panel-body typing-pick">
+              <label class="switch-row"><div><b>Istirahat Acak</b><span>Jeda istirahat acak anti deteksi</span></div>
+                <input type="checkbox" class="switch" data-act="rest" ${u.rest_enabled !== false ? 'checked' : ''} ${st.running ? 'disabled' : ''}></label>
+            </div>` : ''}
           ${(() => {
             const ok = u.send_speed === 'aman_banget' && u.send_image === false;
             return `<div class="panel-body typing-pick ${ok ? '' : 'off'}">
               <label class="switch-row"><div><b>Efek Mengetik</b>
-                <span>${ok ? 'Pesan diketik huruf demi huruf di WhatsApp, bukan ditempel sekaligus. Penerima melihat "sedang mengetik…".'
-                  : 'Hanya bisa dinyalakan dengan kecepatan <b>Aman Banget (40–60 detik)</b> dan <b>Tanpa gambar</b>.'}</span></div>
+                <span>Khusus Aman Banget dan Tanpa Gambar</span></div>
                 <input type="checkbox" class="switch" data-act="typing" ${ok && u.typing_effect ? 'checked' : ''} ${!ok || st.running ? 'disabled' : ''}></label>
             </div>`;
           })()}
@@ -153,6 +156,12 @@ export default async function blast(el) {
         .catch((ex) => toast(ex.message, 'bad'));
       return;
     }
+    if (e.target.dataset?.act === 'rest') {
+      api('PUT', '/me/wa', { rest_enabled: e.target.checked })
+        .then((r) => { Object.assign(store.me.user, r); toast(r.rest_enabled ? 'Istirahat Acak aktif' : 'Istirahat Acak mati'); refreshMe().catch(() => {}); })
+        .catch((ex) => toast(ex.message, 'bad'));
+      return;
+    }
     if (e.target.dataset?.act === 'typing') {
       api('PUT', '/me/wa', { typing_effect: e.target.checked })
         .then((r) => { Object.assign(store.me.user, r); toast(r.typing_effect ? 'Efek Mengetik aktif' : 'Efek Mengetik mati'); refreshMe().catch(() => {}); })
@@ -169,7 +178,7 @@ export default async function blast(el) {
   });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act],[data-pkg],[data-img],[data-mode]');
-    if (b?.dataset.act === 'autooff' || b?.dataset.act === 'typing') return;
+    if (b?.dataset.act === 'autooff' || b?.dataset.act === 'typing' || b?.dataset.act === 'rest') return;
     if (!b) return;
     e.preventDefault();
     if (b.dataset.mode) {
