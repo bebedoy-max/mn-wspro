@@ -2,7 +2,7 @@
 import { $, api, icon, modal, modalHead, toast } from '/admin/js/lib.js';
 import { bridge } from './bridge.js';
 
-const TITLES = { withdraw: 'Konfirmasi penarikan', password: 'Konfirmasi ganti kata sandi', telegram: 'Konfirmasi ganti akun Telegram' };
+const TITLES = { withdraw: 'Konfirmasi penarikan', password: 'Konfirmasi ganti kata sandi', telegram: 'Konfirmasi ganti akun Telegram', bio: 'Aktifkan sidik jari' };
 
 /**
  * Jalankan tindakan yang dilindungi. action(verifyId) dipanggil tanpa verifikasi dulu; bila server
@@ -117,11 +117,11 @@ async function offerEnroll(ch, verifyId) {
 export async function enrollFromSettings() {
   const bio = bridge.bioStatus();
   if (!bio?.available) { toast('HP ini tidak punya sidik jari yang terdaftar. Verifikasi memakai kode Telegram.', 'bad'); return false; }
-  const ch = await api('POST', '/verify/start', { purpose: 'password' });
+  const ch = await api('POST', '/verify/start', { purpose: 'bio' });
   let body;
   if (ch.required) {
     if (!ch.otp) { toast('Hubungkan akun Telegram dulu, atau hubungi admin untuk reset.', 'bad'); return false; }
-    const id = await otpDialog(ch, 'password');
+    const id = await otpDialog(ch, 'bio');
     if (!id) return false;
     body = { verify_id: id };
   } else {

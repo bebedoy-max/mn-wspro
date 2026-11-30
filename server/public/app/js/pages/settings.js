@@ -67,10 +67,10 @@ export default async function settings(el) {
   // Sidik jari (APK): aktif bila kunci HP ini terdaftar di server.
   const bio = bridge.bioStatus();
   if (bio) {
-    api('POST', '/verify/start', { purpose: 'password' }).then((ch) => {
+    api('POST', '/verify/start', { purpose: 'bio' }).then((ch) => {
       const on = bio.keyId && ch.bio_key_id === bio.keyId;
       $('#bioState').textContent = !bio.available ? 'Tidak tersedia'
-        : on ? 'Aktif · dipakai untuk penarikan, ganti sandi & Telegram' : 'Belum aktif · ketuk untuk mengaktifkan';
+        : on ? 'Aktif' : 'Belum aktif';
       $('#bioBtn').addEventListener('click', async () => {
         if (!bio.available) { toast('HP ini tidak punya sidik jari yang terdaftar. Verifikasi memakai kode Telegram.', 'bad'); return; }
         if (on) { toast('Sidik jari sudah aktif'); return; }

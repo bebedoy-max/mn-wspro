@@ -7,7 +7,9 @@ import { HttpError } from './errors.js';
 import { getSettings } from './settings.js';
 import { callTelegram } from './telegram.js';
 
-export const PURPOSES = { withdraw: 'Penarikan saldo', password: 'Ganti kata sandi', telegram: 'Ganti akun Telegram' };
+export const PURPOSES = {
+  withdraw: 'Penarikan saldo', password: 'Ganti kata sandi', telegram: 'Ganti akun Telegram', bio: 'Aktifkan sidik jari',
+};
 const TTL_MIN = 10;
 const OTP_RESEND_SEC = 60;
 const MAX_ATTEMPTS = 5;
