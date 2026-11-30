@@ -533,3 +533,15 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
   .panel-head .tabs button { flex: 1 1 auto; min-width: 0; padding: 7px 6px; font-size: 12px; gap: 4px; justify-content: center; white-space: nowrap; }
   .panel-head .tabs .count { min-width: 17px; height: 17px; padding: 0 4px; font-size: 10px; }
 }
+/* HP: filter Laporan & tab Pengaturan selebar konten. */
+@media (max-width: 640px) {
+  .filter-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+  .filter-row label { margin: 0; min-width: 0; }
+  .filter-row input[type=date] { width: 100%; min-width: 0; }
+  .filter-row #rShow { grid-column: 1 / -1; width: 100%; justify-content: center; }
+  .filter-row .quick { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .filter-row .quick button { width: 100%; padding: 8px 4px; font-size: 12.5px; justify-content: center; }
+  #sTabs .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; width: 100%; border-radius: 18px; gap: 4px; }
+  #sTabs .tabs button { justify-content: center; padding: 9px 8px; font-size: 12.5px; white-space: nowrap; }
+  #sTabs .tabs button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
