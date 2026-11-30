@@ -27,6 +27,13 @@ export default async function settings(el) {
           body: `<div class="form-2">${field('claim_timeout_sec', 'Batas klaim (detik)', 'type="number" min="60"', 'Nomor kembali ke antrean bila tidak dilaporkan')}
             ${field('max_attempts', 'Maks percobaan per nomor', 'type="number" min="1" max="10"')}</div>
             ${field('max_unconfirmed_streak', 'Berhenti otomatis setelah N pesan tanpa centang beruntun', 'type="number" min="1"')}` })}
+        ${panel({ title: 'Istirahat acak (anti deteksi)', desc: 'Aplikasi blaster berhenti sejenak setelah sejumlah pesan acak, dengan lama istirahat acak, agar pola kirim tidak seragam. Berlaku di mode Normal (APK 1.9.0+).',
+          body: `<label class="check"><input name="rest_enabled" type="checkbox"> Aktifkan istirahat acak</label>
+            <div class="form-2">${field('rest_every_min', 'Istirahat setiap minimal (pesan)', 'type="number" min="1" max="500"')}
+            ${field('rest_every_max', 'Istirahat setiap maksimal (pesan)', 'type="number" min="1" max="500"')}</div>
+            <div class="form-2">${field('rest_sec_min', 'Lama istirahat minimal (detik)', 'type="number" min="10" max="3600"')}
+            ${field('rest_sec_max', 'Lama istirahat maksimal (detik)', 'type="number" min="10" max="3600"')}</div>
+            <p class="hint">Contoh: 5–10 pesan &amp; 60–180 detik = setelah 5 sampai 10 pesan (acak), istirahat 1 sampai 3 menit (acak).</p>` })}
       </div>${save}</form>`;
     } else if (state.tab === 'money') {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
@@ -48,6 +55,7 @@ export default async function settings(el) {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
         ${panel({ title: 'Penarikan USDT & Binance Pay', desc: 'Saldo tetap Rupiah. USDT = (jumlah - biaya penarikan) / kurs - biaya jaringan. Kurs dikunci saat blaster mengajukan.',
           body: `<label class="check"><input name="usdt_enabled" type="checkbox"> Aktifkan penarikan USDT</label>
+            ${state.settings.usdt_enabled ? '' : '<p class="warn">Masih nonaktif: pilihan USDT &amp; Binance belum muncul di aplikasi blaster. Centang di atas lalu Simpan.</p>'}
             <p class="hint">Jaringan yang tersedia untuk blaster:</p>
             ${net('trc20', 'USDT TRC20 (Tron)')}${net('bep20', 'USDT BEP20 (BNB Smart Chain)')}${net('erc20', 'USDT ERC20 (Ethereum)')}${net('binance', 'Binance Pay (Binance ID)')}
             <div class="form-2">${field('usdt_min', 'Minimal diterima on-chain (USDT)', 'type="number" min="0" step="0.01"')}

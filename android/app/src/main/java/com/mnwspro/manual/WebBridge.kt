@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.webkit.JavascriptInterface
+import androidx.fragment.app.FragmentActivity
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -139,6 +140,39 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
     fun share(text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         open(Intent.createChooser(send, "Bagikan kode referal"))
+    }
+
+    // ---------- Sidik jari (verifikasi penarikan / ganti sandi / ganti Telegram) ----------
+
+    /** {available, keyId}: available = HP punya sidik jari kuat yang terdaftar. */
+    @JavascriptInterface
+    fun bioStatus(): String =
+        JSONObject().put("available", Bio.available(activity)).put("keyId", Bio.keyId() ?: JSONObject.NULL).toString()
+
+    /** Tanda tangani nonce dengan sidik jari; hasil dikirim ke window.__aproBio(cbId, hasil). */
+    @JavascriptInterface
+    fun bioSign(nonce: String, title: String, cbId: String) = bio(nonce, title, cbId, false)
+
+    /** Buat kunci sidik jari baru lalu tanda tangani nonce (hasil berisi publicKey untuk didaftarkan ke server). */
+    @JavascriptInterface
+    fun bioEnroll(nonce: String, title: String, cbId: String) = bio(nonce, title, cbId, true)
+
+    @JavascriptInterface
+    fun bioReset() = Bio.reset()
+
+    private fun bio(nonce: String, title: String, cbId: String, enroll: Boolean) {
+        val act = activity as? FragmentActivity ?: return reply(cbId, JSONObject().put("ok", false).put("error", "Tidak didukung"))
+        main.post {
+            runCatching { Bio.sign(act, nonce, title, enroll) { reply(cbId, it) } }
+                .onFailure { reply(cbId, JSONObject().put("ok", false).put("error", it.message ?: "Gagal")) }
+        }
+    }
+
+    private fun reply(cbId: String, result: JSONObject) {
+        main.post {
+            val js = "window.__aproBio && window.__aproBio(${JSONObject.quote(cbId)}, ${result})"
+            (activity as? MainActivity)?.runJs(js)
+        }
     }
 
     private fun open(intent: Intent) {

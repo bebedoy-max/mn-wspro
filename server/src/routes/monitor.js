@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { HttpError, wrap } from '../errors.js';
 import { getSettings } from '../settings.js';
-import { getAccount } from '../payout.js';
+import { listAccounts } from '../payout.js';
 import { getBalance, roundStatsSql } from '../tasks.js';
 
 export const monitorRouter = Router();
@@ -50,7 +50,7 @@ monitorRouter.get('/dashboard', wrap(async (_req, res) => {
       where c.status = 'running' and t.status in ('unconfirmed', 'failed', 'invalid') group by t.status`),
     pool.query(`
       select c.id, c.name, c.reward,
-        (select sha256 from campaign_images where campaign_id = c.id) as image_sha,
+        (select sha256 from campaign_images where campaign_id = c.id order by id limit 1) as image_sha,
         count(t.id) as total,
         count(t.id) filter (where t.status = 'pending') as pending,
         count(t.id) filter (where t.status = 'claimed') as claimed,
@@ -156,7 +156,8 @@ const USER_JOINS = `
     on wp.user_id = u.id
   left join (select claimed_by, count(*) as sent, count(*) filter (where sent_at >= ${DAY_START}) as sent_today
              from targets where sent_at is not null group by claimed_by) st on st.claimed_by = u.id
-  left join payout_accounts pa on pa.user_id = u.id
+  left join lateral (select provider_id, account_number, account_name from payout_accounts a
+    where a.user_id = u.id order by a.id limit 1) pa on true
   left join payout_providers p on p.id = pa.provider_id`;
 
 monitorRouter.get('/users', wrap(async (req, res) => {
@@ -213,16 +214,22 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
       order by coalesce(t.sent_at, t.claimed_at) desc nulls last limit 15`, [id]),
     pool.query(`select id, amount, method, account, status, note, created_at, processed_at
       from withdrawals where user_id = $1 order by created_at desc limit 10`, [id]),
-    getAccount(id),
+    listAccounts(id),
     getBalance(id),
   ]);
+  const { rows: tg } = await pool.query(
+    `select t.username, t.first_name, t.connected_at
+     from telegram_links t where t.user_id = $1 and t.chat_id is not null`, [id],
+  );
+  const { rows: bio } = await pool.query('select created_at from bio_keys where user_id = $1', [id]);
   const { rows: ref } = await pool.query(
     `select u.referral_code, up.username as upline,
        (select count(*) from users d where d.referred_by = u.id) as team_l1,
        (select coalesce(sum(amount), 0) from reward_ledger where kind = 'referral' and user_id = u.id)::numeric as referral_bonus
      from users u left join users up on up.id = u.referred_by where u.id = $1`, [id],
   );
-  res.json({ user: rows[0], stats: stats.rows[0], sends: sends.rows, withdrawals: wds.rows, payout_account: account, balance, referral: ref[0] });
+  res.json({ user: rows[0], stats: stats.rows[0], sends: sends.rows, withdrawals: wds.rows, payout_account: account[0] ?? null, payout_accounts: account, balance, referral: ref[0],
+    telegram: tg[0] ?? null, bio_enrolled_at: bio[0]?.created_at ?? null });
 }));
 
 // ---------- Penarikan ----------

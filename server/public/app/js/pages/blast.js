@@ -117,13 +117,11 @@ export default async function blast(el) {
           </div>
         </section>
 
-        <button class="big-start ${st.running ? 'stop' : ''}" data-act="toggle">${icon(st.running ? 'pause' : 'play')} ${st.running ? 'STOP' : 'START'}</button>
-
         <section class="panel">
           <div class="panel-head"><div><h2 id="bStatus">-</h2><p id="bSession"></p></div></div>
           <div class="panel-body"><div class="log-box" id="bLog"></div></div>
         </section>
-        <p class="hint">Selama blast: biarkan layar menyala dan HP tidak terkunci, jangan sentuh layar saat WhatsApp terbuka otomatis. Hentikan kapan saja dengan STOP di sini atau di notifikasi.</p>`;
+        <p class="hint">Selama blast: biarkan layar menyala dan HP tidak terkunci, jangan sentuh layar saat WhatsApp terbuka otomatis. Hentikan kapan saja dengan tombol STOP di bawah atau di notifikasi.</p>`;
     }
     if (structural) {
       // Pemilih kode negara nomor WhatsApp worker (mis. Laos +856): dipasang ulang tiap render struktur.

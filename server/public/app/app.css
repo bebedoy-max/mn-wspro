@@ -117,6 +117,18 @@ body.app { background: var(--bg); }
 .acc-card { display: flex; gap: 12px; align-items: center; }
 .acc-card div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .acc-card span { font-size: 12.5px; color: var(--muted); }
+.acc-card > div:nth-child(2) { flex: 1 1 auto; }
+.acc-list { display: grid; gap: 12px; }
+.acc-list .acc-card + .acc-card { border-top: 1px solid var(--line-soft); padding-top: 12px; }
+.acc-card .acc-actions { flex-direction: row; gap: 6px; flex: 0 0 auto; }
+.acc-actions .icon-only { padding: 0 10px; }
+.acc-pick { display: grid; gap: 8px; margin-bottom: 12px; }
+.acc-opt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--card2); cursor: pointer; margin: 0; }
+.acc-opt input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: var(--brand); }
+.acc-opt div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.acc-opt span.mono { font-size: 12.5px; color: var(--muted); }
+.acc-opt:has(input:checked) { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--card2)); }
+.otp-input { font-size: 24px; letter-spacing: .5em; text-align: center; font-family: var(--mono, monospace); }
 .quote { background: var(--card2); border: 1px solid var(--line-soft); border-radius: 12px; padding: 6px 12px; margin: 10px 0; }
 .quote .kv.total b { color: var(--brand); font-size: 17px; }
 .auth-tabs { width: 100%; margin: 14px 0 4px; }

@@ -21,18 +21,46 @@ export async function listProviders({ activeOnly = true, forWorker = false } = {
   return rows.filter((p) => providerEnabled(p, s));
 }
 
-export async function getAccount(userId, db = pool) {
+export const MAX_ACCOUNTS = 2;
+
+/** Semua rekening penarikan akun (maks 2), yang pertama dibuat lebih dulu. */
+export async function listAccounts(userId, db = pool) {
   const { rows } = await db.query(
-    `select a.provider_id, p.name as provider, p.kind, p.network, a.account_number, a.account_name, p.active
-     from payout_accounts a join payout_providers p on p.id = a.provider_id where a.user_id = $1`,
+    `select a.id, a.provider_id, p.name as provider, p.kind, p.network, a.account_number, a.account_name, p.active
+     from payout_accounts a join payout_providers p on p.id = a.provider_id where a.user_id = $1 order by a.id`,
     [userId],
   );
-  return rows[0] ?? null;
+  return rows;
 }
 
-/** Simpan rekening (satu per akun). Nomor harus angka sesuai panjang digit bank/e-wallet. */
+/** Satu rekening: yang dipilih (accountId) atau rekening pertama. */
+export async function getAccount(userId, db = pool, accountId = null) {
+  const list = await listAccounts(userId, db);
+  if (accountId) return list.find((a) => Number(a.id) === Number(accountId)) ?? null;
+  return list[0] ?? null;
+}
+
+async function noPending(c, userId) {
+  const pending = await c.query(`select 1 from withdrawals where user_id = $1 and status = 'pending' limit 1`, [userId]);
+  if (pending.rowCount) throw new HttpError(409, 'Rekening tidak bisa diubah saat ada penarikan yang sedang diproses');
+}
+
+export async function deleteAccount(userId, accountId) {
+  return tx(async (c) => {
+    await noPending(c, userId);
+    const r = await c.query('delete from payout_accounts where id = $1 and user_id = $2', [Number(accountId), userId]);
+    if (!r.rowCount) throw new HttpError(404, 'Rekening tidak ditemukan');
+    return listAccounts(userId, c);
+  });
+}
+
+/**
+ * Simpan rekening (maks 2 per akun): body.id = ubah rekening itu, tanpa id = tambah baru.
+ * Nomor harus angka sesuai panjang digit bank/e-wallet.
+ */
 export async function saveAccount(userId, body) {
   const providerId = Number(body?.provider_id);
+  const accountId = body?.id ? Number(body.id) : null;
   const rawNumber = String(body?.account_number ?? '').trim();
   let name = String(body?.account_name ?? '').trim().replace(/\s+/g, ' ');
   if (!Number.isInteger(providerId)) throw new HttpError(400, 'Pilih metode penarikan');
@@ -55,17 +83,25 @@ export async function saveAccount(userId, body) {
         throw new HttpError(400, `Nomor ${p.name} harus ${len} digit angka`);
       }
     }
-    const pending = await c.query(
-      `select 1 from withdrawals where user_id = $1 and status = 'pending' limit 1`, [userId],
-    );
-    if (pending.rowCount) throw new HttpError(409, 'Rekening tidak bisa diubah saat ada penarikan yang sedang diproses');
-    await c.query(
-      `insert into payout_accounts (user_id, provider_id, account_number, account_name) values ($1, $2, $3, $4)
-       on conflict (user_id) do update set provider_id = excluded.provider_id,
-         account_number = excluded.account_number, account_name = excluded.account_name, updated_at = now()`,
+    await c.query('select id from users where id = $1 for update', [userId]);
+    const list = await listAccounts(userId, c);
+    const dup = list.find((a) => Number(a.id) !== accountId && Number(a.provider_id) === providerId && a.account_number === number);
+    if (dup) throw new HttpError(409, 'Rekening ini sudah tersimpan');
+    if (accountId) {
+      if (!list.some((a) => Number(a.id) === accountId)) throw new HttpError(404, 'Rekening tidak ditemukan');
+      await noPending(c, userId);
+      await c.query(
+        `update payout_accounts set provider_id = $3, account_number = $4, account_name = $5, updated_at = now()
+         where id = $1 and user_id = $2`, [accountId, userId, providerId, number, name],
+      );
+      return (await listAccounts(userId, c)).find((a) => Number(a.id) === accountId);
+    }
+    if (list.length >= MAX_ACCOUNTS) throw new HttpError(409, `Maksimal ${MAX_ACCOUNTS} rekening. Ubah atau hapus salah satu.`);
+    const { rows: ins } = await c.query(
+      `insert into payout_accounts (user_id, provider_id, account_number, account_name) values ($1, $2, $3, $4) returning id`,
       [userId, providerId, number, name],
     );
-    return getAccount(userId, c);
+    return (await listAccounts(userId, c)).find((a) => Number(a.id) === Number(ins[0].id));
   });
 }
 

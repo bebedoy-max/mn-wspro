@@ -129,6 +129,8 @@ class BlastAccessibilityService : AccessibilityService() {
         var failedStreak = 0
         val streaks = Streaks()
         var sessionSent = 0 // pesan yang benar-benar dikirim (tombol Kirim ditekan) dalam sesi ini
+        var sinceRest = 0 // pesan terkirim sejak istirahat acak terakhir
+        var restAt = -1 // istirahat setelah sekian pesan (diacak ulang tiap istirahat)
         var me: Me? = null
         var tasksSinceRefresh = 0
         var tasksSinceVerify = 0
@@ -215,6 +217,19 @@ class BlastAccessibilityService : AccessibilityService() {
                         if (limit > 0 && sessionSent >= limit) {
                             Engine.notice("Maks pesan tercapai: $sessionSent pesan terkirim. Blast berhenti otomatis.")
                             break
+                        }
+                        // Istirahat acak (anti deteksi): tiap N pesan acak, berhenti X-Y detik acak.
+                        val m = me
+                        if (m != null && m.restEnabled && (outcome == Outcome.SENT || outcome == Outcome.UNCONFIRMED)) {
+                            if (restAt < 0) restAt = Random.nextInt(m.restEveryMin, m.restEveryMax + 1)
+                            sinceRest++
+                            if (sinceRest >= restAt) {
+                                val secs = Random.nextInt(m.restSecMin, m.restSecMax + 1)
+                                Engine.status("Istirahat acak $secs dtk setelah $sinceRest pesan")
+                                countdown(secs, "Istirahat acak")
+                                sinceRest = 0
+                                restAt = Random.nextInt(m.restEveryMin, m.restEveryMax + 1)
+                            }
                         }
                         if (outcome == Outcome.WA_NOT_READY) {
                             Engine.notice(

@@ -1,7 +1,8 @@
 // Klaim saldo: rekening (Bank / E-wallet / USDT / Binance Pay), penarikan dengan rincian, riwayat.
 import { showJoinDialog } from '../telegram.js';
+import { withVerify } from '../verify.js';
 import {
-  $, $$, api, badge, copyBtn, esc, icon, modal, modalHead, rp, tabs, time, toast,
+  $, $$, api, badge, confirmBox, copyBtn, esc, icon, modal, modalHead, rp, tabs, time, toast,
 } from '/admin/js/lib.js';
 import { refreshMe, store } from '../app.js';
 
@@ -27,7 +28,8 @@ export default async function claim(el) {
 
   function render(me, items) {
     const s = me.settings;
-    const acc = me.payout_account;
+    const accs = me.payout_accounts || (me.payout_account ? [me.payout_account] : []);
+    const maxAcc = me.max_accounts || 2;
     const min = s.min_withdraw;
     const enough = Math.floor(me.balance) >= min && me.balance > s.withdraw_fee;
     const limitHit = s.max_withdrawals_per_day > 0 && Number(me.user.withdrawals_today) >= s.max_withdrawals_per_day;
@@ -42,11 +44,12 @@ export default async function claim(el) {
       </section>
 
       <section class="panel">
-        <div class="panel-head"><div><h2>Rekening penarikan</h2><p>Satu rekening aktif. Tidak bisa diubah selama ada penarikan yang diproses.</p></div>
-          <button class="ghost sm" id="accBtn">${acc ? 'Ubah' : 'Atur'}</button></div>
-        <div class="panel-body">${acc ? `<div class="acc-card">
-            <span class="ic-box">${icon(acc.kind === 'usdt' ? 'coins' : acc.kind === 'bank' ? 'bank' : 'wallet')}</span>
-            <div><b>${esc(acc.provider)}</b><span class="mono">${esc(acc.account_number)}</span>${acc.account_name && acc.account_name !== '-' ? `<span>a.n. ${esc(acc.account_name)}</span>` : ''}</div></div>`
+        <div class="panel-head"><div><h2>Rekening penarikan</h2><p>Maksimal ${maxAcc} rekening, pilih salah satu saat menarik saldo. Tidak bisa diubah/dihapus selama ada penarikan yang diproses.</p></div>
+          ${accs.length < maxAcc ? `<button class="ghost sm" id="accAdd">${icon('plus')} Tambah</button>` : ''}</div>
+        <div class="panel-body">${accs.length ? `<div class="acc-list">${accs.map((a) => `<div class="acc-card" data-acc="${a.id}">
+            <span class="ic-box">${icon(a.kind === 'usdt' ? 'coins' : a.kind === 'bank' ? 'bank' : 'wallet')}</span>
+            <div><b>${esc(a.provider)}</b><span class="mono">${esc(a.account_number)}</span>${a.account_name && a.account_name !== '-' ? `<span>a.n. ${esc(a.account_name)}</span>` : ''}</div>
+            <div class="acc-actions"><button class="ghost sm" data-acc-edit="${a.id}">Ubah</button><button class="ghost sm icon-only" data-acc-del="${a.id}" title="Hapus">${icon('x')}</button></div></div>`).join('')}</div>`
           : '<p class="muted">Belum ada rekening. Atur rekening dulu sebelum menarik saldo.</p>'}</div>
       </section>
 
@@ -62,8 +65,14 @@ export default async function claim(el) {
             <div class="right">${badge(w.status)}</div></div>`).join('')}</div>`
           : '<p class="muted center">Belum ada penarikan.</p>'}</div>
       </section>`;
-    $('#accBtn').addEventListener('click', () => accountDialog(acc, load));
-    $('#wdBtn')?.addEventListener('click', () => (acc ? withdrawDialog(me, load) : accountDialog(acc, () => load().then(() => withdrawDialog(store.me, load)))));
+    $('#accAdd')?.addEventListener('click', () => accountDialog(null, load));
+    $$('[data-acc-edit]', el).forEach((b) => b.addEventListener('click', () => accountDialog(accs.find((a) => String(a.id) === b.dataset.accEdit), load)));
+    $$('[data-acc-del]', el).forEach((b) => b.addEventListener('click', async () => {
+      const a = accs.find((x) => String(x.id) === b.dataset.accDel);
+      if (!(await confirmBox('Hapus rekening?', `${a.provider} · ${a.account_number}`, 'Hapus', 'danger'))) return;
+      try { await api('DELETE', `/payout/account/${a.id}`); toast('Rekening dihapus'); load(); } catch (ex) { toast(ex.message, 'bad'); }
+    }));
+    $('#wdBtn')?.addEventListener('click', () => (accs.length ? withdrawDialog(me, load) : accountDialog(null, () => load().then(() => withdrawDialog(store.me, load)))));
     $$('[data-h]', el).forEach((b) => b.addEventListener('click', () => { state.hist = b.dataset.h; render(me, items); }));
   }
 
@@ -77,7 +86,7 @@ async function accountDialog(current, onSaved) {
   const kinds = [...new Set(providers.map(kindOf))];
   let kind = current ? kindOf({ kind: current.kind, network: current.network }) : kinds[0];
   if (!kinds.includes(kind)) kind = kinds[0];
-  const d = modal(`${modalHead('Rekening penarikan', 'Pastikan data sesuai. Salah alamat/nomor = dana tidak bisa dikembalikan.')}
+  const d = modal(`${modalHead(current ? 'Ubah rekening' : 'Tambah rekening', 'Pastikan data sesuai. Salah alamat/nomor = dana tidak bisa dikembalikan.')}
     <form class="modal-body" id="accForm">
       <div id="kindTabs"></div><div id="accFields"></div><p class="error" data-err></p>
       <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="submit">Simpan</button></div>
@@ -112,6 +121,7 @@ async function accountDialog(current, onSaved) {
     e.preventDefault();
     try {
       await api('PUT', '/payout/account', {
+        id: current?.id || undefined,
         provider_id: Number(f.provider_id.value), account_number: f.account_number.value, account_name: f.account_name?.value || '',
       });
       d.close();
@@ -123,11 +133,15 @@ async function accountDialog(current, onSaved) {
 
 function withdrawDialog(me, onDone) {
   const s = me.settings;
-  const acc = me.payout_account;
+  const accs = me.payout_accounts || [me.payout_account];
+  let acc = accs[0];
   const max = Math.floor(me.balance);
-  const isUsdt = acc.kind === 'usdt';
-  const d = modal(`${modalHead(`Tarik saldo (${rp(me.balance)})`, `Ke ${esc(acc.provider)} · ${esc(acc.account_number)}`)}
+  let isUsdt = acc.kind === 'usdt';
+  const d = modal(`${modalHead(`Tarik saldo (${rp(me.balance)})`, 'Pilih rekening tujuan dan jumlah')}
     <form class="modal-body" id="wdForm">
+      <div class="acc-pick">${accs.map((a, i) => `<label class="acc-opt"><input type="radio" name="acc" value="${a.id}"${i === 0 ? ' checked' : ''}>
+        <span class="ic-box">${icon(a.kind === 'usdt' ? 'coins' : a.kind === 'bank' ? 'bank' : 'wallet')}</span>
+        <div><b>${esc(a.provider)}</b><span class="mono">${esc(a.account_number)}</span></div></label>`).join('')}</div>
       <label>Jumlah (Rp)<input name="amount" type="number" inputmode="numeric" min="${s.min_withdraw}" max="${max}" placeholder="Min ${rp(s.min_withdraw)}"></label>
       <div class="row-btns"><button type="button" class="ghost sm" data-all>Tarik semua (${rp(max)})</button></div>
       <div class="quote" id="quote"><span class="muted">Isi jumlah untuk melihat rincian.</span></div>
@@ -147,7 +161,7 @@ function withdrawDialog(me, onDone) {
       return;
     }
     try {
-      const q = await api('GET', `/withdrawals/quote?amount=${amt}`);
+      const q = await api('GET', `/withdrawals/quote?amount=${amt}&account_id=${acc.id}`);
       if (q.usdt_error) { box.innerHTML = `<p class="warn">${esc(q.usdt_error)}</p>`; return; }
       box.innerHTML = `<div class="kv"><span>Diajukan</span><b>${rp(amt)}</b></div>${q.fee ? `<div class="kv"><span>Biaya penarikan</span><b>-${rp(q.fee)}</b></div>` : ''}
         <div class="kv"><span>Kurs</span><b>${rp(q.rate)} / USDT</b></div>${q.network_fee ? `<div class="kv"><span>Biaya jaringan</span><b>-${fmtUsdt(q.network_fee)}</b></div>` : ''}
@@ -156,11 +170,18 @@ function withdrawDialog(me, onDone) {
     } catch (ex) { box.innerHTML = `<p class="warn">${esc(ex.message)}</p>`; }
   };
   f.amount.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(showQuote, 350); });
+  $$('[name="acc"]', d).forEach((r) => r.addEventListener('change', () => {
+    acc = accs.find((a) => String(a.id) === r.value) || accs[0];
+    isUsdt = acc.kind === 'usdt';
+    showQuote();
+  }));
   $('[data-all]', d).addEventListener('click', () => { f.amount.value = max; showQuote(); });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      await api('POST', '/withdrawals', { amount: Number(f.amount.value) });
+      const amount = Number(f.amount.value);
+      const r = await withVerify('withdraw', (verifyId) => api('POST', '/withdrawals', { amount, account_id: acc.id, verify_id: verifyId || undefined }));
+      if (!r) return; // verifikasi dibatalkan
       d.close();
       toast('Penarikan diajukan. Admin akan memproses.');
       onDone?.();

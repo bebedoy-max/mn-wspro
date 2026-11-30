@@ -8,7 +8,8 @@ import {
   blockedMessage, checkPassword, hashPassword, requireAuth, signToken, validateCredentials,
 } from '../auth.js';
 import { getSettings, publicSettings, SPEEDS, speedOf } from '../settings.js';
-import { getAccount, listProviders, saveAccount } from '../payout.js';
+import { deleteAccount, listAccounts, listProviders, MAX_ACCOUNTS, saveAccount } from '../payout.js';
+import { enrollBioKey, finishChallenge, requireVerified, sendOtp, startChallenge } from '../verify.js';
 import { latestRelease, publicRelease } from '../releases.js';
 import {
   BATCH_SIZES, claimBatch, claimTask, getBalance, getTodayStats, recheckTasks, releaseTask, reportTask, requestWithdrawal, withdrawQuote,
@@ -59,8 +60,8 @@ appRouter.post('/auth/register', wrap(async (req, res) => {
 appRouter.use(requireAuth);
 
 appRouter.get('/me', wrap(async (req, res) => {
-  const [s, balance, today, payoutAccount, release] = await Promise.all([
-    getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), getAccount(req.user.id), latestRelease(),
+  const [s, balance, today, payoutAccounts, release] = await Promise.all([
+    getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), listAccounts(req.user.id), latestRelease(),
   ]);
   const { rows: extra } = await pool.query(
     `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.send_mode, u.batch_size, u.max_messages, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
@@ -74,7 +75,7 @@ appRouter.get('/me', wrap(async (req, res) => {
   // Jeda kirim mengikuti kecepatan pilihan blaster (dibaca aplikasi Android dari settings).
   const sp = speedOf(extra[0]?.send_speed);
   res.json({
-    user: { ...req.user, ...extra[0] }, ...balance, today, payout_account: payoutAccount,
+    user: { ...req.user, ...extra[0] }, ...balance, today, payout_account: payoutAccounts[0] ?? null, payout_accounts: payoutAccounts, max_accounts: MAX_ACCOUNTS,
     settings: {
       ...publicSettings(s), delay_min: sp.min, delay_max: sp.max, speeds: SPEEDS,
       // Dibaca APK: ketik pesan huruf demi huruf (hanya Aman Banget + Tanpa gambar).
@@ -158,8 +159,28 @@ appRouter.put('/me/password', wrap(async (req, res) => {
     throw new HttpError(400, 'Kata sandi lama salah');
   }
   const { password } = validateCredentials(req.user.username, req.body?.new_password);
+  const done = await requireVerified(req.user.id, 'password', req.body?.verify_id);
   await pool.query('update users set password_hash = $2 where id = $1', [req.user.id, await hashPassword(password)]);
+  await done();
   res.json({ ok: true });
+}));
+
+// ---------- Verifikasi sidik jari / OTP Telegram ----------
+appRouter.post('/verify/start', wrap(async (req, res) => {
+  res.json(await startChallenge(req.user.id, String(req.body?.purpose ?? '')));
+}));
+appRouter.post('/verify/otp', wrap(async (req, res) => {
+  res.json(await sendOtp(req.user.id, req.body?.id));
+}));
+appRouter.post('/verify/finish', wrap(async (req, res) => {
+  res.json(await finishChallenge(req.user.id, req.body?.id, req.body ?? {}));
+}));
+appRouter.post('/verify/bio-key', wrap(async (req, res) => {
+  const check = async (pw) => {
+    const { rows } = await pool.query('select password_hash from users where id = $1', [req.user.id]);
+    return checkPassword(pw, rows[0].password_hash);
+  };
+  res.json(await enrollBioKey(req.user.id, req.body ?? {}, check));
 }));
 
 // Peringkat harian (WIB): pesan berbayar hari ini.
@@ -206,7 +227,7 @@ appRouter.get('/referral', wrap(async (req, res) => {
 }));
 
 appRouter.get('/withdrawals/quote', wrap(async (req, res) => {
-  res.json(await withdrawQuote(req.user.id, req.query.amount));
+  res.json(await withdrawQuote(req.user.id, req.query.amount, undefined, Number(req.query.account_id) || null));
 }));
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {
@@ -261,17 +282,31 @@ appRouter.get('/payout/providers', wrap(async (_req, res) => {
 appRouter.put('/payout/account', wrap(async (req, res) => {
   res.json({ account: await saveAccount(req.user.id, req.body ?? {}) });
 }));
+appRouter.delete('/payout/account/:id', wrap(async (req, res) => {
+  res.json({ items: await deleteAccount(req.user.id, req.params.id) });
+}));
 
 // Telegram: hubungkan akun (syarat join channel pembayaran sebelum menarik saldo).
 appRouter.get('/telegram', wrap(async (req, res) => {
   res.json(await linkStatus(req.user.id, await getSettings()));
 }));
+const tgConnected = async (userId) => (await pool.query(
+  'select 1 from telegram_links where user_id = $1 and chat_id is not null', [userId],
+)).rowCount > 0;
+
+// Menghubungkan akun baru saat sudah terhubung = ganti akun: wajib verifikasi (sidik jari / OTP ke akun lama).
 appRouter.post('/telegram/link', wrap(async (req, res) => {
   const s = await getSettings();
-  try { res.json(await startLink(req.user.id, s)); } catch { throw new HttpError(400, 'Bot Telegram belum diatur admin'); }
+  const done = (await tgConnected(req.user.id)) ? await requireVerified(req.user.id, 'telegram', req.body?.verify_id) : null;
+  let out;
+  try { out = await startLink(req.user.id, s); } catch { throw new HttpError(400, 'Bot Telegram belum diatur admin'); }
+  if (done) await done();
+  res.json(out);
 }));
 appRouter.delete('/telegram', wrap(async (req, res) => {
+  const done = (await tgConnected(req.user.id)) ? await requireVerified(req.user.id, 'telegram', req.body?.verify_id) : null;
   await pool.query('delete from telegram_links where user_id = $1', [req.user.id]);
+  if (done) await done();
   res.json({ ok: true });
 }));
 
@@ -282,5 +317,8 @@ appRouter.post('/withdrawals', wrap(async (req, res) => {
       ? 'Hubungkan akun Telegram kamu dulu, lalu join channel pembayaran APRO BC.'
       : 'Join channel pembayaran APRO BC dulu sebelum menarik saldo.', block);
   }
-  res.status(201).json(await requestWithdrawal(req.user.id, req.body ?? {}));
+  const done = await requireVerified(req.user.id, 'withdraw', req.body?.verify_id);
+  const w = await requestWithdrawal(req.user.id, req.body ?? {});
+  await done();
+  res.status(201).json(w);
 }));

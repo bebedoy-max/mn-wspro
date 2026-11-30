@@ -204,11 +204,89 @@ function attachCountry(root, ta) {
   return picker;
 }
 
-const uploadImage = async (id, file) => api('PUT', `/admin/campaigns/${id}/image`, { data: await prepareImage(file) });
 
-function pickImage(onFile) {
-  const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
-  input.addEventListener('change', () => input.files[0] && onFile(input.files[0]));
+
+// ---------- Variasi teks & gambar (rotasi agar WhatsApp tidak cepat mendeteksi pola) ----------
+const MAX_TEMPLATES = 10;
+const MAX_IMAGES = 5;
+
+/** Tab "Teks 1..N" di atas satu kotak pesan; tiap nomor memakai salah satu teks secara acak. */
+function templateTabs(root, ta, initial, onSwitch) {
+  const host = $('.tpl-tabs', root);
+  const list = initial.filter((x) => x != null).length ? [...initial] : [''];
+  let cur = 0;
+  ta.value = list[0];
+  const filled = () => list.filter((t) => t.trim()).length;
+  const draw = () => {
+    host.innerHTML = `<div class="tpl-row">${list.map((t, i) => `<button type="button" class="tpl-tab${i === cur ? ' active' : ''}${!t.trim() && i !== cur ? ' empty' : ''}" data-tpl="${i}">Teks ${i + 1}</button>`).join('')}
+      ${list.length < MAX_TEMPLATES ? `<button type="button" class="tpl-tab add" data-tpl-add title="Tambah variasi teks">${icon('plus')} Teks</button>` : ''}</div>
+      <div class="tpl-info"><span>${filled() > 1 ? `<b>${filled()} variasi teks</b> dirotasi acak per nomor` : 'Tambah 5–10 variasi teks agar tiap chat berbeda'}</span>
+      ${list.length > 1 ? `<button type="button" class="link-btn danger-text" data-tpl-del>Hapus Teks ${cur + 1}</button>` : ''}</div>`;
+  };
+  ta.addEventListener('input', () => { list[cur] = ta.value; if (list.length > 1) draw(); });
+  host.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    list[cur] = ta.value;
+    if (b.dataset.tpl !== undefined) cur = Number(b.dataset.tpl);
+    else if (b.hasAttribute('data-tpl-add')) { list.push(''); cur = list.length - 1; }
+    else if (b.hasAttribute('data-tpl-del')) { list.splice(cur, 1); cur = Math.max(0, cur - 1); }
+    ta.value = list[cur];
+    draw();
+    ta.focus();
+    onSwitch?.();
+  });
+  draw();
+  return { values: () => { list[cur] = ta.value; return list.map((t) => t.trim()).filter(Boolean); } };
+}
+
+/** Galeri gambar kampanye (maks 5): hapus / tambah, diterapkan saat Simpan. */
+function imagesEditor(host, existing, onChange) {
+  const removed = new Set();
+  const added = [];
+  const kept = () => existing.filter((im) => !removed.has(im.id));
+  const total = () => kept().length + added.length;
+  const draw = () => {
+    host.innerHTML = `<div class="img-grid">${kept().map((im) => `<div class="img-tile"><img src="/api/media/${im.sha}" alt="">
+        <button type="button" class="img-x" data-rm="${im.id}" title="Hapus">${icon('x')}</button></div>`).join('')}
+      ${added.map((a, i) => `<div class="img-tile new"><img src="${a.url}" alt=""><button type="button" class="img-x" data-rm-new="${i}" title="Hapus">${icon('x')}</button></div>`).join('')}
+      ${total() < MAX_IMAGES ? `<button type="button" class="img-add" data-add>${icon('plus')}<span>Gambar</span></button>` : ''}</div>
+      <p class="hint">${total() ? `${total()} gambar · tiap pesan memakai salah satu secara acak (maks ${MAX_IMAGES}).` : `Tanpa gambar (pesan teks saja). Bisa tambah sampai ${MAX_IMAGES} gambar, dipakai acak per pesan.`}</p>`;
+  };
+  host.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.hasAttribute('data-add')) {
+      pickImages(MAX_IMAGES - total(), (files) => { files.forEach((file) => added.push({ file, url: URL.createObjectURL(file) })); draw(); onChange?.(); });
+      return;
+    }
+    if (b.dataset.rm) removed.add(Number(b.dataset.rm));
+    if (b.dataset.rmNew !== undefined) added.splice(Number(b.dataset.rmNew), 1);
+    draw();
+    onChange?.();
+  });
+  draw();
+  return {
+    firstUrl: () => (kept()[0] ? `/api/media/${kept()[0].sha}` : added[0]?.url || ''),
+    dirty: () => removed.size > 0 || added.length > 0,
+    async apply(campaignId) {
+      for (const id of removed) await api('DELETE', `/admin/campaigns/${campaignId}/images/${id}`);
+      const errors = [];
+      for (const a of added) {
+        try { await api('POST', `/admin/campaigns/${campaignId}/images`, { data: await prepareImage(a.file) }); } catch (ex) { errors.push(ex.message); }
+      }
+      return errors;
+    },
+  };
+}
+
+function pickImages(max, onFiles) {
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
+  input.addEventListener('change', () => {
+    const files = [...input.files].slice(0, max);
+    if (input.files.length > max) toast(`Hanya ${max} gambar lagi yang bisa ditambahkan`, 'bad');
+    if (files.length) onFiles(files);
+  });
   input.click();
 }
 
@@ -274,7 +352,7 @@ export default async function campaigns(el) {
     const canRun = c.status === 'draft' || c.status === 'paused';
     return `<article class="camp-card" data-id="${c.id}">
       <div class="camp-head">
-        <div><h3>${esc(c.name)}</h3><div class="badges">${badge(c.status)}${c.image_sha ? '<span class="badge tone-info">Gambar</span>' : ''}</div></div>
+        <div><h3>${esc(c.name)}</h3><div class="badges">${badge(c.status)}${c.images?.length ? `<span class="badge tone-info">${c.images.length > 1 ? `${c.images.length} gambar` : 'Gambar'}</span>` : ''}${c.message_variants?.length ? `<span class="badge tone-info">${c.message_variants.length + 1} teks</span>` : ''}</div></div>
         <div class="row-btns">
           ${canRun ? `<button class="sm" data-act="run">${icon('play')} Jalankan</button>` : ''}
           ${c.status === 'running' ? `<button class="sm ghost" data-act="pause">${icon('pause')} Jeda</button>` : ''}
@@ -283,8 +361,8 @@ export default async function campaigns(el) {
             <div class="menu hidden">
               <button data-act="targets">${icon('list')} Lihat nomor</button>
               <button data-act="add">${icon('plus')} Tambah nomor</button>
-              <button data-act="image">${icon('image')} ${c.image_sha ? 'Ganti gambar' : 'Tambah gambar'}</button>
-              ${c.image_sha ? `<button data-act="noimage">${icon('x')} Hapus gambar</button>` : ''}
+              ${(c.images?.length || 0) < MAX_IMAGES ? `<button data-act="image">${icon('image')} Tambah gambar</button>` : ''}
+              ${c.images?.length ? `<button data-act="noimage">${icon('x')} Hapus ${c.images.length > 1 ? 'semua gambar' : 'gambar'}</button>` : ''}
               ${Number(c.failed) + Number(c.unconfirmed) ? `<button data-act="requeue">${icon('refresh')} Antre ulang gagal</button>` : ''}
               <button data-act="report">${icon('download')} Unduh laporan</button>
               <button data-act="delete" class="danger-text">${icon('x')} Hapus kampanye</button>
@@ -292,8 +370,9 @@ export default async function campaigns(el) {
         </div>
       </div>
       <div class="camp-body">
-        ${c.image_sha ? `<a href="/api/media/${c.image_sha}" target="_blank" rel="noopener"><img class="thumb" src="/api/media/${c.image_sha}" alt=""></a>` : ''}
+        ${c.images?.length ? `<div class="thumbs">${c.images.map((im) => `<a href="/api/media/${im.sha}" target="_blank" rel="noopener"><img class="thumb" src="/api/media/${im.sha}" alt=""></a>`).join('')}</div>` : ''}
         <pre class="msg-view">${esc(c.message)}</pre>
+        ${c.message_variants?.length ? `<p class="muted small">+ ${c.message_variants.length} variasi teks lain (dirotasi acak)</p>` : ''}
       </div>
       <div class="bar multi"><i class="ok" style="width:${pct(c.sent)}"></i><i class="warnc" style="width:${pct(c.unconfirmed)}"></i><i class="bad" style="width:${pct(Number(c.failed) + Number(c.invalid))}"></i></div>
       <div class="camp-meta muted small">Selesai <b>${num(done)}/${num(c.total)}</b> · Antre <b>${num(c.pending)}</b> · Dikerjakan <b>${num(c.claimed)}</b> · Tidak terdaftar <b>${num(c.invalid)}</b></div>
@@ -329,12 +408,17 @@ export default async function campaigns(el) {
         case 'add': addTargetsDialog(c, load); return;
         case 'report': download({ type: 'campaign', campaign_id: id }, null); return;
         case 'image':
-          pickImage(async (file) => {
-            try { await uploadImage(id, file); toast('Gambar tersimpan'); load(); } catch (ex) { toast(ex.message, 'bad'); }
+          pickImages(MAX_IMAGES - (c.images?.length || 0), async (files) => {
+            let ok = 0;
+            for (const file of files) {
+              try { await api('POST', `/admin/campaigns/${id}/images`, { data: await prepareImage(file) }); ok++; } catch (ex) { toast(ex.message, 'bad'); }
+            }
+            if (ok) toast(`${ok} gambar tersimpan`);
+            load();
           });
           return;
         case 'noimage':
-          if (!(await confirmBox('Hapus gambar?', 'Pesan berikutnya dikirim sebagai teks saja.', 'Hapus gambar', 'danger'))) return;
+          if (!(await confirmBox('Hapus gambar?', 'Semua gambar kampanye ini dihapus. Pesan berikutnya dikirim sebagai teks saja.', 'Hapus gambar', 'danger'))) return;
           await api('DELETE', `/admin/campaigns/${id}/image`);
           break;
         case 'requeue': {
@@ -364,13 +448,13 @@ function newDialog(onDone) {
     <form class="modal-body with-preview" id="newForm"><div class="form-col">
       <label>Nama kampanye <input name="name" maxlength="100" required></label>
       <label>Pesan</label>
+      <div class="tpl-tabs"></div>
       <div class="msg-tools"></div>
-      <textarea name="message" class="msg" rows="5" maxlength="4000" required placeholder="Contoh: {Halo|Hai} {nama}, ada promo spesial untuk kamu..."></textarea>
+      <textarea name="message" class="msg" rows="5" maxlength="4000" placeholder="Contoh: {Halo|Hai} {nama}, ada promo spesial untuk kamu..."></textarea>
       <div class="msg-preview hidden"></div>
-      <p class="hint">Pakai tombol <b>Variasi</b> agar tiap pesan sedikit berbeda, dan tombol variabel seperti <b>{nama}</b> untuk kolom daftar nomor.</p>
-      <label>Gambar (opsional) <input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <p class="hint">Isi beberapa <b>Teks</b> berbeda (5–10 disarankan) dan pakai <b>Variasi</b> agar tiap chat berbeda. Tombol variabel seperti <b>{nama}</b> untuk kolom daftar nomor.</p>
+      <label>Gambar (opsional)</label><div data-imgs></div>
       <p class="hint">Harga per pesan diatur sekali untuk semua kampanye di Pengaturan &gt; Reward &amp; Penarikan.</p>
-      <img class="img-preview hidden" alt="">
       <div class="cpick-row"><span>Kode negara nomor target</span><div data-country></div></div>
       <label>Nomor target
         <textarea name="targets" rows="5" placeholder="081234567890,Budi&#10;6281298765432,Sari&#10;atau CSV dengan judul: nomor,nama,kota"></textarea></label>
@@ -383,30 +467,28 @@ function newDialog(onDone) {
   const f = $('#newForm', d);
   const ctx = () => ({ targets: f.targets.value, vars: varsFromTargets(f.targets.value) });
   const tools = messageTools(f, f.message, ctx);
-  let imageUrl = '';
-  const preview = waPreview(f, () => ({ message: f.message.value, vars: firstTargetVars(f.targets.value), image: imageUrl }));
+  let preview = { update: () => {} };
+  const tpl = templateTabs(f, f.message, [''], () => preview.update());
+  const imgs = imagesEditor($('[data-imgs]', f), [], () => preview.update());
+  preview = waPreview(f, () => ({ message: f.message.value, vars: firstTargetVars(f.targets.value), image: imgs.firstUrl() }));
   f.message.addEventListener('input', preview.update);
   f.targets.addEventListener('input', () => { tools.refresh(); preview.update(); });
   readFileInto($('[data-file]', f), f.targets);
   const picker = attachCountry(f, f.targets);
-  f.image.addEventListener('change', () => {
-    const img = $('.img-preview', f);
-    img.classList.toggle('hidden', !f.image.files[0]);
-    imageUrl = f.image.files[0] ? URL.createObjectURL(f.image.files[0]) : '';
-    if (imageUrl) img.src = imageUrl;
-    preview.update();
-  });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     $('[data-err]', f).textContent = '';
     try {
-      if (!(await confirmMessage(f.message.value, ctx()))) return;
+      const messages = tpl.values();
+      if (!messages.length) { $('[data-err]', f).textContent = 'Pesan wajib diisi'; return; }
+      if (!(await confirmMessage(messages.join('\n'), ctx()))) return;
       const r = await api('POST', '/admin/campaigns', {
-        name: f.name.value, message: f.message.value, targets: f.targets.value, country: picker.dial,
+        name: f.name.value, messages, targets: f.targets.value, country: picker.dial,
       });
       let note = '';
-      if (f.image.files[0]) {
-        try { await uploadImage(r.campaign.id, f.image.files[0]); note = ' Gambar tersimpan.'; } catch (ex) { note = ` Gambar gagal diunggah: ${ex.message}`; }
+      if (imgs.dirty()) {
+        const errs = await imgs.apply(r.campaign.id);
+        note = errs.length ? ` Sebagian gambar gagal diunggah: ${errs[0]}` : ' Gambar tersimpan.';
       }
       d.close();
       toast(importText(r.imported) + note);
@@ -418,42 +500,24 @@ function newDialog(onDone) {
 async function editDialog(c, onDone) {
   const d = modal(`${modalHead(`Ubah: ${esc(c.name)}`)}
     <div class="modal-body with-preview" id="editForm"><div class="form-col">
-      <label>Pesan</label><div class="msg-tools"></div>
-      <textarea class="msg" rows="8" maxlength="4000" data-msg>${esc(c.message)}</textarea>
+      <label>Pesan</label><div class="tpl-tabs"></div><div class="msg-tools"></div>
+      <textarea class="msg" rows="8" maxlength="4000" data-msg></textarea>
       <div class="msg-preview hidden"></div>
-      <label>Gambar</label><div class="img-edit" data-img></div>
+      <label>Gambar</label><div data-img></div>
       <p class="error" data-err></p></div>
       <aside class="wa-preview"></aside>
     </div>
     <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="button" data-save>Simpan</button></div>`, { wide: true, xwide: true });
-  // Gambar: tetap / ganti / hapus, diterapkan saat Simpan.
-  let newImage = null;
-  let removeImage = false;
-  let newUrl = '';
-  const imgUrl = () => (newImage ? newUrl : removeImage || !c.image_sha ? '' : `/api/media/${c.image_sha}`);
-  const renderImg = () => {
-    const url = imgUrl();
-    $('[data-img]', d).innerHTML = `${url ? `<img class="thumb" src="${url}" alt="">` : '<span class="muted">Tanpa gambar (pesan teks saja)</span>'}
-      <div class="row-btns"><button type="button" class="ghost sm" data-img-pick>${icon('image')} ${url ? 'Ganti gambar' : 'Tambah gambar'}</button>
-      ${url ? `<button type="button" class="danger sm" data-img-del>${icon('x')} Hapus gambar</button>` : ''}
-      ${newImage || removeImage ? '<button type="button" class="ghost sm" data-img-undo>Batalkan</button>' : ''}</div>`;
-  };
-  renderImg();
-  $('[data-img]', d).addEventListener('click', (e) => {
-    if (e.target.closest('[data-img-pick]')) {
-      pickImage((file) => { newImage = file; removeImage = false; newUrl = URL.createObjectURL(file); renderImg(); preview.update(); });
-    } else if (e.target.closest('[data-img-del]')) {
-      newImage = null; removeImage = !!c.image_sha; renderImg(); preview.update();
-    } else if (e.target.closest('[data-img-undo]')) {
-      newImage = null; removeImage = false; renderImg(); preview.update();
-    }
-  });
+  // Gambar & variasi teks: diterapkan saat Simpan.
+  let preview = { update: () => {} };
+  const imgs = imagesEditor($('[data-img]', d), c.images || [], () => preview.update());
   const root = $('#editForm', d);
   let vars = ['nama'];
   const ctx = () => ({ campaignId: c.id, vars });
   const tools = messageTools(root, $('[data-msg]', d), ctx);
+  const tpl = templateTabs(root, $('[data-msg]', d), [c.message, ...(c.message_variants || [])], () => preview.update());
   let sampleVars = { nama: 'Budi' };
-  const preview = waPreview(root, () => ({ message: $('[data-msg]', d).value, vars: sampleVars, image: imgUrl() }));
+  preview = waPreview(root, () => ({ message: $('[data-msg]', d).value, vars: sampleVars, image: imgs.firstUrl() }));
   $('[data-msg]', d).addEventListener('input', preview.update);
   // Variabel & contoh isi diambil dari nomor pertama kampanye.
   fetchPreview('', ctx()).then((r) => {
@@ -464,13 +528,13 @@ async function editDialog(c, onDone) {
   }).catch(() => {});
   $('[data-save]', d).addEventListener('click', async () => {
     try {
-      const message = $('[data-msg]', d).value;
-      if (!(await confirmMessage(message, ctx()))) return;
-      await api('PATCH', `/admin/campaigns/${c.id}`, { message });
-      if (newImage) await uploadImage(c.id, newImage);
-      else if (removeImage) await api('DELETE', `/admin/campaigns/${c.id}/image`);
+      const messages = tpl.values();
+      if (!messages.length) { $('[data-err]', d).textContent = 'Pesan wajib diisi'; return; }
+      if (!(await confirmMessage(messages.join('\n'), ctx()))) return;
+      await api('PATCH', `/admin/campaigns/${c.id}`, { messages });
+      const errs = imgs.dirty() ? await imgs.apply(c.id) : [];
       d.close();
-      toast('Kampanye diperbarui');
+      toast(errs.length ? `Kampanye diperbarui. Sebagian gambar gagal: ${errs[0]}` : 'Kampanye diperbarui');
       onDone();
     } catch (ex) { $('[data-err]', d).textContent = ex.message; }
   });

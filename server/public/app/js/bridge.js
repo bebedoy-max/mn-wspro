@@ -8,6 +8,18 @@ const call = (fn, ...args) => {
 };
 const json = (v, d) => { try { return v ? JSON.parse(v) : d; } catch { return d; } };
 
+// Balasan asinkron dari APK (sidik jari): window.__aproBio(id, hasil).
+const pending = new Map();
+if (typeof window !== 'undefined') {
+  window.__aproBio = (id, result) => { const f = pending.get(id); pending.delete(id); f?.(result || { ok: false }); };
+}
+const bioCall = (fn, nonce, title) => new Promise((resolve) => {
+  if (!N || typeof N[fn] !== 'function') { resolve({ ok: false, error: 'Sidik jari hanya di aplikasi APRO BC versi terbaru' }); return; }
+  const id = `b${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
+  pending.set(id, resolve);
+  try { N[fn](nonce, title, id); } catch (e) { pending.delete(id); resolve({ ok: false, error: String(e) }); }
+});
+
 export const bridge = {
   /** Status mesin blast & izin HP. */
   state: () => json(call('getState'), null),
@@ -29,4 +41,9 @@ export const bridge = {
   openUrl: (url) => (inApp ? call('openUrl', url) : window.open(url, '_blank')),
   share: (text) => (inApp ? call('share', text) : navigator.share?.({ text }).catch(() => {})),
   version: () => json(call('getVersion'), null),
+  /** Sidik jari: {available, keyId}; null di browser / APK lama. */
+  bioStatus: () => json(call('bioStatus'), null),
+  bioSign: (nonce, title) => bioCall('bioSign', nonce, title),
+  bioEnroll: (nonce, title) => bioCall('bioEnroll', nonce, title),
+  bioReset: () => call('bioReset'),
 };

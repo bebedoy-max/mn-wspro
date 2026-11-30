@@ -36,6 +36,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private val appUrl get() = "${prefs.serverUrl}/app/"
 
+    /** Jalankan JavaScript di halaman (balasan asinkron dari jembatan, mis. hasil sidik jari). */
+    fun runJs(js: String) {
+        if (::web.isInitialized) web.evaluateJavascript(js, null)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

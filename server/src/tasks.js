@@ -10,9 +10,19 @@ export const REPORT_STATUSES = ['sent', 'delivered', 'read', 'unconfirmed', 'fai
 
 // image_sha/image_mime terisi bila kampanye bergambar; aplikasi mengunduhnya dari /api/media/<sha>.
 // Gambar hanya dikirim bila tugas diklaim dengan pilihan "pakai gambar" (t.with_image).
+// Kampanye bisa punya beberapa gambar: t.image_sha = gambar acak yang dipilih saat klaim.
 const TASK_COLUMNS = `t.id, t.phone, t.message, c.id as campaign_id, c.name as campaign_name, t.with_image,
-  case when t.with_image then (select sha256 from campaign_images where campaign_id = c.id) end as image_sha,
-  case when t.with_image then (select mime from campaign_images where campaign_id = c.id) end as image_mime`;
+  case when t.with_image then img.sha256 end as image_sha,
+  case when t.with_image then img.mime end as image_mime`;
+const TASK_FROM = `targets t join campaigns c on c.id = t.campaign_id
+  left join lateral (select sha256, mime from campaign_images ci where ci.campaign_id = c.id
+    order by (ci.sha256 = t.image_sha) desc, ci.id limit 1) img on true`;
+
+/** Rotasi template: pesan utama + variasi teks kampanye, dipilih acak per nomor. */
+export function pickTemplate(row) {
+  const list = [row.template, ...(row.variants || [])].filter((x) => x && String(x).trim());
+  return list[Math.floor(Math.random() * list.length)] || '';
+}
 
 /** Tarif reward per pesan: dengan gambar atau tanpa gambar (Pengaturan > Reward & Penarikan). */
 export const rewardFor = (s, withImage) => (withImage ? s.reward_per_message : s.reward_per_message_text);
@@ -44,7 +54,7 @@ export async function claimTask(userId) {
     // Harga per pesan global (Pengaturan > Reward & Penarikan).
     const withReward = ({ with_image: img, ...task }) => ({ ...task, reward: rewardFor(s, img) });
     const open = await c.query(
-      `select ${TASK_COLUMNS} from targets t join campaigns c on c.id = t.campaign_id
+      `select ${TASK_COLUMNS} from ${TASK_FROM}
        where t.claimed_by = $1 and t.status = 'claimed' and c.status = 'running'
          and t.claimed_at > now() - make_interval(secs => $2::int)
        order by t.claimed_at desc limit 1`,
@@ -65,7 +75,7 @@ export async function claimTask(userId) {
     );
 
     const { rows } = await c.query(
-      `select t.id, t.vars, c.message as template
+      `select t.id, t.vars, c.message as template, c.message_variants as variants
        from targets t join campaigns c on c.id = t.campaign_id
        where c.status = 'running' and t.status = 'pending' and not ($1::bigint = any(t.excluded_users))
        order by c.id, t.round, t.id
@@ -76,11 +86,13 @@ export async function claimTask(userId) {
     const pick = rows[0];
     if (!pick) return { none: true };
 
-    const message = renderMessage(pick.template, pick.vars);
+    const message = renderMessage(pickTemplate(pick), pick.vars);
     await c.query(
       `update targets set status = 'claimed', claimed_by = $1, claimed_at = now(),
          attempts = attempts + 1, message = $2, fail_reason = null,
          with_image = $4 and exists (select 1 from campaign_images where campaign_id = targets.campaign_id),
+         image_sha = case when $4 then (select sha256 from campaign_images where campaign_id = targets.campaign_id
+           order by random() limit 1) end,
          sender_phone = (select case when wa_active = 'business' then wa_business_phone else wa_phone end from users where id = $1)
        where id = $3`,
       [userId, message, pick.id, u.send_image],
@@ -88,7 +100,7 @@ export async function claimTask(userId) {
     await c.query('update users set last_claim_at = now() where id = $1', [userId]);
 
     const { rows: task } = await c.query(
-      `select ${TASK_COLUMNS} from targets t join campaigns c on c.id = t.campaign_id where t.id = $1`,
+      `select ${TASK_COLUMNS} from ${TASK_FROM} where t.id = $1`,
       [pick.id],
     );
     return { task: withReward(task[0]) };
@@ -141,7 +153,7 @@ export async function claimBatch(userId, requested) {
     const need = n - ids.length;
     if (need > 0) {
       const { rows: picks } = await c.query(
-        `select t.id, t.vars, c.message as template
+        `select t.id, t.vars, c.message as template, c.message_variants as variants
          from targets t join campaigns c on c.id = t.campaign_id
          where c.status = 'running' and t.status = 'pending' and not ($1::bigint = any(t.excluded_users))
          order by c.id, t.round, t.id
@@ -155,7 +167,7 @@ export async function claimBatch(userId, requested) {
              fail_reason = null, with_image = false,
              sender_phone = (select case when wa_active = 'business' then wa_business_phone else wa_phone end from users where id = $1)
            where id = $3`,
-          [userId, renderMessage(pick.template, pick.vars), pick.id],
+          [userId, renderMessage(pickTemplate(pick), pick.vars), pick.id],
         );
         ids.push(pick.id);
       }
@@ -416,9 +428,9 @@ async function creditReferral(c, s, userId, targetId) {
 }
 
 /** Rincian penarikan sebelum diajukan: biaya, jumlah transfer, dan (untuk USDT) kurs & jumlah USDT. */
-export async function withdrawQuote(userId, amount, db = pool) {
+export async function withdrawQuote(userId, amount, db = pool, accountId = null) {
   const s = await getSettings(db);
-  const acc = await getAccount(userId, db);
+  const acc = await getAccount(userId, db, accountId);
   const amt = Math.round(Number(amount) || 0);
   const out = { amount: amt, fee: s.withdraw_fee, transfer: Math.max(0, amt - s.withdraw_fee), account: acc };
   if (acc?.kind === 'usdt') {
@@ -432,7 +444,7 @@ export async function withdrawQuote(userId, amount, db = pool) {
 }
 
 /** Ajukan penarikan ke rekening tersimpan. Jumlah: minimal pengaturan admin, maksimal saldo. */
-export async function requestWithdrawal(userId, { amount }) {
+export async function requestWithdrawal(userId, { amount, account_id: accountId }) {
   const s = await getSettings();
   const amt = Math.round(Number(amount));
   if (!Number.isFinite(amt) || amt <= 0) throw new HttpError(400, 'Jumlah tidak valid');
@@ -440,8 +452,8 @@ export async function requestWithdrawal(userId, { amount }) {
   if (amt <= s.withdraw_fee) throw new HttpError(400, `Jumlah harus lebih besar dari biaya penarikan Rp${s.withdraw_fee.toLocaleString('id-ID')}`);
   return tx(async (c) => {
     await c.query('select id from users where id = $1 for update', [userId]);
-    const acc = await getAccount(userId, c);
-    if (!acc) throw new HttpError(400, 'Isi rekening penarikan dulu');
+    const acc = await getAccount(userId, c, accountId || null);
+    if (!acc) throw new HttpError(400, accountId ? 'Rekening tidak ditemukan' : 'Isi rekening penarikan dulu');
     if (!acc.active || !providerEnabled(acc, s)) throw new HttpError(400, `${acc.provider} sedang tidak tersedia. Ganti rekening penarikan dulu.`);
     if (s.max_withdrawals_per_day > 0) {
       const { rows } = await c.query(

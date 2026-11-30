@@ -26,6 +26,12 @@ export const DEFAULTS = {
   allow_register: true,
   min_withdraw: 10000,
   max_unconfirmed_streak: 5,
+  // Istirahat acak (anti deteksi): tiap N pesan (acak min-maks), berhenti X-Y detik (acak).
+  rest_enabled: true,
+  rest_every_min: 5,
+  rest_every_max: 10,
+  rest_sec_min: 60,
+  rest_sec_max: 180,
   // Penarikan
   withdraw_fee: 0, // Rp, dipotong dari jumlah yang diajukan
   max_withdrawals_per_day: 0, // 0 = tanpa batas
@@ -89,6 +95,11 @@ export function normalizeSettings(raw) {
     allow_register: s.allow_register === true || s.allow_register === 'true',
     min_withdraw: Math.max(0, int(s.min_withdraw, DEFAULTS.min_withdraw)),
     max_unconfirmed_streak: clamp(int(s.max_unconfirmed_streak, DEFAULTS.max_unconfirmed_streak), 1, 100),
+    rest_enabled: bool(s.rest_enabled, true),
+    rest_every_min: clamp(int(s.rest_every_min, DEFAULTS.rest_every_min), 1, 500),
+    rest_every_max: clamp(int(s.rest_every_max, DEFAULTS.rest_every_max), clamp(int(s.rest_every_min, DEFAULTS.rest_every_min), 1, 500), 500),
+    rest_sec_min: clamp(int(s.rest_sec_min, DEFAULTS.rest_sec_min), 10, 3600),
+    rest_sec_max: clamp(int(s.rest_sec_max, DEFAULTS.rest_sec_max), clamp(int(s.rest_sec_min, DEFAULTS.rest_sec_min), 10, 3600), 3600),
     withdraw_fee: clamp(int(s.withdraw_fee, 0), 0, 10_000_000),
     max_withdrawals_per_day: clamp(int(s.max_withdrawals_per_day, 0), 0, 100),
     payout_local_enabled: bool(s.payout_local_enabled, true),
@@ -150,6 +161,11 @@ export function publicSettings(s) {
     support_telegram: s.support_telegram,
     min_withdraw: s.min_withdraw,
     max_unconfirmed_streak: s.max_unconfirmed_streak,
+    rest_enabled: s.rest_enabled,
+    rest_every_min: s.rest_every_min,
+    rest_every_max: s.rest_every_max,
+    rest_sec_min: s.rest_sec_min,
+    rest_sec_max: s.rest_sec_max,
     withdraw_fee: s.withdraw_fee,
     max_withdrawals_per_day: s.max_withdrawals_per_day,
     payout_local_enabled: s.payout_local_enabled,

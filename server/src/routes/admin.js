@@ -29,7 +29,9 @@ const idParam = (req) => {
 
 const CAMPAIGN_STATS = (s) => `
   select c.*, ${roundStatsSql('t', s)},
-    (select sha256 from campaign_images where campaign_id = c.id) as image_sha,
+    (select sha256 from campaign_images where campaign_id = c.id order by id limit 1) as image_sha,
+    (select coalesce(json_agg(json_build_object('id', ci.id, 'sha', ci.sha256) order by ci.id), '[]')
+       from campaign_images ci where ci.campaign_id = c.id) as images,
     count(t.id) as total,
     count(t.id) filter (where t.status = 'pending') as pending,
     count(t.id) filter (where t.status = 'claimed') as claimed,
@@ -70,13 +72,24 @@ adminRouter.get('/campaigns', wrap(async (_req, res) => {
   res.json({ items: rows, max_rounds: s.max_rounds });
 }));
 
+const MAX_TEMPLATES = 10;
+const MAX_IMAGES = 5;
+
 function campaignInput(body, partial = false) {
   const out = {};
   if (!partial || body.name !== undefined) {
     out.name = String(body.name ?? '').trim();
     if (!out.name || out.name.length > 100) throw new HttpError(400, 'Nama kampanye wajib (maks 100 karakter)');
   }
-  if (!partial || body.message !== undefined) {
+  // Rotasi template: body.messages = [teks 1, teks 2, ...] (maks 10); teks pertama = pesan utama.
+  if (Array.isArray(body.messages)) {
+    const list = body.messages.map((m) => String(m ?? '').trim()).filter(Boolean);
+    if (!list.length) throw new HttpError(400, 'Pesan wajib diisi');
+    if (list.length > MAX_TEMPLATES) throw new HttpError(400, `Maksimal ${MAX_TEMPLATES} variasi teks`);
+    list.forEach((m, i) => { if (m.length > 4000) throw new HttpError(400, `Teks ${i + 1} terlalu panjang (maks 4000 karakter)`); });
+    out.message = list[0];
+    out.message_variants = list.slice(1);
+  } else if (!partial || body.message !== undefined) {
     out.message = String(body.message ?? '').trim();
     if (!out.message || out.message.length > 4000) throw new HttpError(400, 'Pesan wajib (maks 4000 karakter)');
   }
@@ -143,8 +156,8 @@ adminRouter.post('/campaigns', wrap(async (req, res) => {
   const input = campaignInput(req.body ?? {});
   const result = await tx(async (c) => {
     const { rows } = await c.query(
-      `insert into campaigns (name, message, reward) values ($1, $2, $3) returning *`,
-      [input.name, input.message, input.reward],
+      `insert into campaigns (name, message, reward, message_variants) values ($1, $2, $3, $4) returning *`,
+      [input.name, input.message, input.reward, input.message_variants ?? []],
     ).catch(uniqueName);
     const imported = req.body?.targets ? await insertTargets(c, rows[0].id, req.body.targets, req.body.country) : { added: 0 };
     return { campaign: rows[0], imported };
@@ -222,12 +235,14 @@ adminRouter.put('/campaigns/:id/image', wrap(async (req, res) => {
   const img = decodeImage(req.body?.data, req.body?.mime);
   const { rowCount } = await pool.query('select 1 from campaigns where id = $1', [id]);
   if (!rowCount) throw new HttpError(404, 'Kampanye tidak ditemukan');
-  await pool.query(
-    `insert into campaign_images (campaign_id, mime, data, size, sha256) values ($1, $2, $3, $4, $5)
-     on conflict (campaign_id) do update set mime = excluded.mime, data = excluded.data,
-       size = excluded.size, sha256 = excluded.sha256, created_at = now()`,
-    [id, img.mime, img.buffer, img.buffer.length, img.sha256],
-  );
+  // Ganti semua gambar dengan satu gambar ini.
+  await tx(async (c) => {
+    await c.query('delete from campaign_images where campaign_id = $1', [id]);
+    await c.query(
+      'insert into campaign_images (campaign_id, mime, data, size, sha256) values ($1, $2, $3, $4, $5)',
+      [id, img.mime, img.buffer, img.buffer.length, img.sha256],
+    );
+  });
   await pool.query('update campaigns set updated_at = now() where id = $1', [id]);
   res.json({ image_sha: img.sha256, size: img.buffer.length });
 }));
@@ -235,6 +250,32 @@ adminRouter.put('/campaigns/:id/image', wrap(async (req, res) => {
 adminRouter.delete('/campaigns/:id/image', wrap(async (req, res) => {
   const id = idParam(req);
   await pool.query('delete from campaign_images where campaign_id = $1', [id]);
+  res.json({ ok: true });
+}));
+
+// Beberapa gambar per kampanye (maks 5); tiap pesan memakai salah satu secara acak.
+adminRouter.post('/campaigns/:id/images', wrap(async (req, res) => {
+  const id = idParam(req);
+  const img = decodeImage(req.body?.data, req.body?.mime);
+  const out = await tx(async (c) => {
+    const { rowCount } = await c.query('select 1 from campaigns where id = $1 for update', [id]);
+    if (!rowCount) throw new HttpError(404, 'Kampanye tidak ditemukan');
+    const { rows } = await c.query('select count(*)::int as n from campaign_images where campaign_id = $1', [id]);
+    const ins = await c.query(
+      `insert into campaign_images (campaign_id, mime, data, size, sha256) values ($1, $2, $3, $4, $5)
+       on conflict (campaign_id, sha256) do nothing returning id`,
+      [id, img.mime, img.buffer, img.buffer.length, img.sha256],
+    );
+    if (ins.rowCount && rows[0].n >= MAX_IMAGES) throw new HttpError(400, `Maksimal ${MAX_IMAGES} gambar per kampanye`);
+    await c.query('update campaigns set updated_at = now() where id = $1', [id]);
+    return { id: ins.rows[0]?.id ?? null, sha: img.sha256, duplicate: !ins.rowCount };
+  });
+  res.json(out);
+}));
+
+adminRouter.delete('/campaigns/:id/images/:imageId', wrap(async (req, res) => {
+  const id = idParam(req);
+  await pool.query('delete from campaign_images where campaign_id = $1 and id = $2', [id, Number(req.params.imageId)]);
   res.json({ ok: true });
 }));
 
@@ -334,6 +375,18 @@ adminRouter.patch('/users/:id', requireSuperAdmin, wrap(async (req, res) => {
     await pool.query('update users set password_hash = $2 where id = $1', [target.id, await hashPassword(password)]);
   }
   res.json({ ok: true });
+}));
+
+// Reset akun Telegram tertaut blaster (mis. akun Telegram lama hilang / ganti HP): khusus super admin.
+// Kunci sidik jari ikut dihapus agar blaster bisa menghubungkan Telegram & sidik jari baru.
+adminRouter.delete('/users/:id/telegram', requireSuperAdmin, wrap(async (req, res) => {
+  const target = await loadTarget(req);
+  const r = await tx(async (c) => {
+    const tg = await c.query('delete from telegram_links where user_id = $1', [target.id]);
+    await c.query('delete from bio_keys where user_id = $1', [target.id]);
+    return tg;
+  });
+  res.json({ ok: true, removed: r.rowCount > 0 });
 }));
 
 // Angkat / turunkan peran: blaster <-> admin <-> super admin (maks 2, dijaga trigger database).

@@ -108,7 +108,8 @@ export async function openUser(id, onChange) {
   const canManage = isSuper() && !protectedRow;
   const totalSent = Number(s.sent) || 0;
   const rate = (n) => (totalSent ? `${Math.round((Number(n) / totalSent) * 100)}%` : '-');
-  const acc = d.payout_account;
+  const accs = d.payout_accounts || (d.payout_account ? [d.payout_account] : []);
+  const kindLabel = (a) => (a.kind === 'usdt' ? (a.network === 'binance' ? 'Binance' : 'USDT') : a.kind === 'ewallet' ? 'E-wallet' : 'Bank');
 
   const html = `${modalHead(`${avatar(u.username)} ${esc(u.username)} ${badge(u.role)} ${u.active ? '' : badge('blacklist')}`,
     u.active ? `Aktif ${ago(u.last_seen_at)} · terdaftar ${date(u.created_at)}` : `Diblacklist ${time(u.blacklisted_at)}${u.blacklist_reason ? ` · ${esc(u.blacklist_reason)}` : ''}`)}
@@ -134,9 +135,12 @@ export async function openUser(id, onChange) {
           <div class="kv"><span>Tim L1 · komisi</span><b>${num(d.referral?.team_l1 || 0)} · ${rp(d.referral?.referral_bonus || 0)}</b></div>
         </div>
         <div class="kv-list">
-          <div class="kv"><span>Rekening</span><b>${acc ? `${esc(acc.provider)} ${badge(acc.kind === 'ewallet' ? 'standby' : 'admin', acc.kind === 'ewallet' ? 'E-wallet' : 'Bank')}` : '<span class="muted">Belum diisi</span>'}</b></div>
-          ${acc ? `<div class="kv"><span>Nomor</span><b class="mono">${esc(acc.account_number)} ${copyBtn(acc.account_number, 'Nomor disalin')}</b></div>
-          <div class="kv"><span>Atas nama</span><b>${esc(acc.account_name)}</b></div>` : ''}
+          ${accs.length ? accs.map((acc, i) => `<div class="kv"><span>Rekening ${accs.length > 1 ? i + 1 : ''}</span><b>${esc(acc.provider)} ${badge(acc.kind === 'ewallet' ? 'standby' : 'admin', kindLabel(acc))}</b></div>
+          <div class="kv"><span>Nomor</span><b class="mono">${esc(acc.account_number)} ${copyBtn(acc.account_number, 'Nomor disalin')}</b></div>
+          ${acc.account_name && acc.account_name !== '-' ? `<div class="kv"><span>Atas nama</span><b>${esc(acc.account_name)}</b></div>` : ''}`).join('')
+          : '<div class="kv"><span>Rekening</span><b><span class="muted">Belum diisi</span></b></div>'}
+          ${u.role === 'blaster' ? `<div class="kv"><span>Telegram</span><b>${d.telegram ? `${d.telegram.username ? `@${esc(d.telegram.username)}` : esc(d.telegram.first_name || 'Terhubung')} ${badge('delivered', 'Terhubung')}` : '<span class="muted">Belum terhubung</span>'}</b></div>
+          <div class="kv"><span>Sidik jari</span><b>${d.bio_enrolled_at ? `${badge('delivered', 'Aktif')} <span class="muted small">${date(d.bio_enrolled_at)}</span>` : '<span class="muted">Belum aktif</span>'}</b></div>` : ''}
           <div class="kv"><span>Tanpa centang</span><b>${num(s.unconfirmed)}</b></div>
           <div class="kv"><span>Gagal / tidak terdaftar</span><b>${num(s.failed)} / ${num(s.invalid)}</b></div>
         </div>
@@ -155,6 +159,7 @@ export async function openUser(id, onChange) {
       <div class="row-btns">
         ${canManage && !self ? `<button type="button" class="${u.active ? 'danger' : 'ghost'}" data-bl>${icon('ban')} ${u.active ? 'Blacklist' : 'Buka blacklist'}</button>` : ''}
         ${canManage ? `<button type="button" class="ghost" data-reset>${icon('key')} Reset sandi</button>` : ''}
+        ${canManage && u.role === 'blaster' ? `<button type="button" class="ghost" data-tgreset>${icon('send')} Reset Telegram</button>` : ''}
         <button type="button" data-close>Tutup</button>
       </div>
     </div>`;
@@ -184,6 +189,18 @@ export async function openUser(id, onChange) {
         toast(`Blacklist ${u.username} dibuka`);
       }
       changed = true;
+      dlg.close();
+    } catch (ex) { toast(ex.message, 'bad'); }
+  });
+  $('[data-tgreset]', dlg)?.addEventListener('click', async () => {
+    const who = d.telegram ? (d.telegram.username ? `@${d.telegram.username}` : 'akun Telegram yang terhubung') : 'Telegram (belum terhubung)';
+    if (!(await confirmBox(`Reset Telegram ${u.username}?`,
+      `${who} dilepas dari akun ini${d.bio_enrolled_at ? ', dan sidik jari ikut direset' : ''}. Blaster bisa menghubungkan akun Telegram baru (dan mengaktifkan sidik jari lagi) dari Pengaturan aplikasi.\n\nLakukan hanya bila pemilik akun sudah dipastikan (mis. Telegram lama hilang / ganti HP).`,
+      'Reset Telegram', 'danger'))) return;
+    try {
+      await api('DELETE', `/admin/users/${u.id}/telegram`);
+      changed = true;
+      toast(`Telegram ${u.username} direset`);
       dlg.close();
     } catch (ex) { toast(ex.message, 'bad'); }
   });

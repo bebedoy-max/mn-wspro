@@ -19,7 +19,9 @@ export function showSupport(username) {
 /** Hubungkan akun Telegram lewat bot: buka t.me/<bot>?start=<kode>. */
 export async function connectTelegram() {
   try {
-    const r = await api('POST', '/telegram/link');
+    const { withVerify } = await import('./verify.js');
+    const r = await withVerify('telegram', (verifyId) => api('POST', '/telegram/link', { verify_id: verifyId || undefined }));
+    if (!r) return;
     open(r.url);
     toast('Tekan START di bot Telegram, lalu kembali ke aplikasi.');
   } catch (ex) { toast(ex.message, 'bad'); }

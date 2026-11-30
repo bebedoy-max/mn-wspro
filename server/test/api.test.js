@@ -168,8 +168,14 @@ test('alur admin -> blaster -> reward', { skip }, async () => {
   assert.equal(wd.status, 201);
   assert.equal(wd.body.method, 'DANA');
   assert.equal(wd.body.account, '081234567890 a.n. Budi Santoso');
-  // Rekening terkunci selama penarikan diproses.
-  assert.equal((await call('PUT', '/api/payout/account', { provider_id: bca.id, account_number: '1234567890', account_name: 'Budi' }, budi)).status, 409);
+  // Rekening terkunci selama penarikan diproses (ubah/hapus), tambah rekening kedua boleh; maks 2.
+  const accId = (await call('GET', '/api/me', null, budi)).body.payout_account.id;
+  assert.equal((await call('PUT', '/api/payout/account', { id: accId, provider_id: bca.id, account_number: '1234567890', account_name: 'Budi' }, budi)).status, 409);
+  assert.equal((await call('DELETE', `/api/payout/account/${accId}`, null, budi)).status, 409);
+  const second = await call('PUT', '/api/payout/account', { provider_id: bca.id, account_number: '1234567890', account_name: 'Budi' }, budi);
+  assert.equal(second.status, 200, JSON.stringify(second.body));
+  assert.equal((await call('PUT', '/api/payout/account', { provider_id: bca.id, account_number: '1234567891', account_name: 'Budi' }, budi)).status, 409);
+  assert.equal((await call('GET', '/api/me', null, budi)).body.payout_accounts.length, 2);
   assert.equal((await call('GET', '/api/me', null, budi)).body.balance, 0);
   // Tanpa "Proses" dulu: ditolak.
   assert.equal((await call('POST', `/api/admin/withdrawals/${wd.body.id}`, { status: 'rejected' }, admin)).status, 409);
@@ -495,8 +501,9 @@ test('penarikan USDT / Binance Pay: kurs, biaya, minimal, TxID', { skip }, async
     select $1, id, 30000, 'referral' from targets where id = (select max(id) from targets)
     on conflict do nothing`, [uid]);
   assert.equal((await call('PUT', '/api/payout/account', { provider_id: bin.id, account_number: '12ab' }, u)).status, 400);
-  assert.equal((await call('PUT', '/api/payout/account', { provider_id: bin.id, account_number: '123456789' }, u)).status, 200);
-  const wb = await call('POST', '/api/withdrawals', { amount: 18000 }, u); // (18000-2000)/16000 - 0 = 1 USDT
+  const binAcc = await call('PUT', '/api/payout/account', { provider_id: bin.id, account_number: '123456789' }, u);
+  assert.equal(binAcc.status, 200);
+  const wb = await call('POST', '/api/withdrawals', { amount: 18000, account_id: binAcc.body.account.id }, u); // (18000-2000)/16000 - 0 = 1 USDT
   assert.equal(wb.status, 201, JSON.stringify(wb.body));
   assert.equal(Number(wb.body.usdt_amount), 1);
   await call('POST', `/api/admin/withdrawals/${wb.body.id}/claim`, null, T);
@@ -788,4 +795,97 @@ test('maks pesan per sesi (mode Normal)', { skip }, async () => {
   assert.equal((await call('PUT', '/api/me/wa', { max_messages: 150 }, tok)).body.max_messages, 150);
   assert.equal((await call('GET', '/api/me', null, tok)).body.settings.max_messages, 150);
   assert.equal((await call('PUT', '/api/me/wa', { max_messages: '' }, tok)).body.max_messages, 0);
+});
+
+test('rotasi teks & gambar kampanye, istirahat acak', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  assert.equal((await call('POST', '/api/admin/campaigns', { name: 'Rotasi X', messages: Array(11).fill('a') }, T)).status, 400);
+  const c = (await call('POST', '/api/admin/campaigns', {
+    name: 'Rotasi', messages: ['Teks A {nama}', '', 'Teks B {nama}', 'Teks C {nama}'],
+    targets: Array.from({ length: 30 }, (_, i) => `0812000${String(i).padStart(5, '0')},Nama${i}`).join('\n'),
+  }, T)).body.campaign;
+  assert.deepEqual(c.message_variants, ['Teks B {nama}', 'Teks C {nama}']);
+  const png = (n) => {
+    // PNG 1x1 berbeda isinya (byte warna) agar sha berbeda.
+    const b = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000'
+      + '1f15c4890000000d4944415478da63f8cfc0f01f0005000201', 'hex');
+    return Buffer.concat([b, Buffer.from([n])]).toString('base64');
+  };
+  for (let i = 0; i < 5; i++) assert.equal((await call('POST', `/api/admin/campaigns/${c.id}/images`, { data: png(i) }, T)).status, 200);
+  assert.equal((await call('POST', `/api/admin/campaigns/${c.id}/images`, { data: png(0) }, T)).body.duplicate, true);
+  assert.equal((await call('POST', `/api/admin/campaigns/${c.id}/images`, { data: png(9) }, T)).status, 400);
+  const listed = (await call('GET', '/api/admin/campaigns', null, T)).body.items.find((x) => x.id === c.id);
+  assert.equal(listed.images.length, 5);
+  assert.equal((await call('DELETE', `/api/admin/campaigns/${c.id}/images/${listed.images[4].id}`, null, T)).status, 200);
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+
+  const tok = (await call('POST', '/api/auth/register', { username: 'rotasi1', password: 'rahasia1' })).body.token;
+  const me = (await call('GET', '/api/me', null, tok)).body;
+  assert.equal(me.settings.rest_enabled, true);
+  assert.ok(me.settings.rest_every_max >= me.settings.rest_every_min);
+  await call('PUT', '/api/me/wa', { send_image: true }, tok);
+  const texts = new Set();
+  const shas = new Set();
+  for (let i = 0; i < 24; i++) {
+    await pool.query('update users set last_claim_at = null');
+    const { task } = (await call('POST', '/api/tasks/claim', null, tok)).body;
+    texts.add(task.message.split(' ')[1]);
+    assert.match(task.image_mime, /^image\//);
+    shas.add(task.image_sha);
+    await call('POST', `/api/tasks/${task.id}/report`, { status: 'sent' }, tok);
+  }
+  assert.ok(texts.size >= 2, `teks dirotasi: ${[...texts]}`);
+  assert.ok(shas.size >= 2, 'gambar dirotasi');
+  assert.ok([...shas].every((x) => listed.images.slice(0, 4).some((im) => im.sha === x)));
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'paused' }, T);
+});
+
+test('verifikasi sidik jari untuk penarikan / sandi / Telegram, reset Telegram oleh super admin', { skip }, async () => {
+  const crypto = await import('node:crypto');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const reg = (await call('POST', '/api/auth/register', { username: 'sidikjari', password: 'rahasia1' })).body;
+  const tok = reg.token;
+  // Belum punya cara verifikasi: tidak wajib.
+  let ch = (await call('POST', '/api/verify/start', { purpose: 'password' }, tok)).body;
+  assert.equal(ch.required, false);
+  assert.equal((await call('POST', '/api/verify/start', { purpose: 'xx' }, tok)).status, 400);
+
+  // Daftarkan kunci sidik jari (pakai kata sandi karena belum ada cara lain).
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const pub = publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+  const sign = (nonce) => crypto.sign('sha256', Buffer.from(nonce), privateKey).toString('base64');
+  assert.equal((await call('POST', '/api/verify/bio-key', { public_key: pub, key_id: 'k1', challenge_id: ch.id, password: 'salah', signature: sign(ch.nonce) }, tok)).status, 400);
+  assert.equal((await call('POST', '/api/verify/bio-key', { public_key: pub, key_id: 'k1', challenge_id: ch.id, password: 'rahasia1', signature: 'AAAA' }, tok)).status, 400);
+  assert.equal((await call('POST', '/api/verify/bio-key', { public_key: pub, key_id: 'k1', challenge_id: ch.id, password: 'rahasia1', signature: sign(ch.nonce) }, tok)).status, 200);
+
+  // Sekarang ganti sandi wajib verifikasi.
+  const pw = await call('PUT', '/api/me/password', { old_password: 'rahasia1', new_password: 'rahasia2' }, tok);
+  assert.equal(pw.status, 428);
+  assert.equal(pw.body.need_verify, true);
+  ch = (await call('POST', '/api/verify/start', { purpose: 'password' }, tok)).body;
+  assert.equal(ch.required, true);
+  assert.equal(ch.bio_key_id, 'k1');
+  assert.equal((await call('POST', '/api/verify/finish', { id: ch.id, signature: sign('lain') }, tok)).status, 400);
+  const fin = (await call('POST', '/api/verify/finish', { id: ch.id, signature: sign(ch.nonce) }, tok)).body;
+  assert.equal(fin.method, 'bio');
+  // Tantangan untuk keperluan lain tidak berlaku.
+  assert.equal((await call('POST', '/api/withdrawals', { amount: 1, verify_id: fin.verify_id }, tok)).status, 428);
+  assert.equal((await call('PUT', '/api/me/password', { old_password: 'rahasia1', new_password: 'rahasia2', verify_id: fin.verify_id }, tok)).status, 200);
+  // Sekali pakai.
+  assert.equal((await call('PUT', '/api/me/password', { old_password: 'rahasia2', new_password: 'rahasia3', verify_id: fin.verify_id }, tok)).status, 428);
+
+  // Telegram tertaut: lepas/ganti wajib verifikasi; super admin bisa reset.
+  await pool.query(`insert into telegram_links (user_id, chat_id, username, connected_at) values ($1, 12345, 'lama', now())`, [reg.user.id]);
+  assert.equal((await call('DELETE', '/api/telegram', null, tok)).status, 428);
+  assert.equal((await call('POST', '/api/telegram/link', null, tok)).status, 428);
+  const detail = (await call('GET', `/api/admin/users/${reg.user.id}`, null, T)).body;
+  assert.equal(detail.telegram.username, 'lama');
+  assert.ok(detail.bio_enrolled_at);
+  const regAdmin = await call('POST', '/api/admin/users', { username: 'adminbiasa2', password: 'rahasia1', role: 'admin' }, T);
+  const A = (await call('POST', '/api/auth/login', { username: 'adminbiasa2', password: 'rahasia1' })).body.token;
+  assert.ok(regAdmin.status < 300);
+  assert.equal((await call('DELETE', `/api/admin/users/${reg.user.id}/telegram`, null, A)).status, 403);
+  assert.equal((await call('DELETE', `/api/admin/users/${reg.user.id}/telegram`, null, T)).body.removed, true);
+  assert.equal((await call('GET', '/api/telegram', null, tok)).body.connected, false);
 });

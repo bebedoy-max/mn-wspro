@@ -52,6 +52,12 @@ data class Me(
     val batchSize: Int = 10,
     /** Mode Normal: berhenti setelah N pesan terkirim dalam satu sesi; 0 = tanpa batas. */
     val maxMessages: Int = 0,
+    /** Istirahat acak: tiap [restEveryMin]-[restEveryMax] pesan, berhenti [restSecMin]-[restSecMax] detik. */
+    val restEnabled: Boolean = false,
+    val restEveryMin: Int = 5,
+    val restEveryMax: Int = 10,
+    val restSecMin: Int = 60,
+    val restSecMax: Int = 180,
     val payoutAccount: PayoutAccount?,
     val appRelease: AppRelease?,
 )
@@ -156,6 +162,11 @@ class Api(private val prefs: Prefs) {
             sendMode = s.optString("send_mode", "normal"),
             batchSize = s.optInt("batch_size", 10).coerceIn(10, 50),
             maxMessages = s.optInt("max_messages", 0).coerceAtLeast(0),
+            restEnabled = s.optBoolean("rest_enabled", false),
+            restEveryMin = s.optInt("rest_every_min", 5).coerceAtLeast(1),
+            restEveryMax = s.optInt("rest_every_max", 10).coerceAtLeast(s.optInt("rest_every_min", 5).coerceAtLeast(1)),
+            restSecMin = s.optInt("rest_sec_min", 60).coerceAtLeast(10),
+            restSecMax = s.optInt("rest_sec_max", 180).coerceAtLeast(s.optInt("rest_sec_min", 60).coerceAtLeast(10)),
             payoutAccount = r.optJSONObject("payout_account")?.let(::parseAccount),
             appRelease = r.optJSONObject("app_release")?.let(::parseRelease),
         )

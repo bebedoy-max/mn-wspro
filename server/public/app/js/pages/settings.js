@@ -1,5 +1,6 @@
 // Pengaturan worker: akun, kata sandi, aplikasi & update, izin HP, keluar.
 import { connectTelegram } from '../telegram.js';
+import { enrollFromSettings, withVerify } from '../verify.js';
 import { $, api, confirmBox, date, esc, icon, modal, modalHead, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from '../bridge.js';
 import { logout, refreshMe } from '../app.js';
@@ -25,6 +26,7 @@ export default async function settings(el) {
 
     <section class="panel"><div class="panel-body list">
       <button class="row-item" id="tgBtn">${icon('send')}<div><b>Telegram</b><span id="tgState">Memuat...</span></div>${icon('chevron')}</button>
+      ${bridge.bioStatus() ? `<button class="row-item" id="bioBtn">${icon('shield')}<div><b>Sidik jari</b><span id="bioState">Memuat...</span></div>${icon('chevron')}</button>` : ''}
       <button class="row-item" id="pwBtn">${icon('lock')}<div><b>Ganti kata sandi</b><span>Ubah kata sandi akun</span></div>${icon('chevron')}</button>
       ${inApp ? `<button class="row-item" id="a11yBtn">${icon('shield')}<div><b>Aksesibilitas</b><span>${st?.a11y ? 'Aktif' : 'Belum aktif'}</span></div>${icon('chevron')}</button>
       <button class="row-item" id="battBtn">${icon('battery')}<div><b>Penghemat baterai</b><span>Atur ke "Tanpa batasan"</span></div>${icon('chevron')}</button>
@@ -43,13 +45,39 @@ export default async function settings(el) {
   }).catch(() => { $('#tgState').textContent = 'Belum tersedia'; });
   $('#tgBtn').addEventListener('click', async () => {
     if (!tg?.bot_username) { toast('Fitur Telegram belum diaktifkan admin.', 'bad'); return; }
-    if (tg.connected) {
-      if (tg.join_url) bridge.openUrl(tg.join_url);
-      else toast('Akun Telegram sudah terhubung');
-      return;
-    }
-    connectTelegram();
+    if (!tg.connected) { connectTelegram(); return; }
+    const d = modal(`${modalHead(`${icon('send')} Akun Telegram`, `Terhubung${tg.username ? ` sebagai @${esc(tg.username)}` : ''}`)}
+      <div class="modal-body list">
+        ${tg.join_url ? `<button class="row-item" data-join>${icon('send')}<div><b>Buka channel pembayaran</b><span>Wajib join sebelum menarik saldo</span></div>${icon('chevron')}</button>` : ''}
+        <button class="row-item" data-change>${icon('refresh')}<div><b>Ganti akun Telegram</b><span>Verifikasi dulu dengan sidik jari atau kode ke Telegram lama</span></div>${icon('chevron')}</button>
+        <p class="hint">Akun Telegram lama hilang / tidak bisa dibuka? Hubungi admin untuk reset.</p>
+      </div>`);
+    $('[data-join]', d)?.addEventListener('click', () => bridge.openUrl(tg.join_url));
+    $('[data-change]', d).addEventListener('click', async () => {
+      d.close();
+      try {
+        const r = await withVerify('telegram', (verifyId) => api('POST', '/telegram/link', { verify_id: verifyId || undefined }));
+        if (!r) return;
+        bridge.openUrl(r.url);
+        toast('Buka bot dengan akun Telegram baru lalu tekan START.');
+      } catch (ex) { toast(ex.message, 'bad'); }
+    });
   });
+
+  // Sidik jari (APK): aktif bila kunci HP ini terdaftar di server.
+  const bio = bridge.bioStatus();
+  if (bio) {
+    api('POST', '/verify/start', { purpose: 'password' }).then((ch) => {
+      const on = bio.keyId && ch.bio_key_id === bio.keyId;
+      $('#bioState').textContent = !bio.available ? 'Tidak tersedia di HP ini · verifikasi pakai kode Telegram'
+        : on ? 'Aktif · dipakai untuk penarikan, ganti sandi & Telegram' : 'Belum aktif · ketuk untuk mengaktifkan';
+      $('#bioBtn').addEventListener('click', async () => {
+        if (!bio.available) { toast('HP ini tidak punya sidik jari yang terdaftar. Verifikasi memakai kode Telegram.', 'bad'); return; }
+        if (on) { toast('Sidik jari sudah aktif'); return; }
+        if (await enrollFromSettings()) settings(el);
+      });
+    }).catch(() => { $('#bioState').textContent = 'Belum tersedia'; });
+  }
   $('#a11yBtn')?.addEventListener('click', bridge.openAccessibility);
   $('#battBtn')?.addEventListener('click', bridge.openBattery);
   $('#infoBtn')?.addEventListener('click', bridge.openAppInfo);
@@ -68,7 +96,8 @@ export default async function settings(el) {
       const f = e.target;
       if (f.new.value !== f.again.value) { $('[data-err]', d).textContent = 'Kata sandi baru tidak sama'; return; }
       try {
-        await api('PUT', '/me/password', { old_password: f.old.value, new_password: f.new.value });
+        const r = await withVerify('password', (verifyId) => api('PUT', '/me/password', { old_password: f.old.value, new_password: f.new.value, verify_id: verifyId || undefined }));
+        if (!r) return;
         d.close();
         toast('Kata sandi diganti');
       } catch (ex) { $('[data-err]', d).textContent = ex.message; }
