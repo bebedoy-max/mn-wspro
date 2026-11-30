@@ -62,7 +62,7 @@ export default async function blast(el) {
         </section>
 
         <section class="panel">
-          <div class="panel-head"><div><h2>Kirim pesan</h2><p>Tab yang dipilih = mode kirim yang aktif.</p></div>
+          <div class="panel-head"><div><h2>Kirim pesan</h2></div>
             <div class="tabs send-tabs">${[['normal', 'Normal'], ['batch', 'Batch']].map(([k, l]) =>
               `<button type="button" data-mode="${k}" class="${(u.send_mode || 'normal') === k ? 'active' : ''}" ${st.running ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
           ${(u.send_mode || 'normal') === 'batch' ? `
@@ -86,7 +86,7 @@ export default async function blast(el) {
           <div class="panel-body speed-pick">
             <label>Kecepatan kirim
               <select id="speedSel" ${st.running ? 'disabled' : ''}>${Object.entries(me.settings.speeds || {}).map(([k, v]) =>
-                `<option value="${k}" ${(u.send_speed || 'aman') === k ? 'selected' : ''}>${esc(v.label)} (${v.min}–${v.max} detik)</option>`).join('')}</select></label>
+                `<option value="${k}" data-short="${esc(v.label)}" data-full="${esc(v.label)} (${v.min}–${v.max} detik)" ${(u.send_speed || 'aman') === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label>
             <label>Maks pesan
               <input id="maxMsg" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="0 = Unlimited"
                 value="${Number(u.max_messages) > 0 ? Number(u.max_messages) : ''}" ${st.running ? 'disabled' : ''}></label>
@@ -137,7 +137,12 @@ export default async function blast(el) {
     if ($('#bLog').innerHTML !== log) $('#bLog').innerHTML = log || '<span class="muted">Log aktivitas blast muncul di sini.</span>';
   }
 
+  // Kecepatan: kotak hanya menampilkan nama (mis. "Aman Banget"); saat dibuka, pilihan lengkap dengan detiknya.
+  const speedLabels = (full) => { const sel = $('#speedSel'); if (sel) [...sel.options].forEach((o) => { o.textContent = full ? o.dataset.full : o.dataset.short; }); };
+  ['pointerdown', 'touchstart', 'focusin', 'keydown'].forEach((ev) => el.addEventListener(ev, (e) => { if (e.target.id === 'speedSel') speedLabels(true); }, { passive: true }));
+  el.addEventListener('focusout', (e) => { if (e.target.id === 'speedSel') speedLabels(false); });
   el.addEventListener('change', (e) => {
+    if (e.target.id === 'speedSel') speedLabels(false);
     if (e.target.id === 'maxMsg') {
       api('PUT', '/me/wa', { max_messages: e.target.value === '' ? 0 : Number(e.target.value) })
         .then((r) => { Object.assign(store.me.user, r); toast(r.max_messages ? `Blast berhenti otomatis setelah ${r.max_messages} pesan` : 'Maks pesan: Unlimited'); refreshMe().catch(() => {}); })
