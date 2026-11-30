@@ -88,8 +88,8 @@ export default async function blast(el) {
               <select id="speedSel" ${st.running ? 'disabled' : ''}>${Object.entries(me.settings.speeds || {}).map(([k, v]) =>
                 `<option value="${k}" ${(u.send_speed || 'aman') === k ? 'selected' : ''}>${esc(v.label)} (${v.min}–${v.max} detik)</option>`).join('')}</select></label>
             <label>Maks pesan
-              <input id="maxMsg" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="0 = unlimited"
-                value="${Number(u.max_messages) || 0}" ${st.running ? 'disabled' : ''}><small class="muted max-hint">0 = unlimited</small></label>
+              <input id="maxMsg" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="0 = Unlimited"
+                value="${Number(u.max_messages) > 0 ? Number(u.max_messages) : ''}" ${st.running ? 'disabled' : ''}></label>
           </div>
           ${(() => {
             const ok = u.send_speed === 'aman_banget' && u.send_image === false;
@@ -140,7 +140,7 @@ export default async function blast(el) {
   el.addEventListener('change', (e) => {
     if (e.target.id === 'maxMsg') {
       api('PUT', '/me/wa', { max_messages: e.target.value === '' ? 0 : Number(e.target.value) })
-        .then((r) => { Object.assign(store.me.user, r); toast(r.max_messages ? `Blast berhenti otomatis setelah ${r.max_messages} pesan` : 'Maks pesan: 0 = unlimited'); refreshMe().catch(() => {}); })
+        .then((r) => { Object.assign(store.me.user, r); toast(r.max_messages ? `Blast berhenti otomatis setelah ${r.max_messages} pesan` : 'Maks pesan: Unlimited'); refreshMe().catch(() => {}); })
         .catch((ex) => toast(ex.message, 'bad'));
       return;
     }
