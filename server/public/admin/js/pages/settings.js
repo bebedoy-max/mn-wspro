@@ -55,7 +55,14 @@ export default async function settings(el) {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
         ${panel({ title: 'Penarikan USDT & Binance Pay', desc: 'Saldo tetap Rupiah. USDT = (jumlah - biaya penarikan) / kurs - biaya jaringan. Kurs dikunci saat blaster mengajukan.',
           body: `<label class="check"><input name="usdt_enabled" type="checkbox"> Aktifkan penarikan USDT</label>
-            ${state.settings.usdt_enabled ? '' : '<p class="warn">Masih nonaktif: pilihan USDT &amp; Binance belum muncul di aplikasi blaster. Centang di atas lalu Simpan.</p>'}
+            ${(() => {
+              const st = state.settings;
+              const names = { trc20: 'USDT TRC20', bep20: 'USDT BEP20', erc20: 'USDT ERC20', binance: 'Binance ID' };
+              const on = st.usdt_enabled ? (st.usdt_networks || []).map((n) => names[n]).filter(Boolean) : [];
+              return on.length
+                ? `<p class="ok">Tampil di aplikasi blaster: <b>${on.join(', ')}</b></p>`
+                : `<p class="warn"><b>Belum tampil di aplikasi blaster.</b> ${st.usdt_enabled ? 'Centang minimal satu jaringan di bawah' : 'Centang "Aktifkan penarikan USDT" dan jaringannya'}, lalu Simpan.</p>`;
+            })()}
             <p class="hint">Jaringan yang tersedia untuk blaster:</p>
             ${net('trc20', 'USDT TRC20 (Tron)')}${net('bep20', 'USDT BEP20 (BNB Smart Chain)')}${net('erc20', 'USDT ERC20 (Ethereum)')}${net('binance', 'Binance Pay (Binance ID)')}
             <div class="form-2">${field('usdt_min', 'Minimal diterima on-chain (USDT)', 'type="number" min="0" step="0.01"')}

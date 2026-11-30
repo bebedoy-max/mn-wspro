@@ -69,7 +69,7 @@ export default async function settings(el) {
   if (bio) {
     api('POST', '/verify/start', { purpose: 'password' }).then((ch) => {
       const on = bio.keyId && ch.bio_key_id === bio.keyId;
-      $('#bioState').textContent = !bio.available ? 'Tidak tersedia di HP ini · verifikasi pakai kode Telegram'
+      $('#bioState').textContent = !bio.available ? 'Tidak tersedia'
         : on ? 'Aktif · dipakai untuk penarikan, ganti sandi & Telegram' : 'Belum aktif · ketuk untuk mengaktifkan';
       $('#bioBtn').addEventListener('click', async () => {
         if (!bio.available) { toast('HP ini tidak punya sidik jari yang terdaftar. Verifikasi memakai kode Telegram.', 'bad'); return; }

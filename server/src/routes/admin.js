@@ -523,6 +523,7 @@ adminRouter.put('/settings', requireSuperAdmin, wrap(async (req, res) => {
   const b = req.body ?? {};
   const merged = { ...(await getSettings()), ...b };
   const s = normalizeSettings(merged);
+  if (s.usdt_enabled && !s.usdt_networks.length) throw new HttpError(400, 'Pilih minimal satu jaringan USDT / Binance Pay agar tampil di aplikasi blaster');
   if (s.support_telegram && !/^[A-Za-z0-9_]{4,32}$/.test(s.support_telegram)) throw new HttpError(400, 'Username Telegram official tidak valid (contoh: aprobc_official)');
   if (s.telegram_bot_token && !/^\d{5,15}:[A-Za-z0-9_-]{30,}$/.test(s.telegram_bot_token)) throw new HttpError(400, 'Token bot Telegram tidak valid (dari @BotFather, contoh 123456:ABC...)');
   if (s.payout_channel_chat_id && !/^(-100\d{5,20}|-?\d{5,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$/.test(s.payout_channel_chat_id)) throw new HttpError(400, 'ID channel tidak valid. Contoh: -1001234567890 atau @namachannel');
