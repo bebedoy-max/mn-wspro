@@ -7,12 +7,12 @@ import { HttpError, wrap } from '../errors.js';
 import {
   blockedMessage, checkPassword, hashPassword, requireAuth, signToken, validateCredentials,
 } from '../auth.js';
-import { getSettings, publicSettings, SPEEDS, speedOf } from '../settings.js';
+import { effectiveSpeed, getSettings, publicSettings, SPEEDS, speedOf } from '../settings.js';
 import { deleteAccount, listAccounts, listProviders, MAX_ACCOUNTS, saveAccount } from '../payout.js';
 import { enrollBioKey, finishChallenge, requireVerified, sendOtp, startChallenge } from '../verify.js';
 import { latestRelease, publicRelease } from '../releases.js';
 import {
-  BATCH_SIZES, claimBatch, claimTask, getBalance, getTodayStats, recheckTasks, releaseTask, reportTask, requestWithdrawal, withdrawQuote,
+  BATCH_SIZES, claimBatch, claimTask, resetAutoSlow, getBalance, getTodayStats, recheckTasks, releaseTask, reportTask, requestWithdrawal, withdrawQuote,
 } from '../tasks.js';
 
 export const appRouter = Router();
@@ -64,7 +64,7 @@ appRouter.get('/me', wrap(async (req, res) => {
     getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), listAccounts(req.user.id), latestRelease(),
   ]);
   const { rows: extra } = await pool.query(
-    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.rest_enabled, u.send_mode, u.batch_size, u.max_messages, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
+    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.rest_enabled, u.auto_level, u.send_mode, u.batch_size, u.max_messages, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
        (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
        (select count(*) from targets t join campaigns c on c.id = t.campaign_id
           where c.status = 'running' and t.status = 'pending') as queue_running,
@@ -73,7 +73,8 @@ appRouter.get('/me', wrap(async (req, res) => {
      from users u where u.id = $1`, [req.user.id],
   );
   // Jeda kirim mengikuti kecepatan pilihan blaster (dibaca aplikasi Android dari settings).
-  const sp = speedOf(extra[0]?.send_speed);
+  // Kecepatan efektif: NEKAD/Barbar bisa turun otomatis ke Aman Banget bila pesan terus centang 1.
+  const sp = speedOf(effectiveSpeed(extra[0]));
   res.json({
     user: { ...req.user, ...extra[0] }, ...balance, today, payout_account: payoutAccounts[0] ?? null, payout_accounts: payoutAccounts, max_accounts: MAX_ACCOUNTS,
     settings: {
@@ -88,7 +89,8 @@ appRouter.get('/me', wrap(async (req, res) => {
       max_messages: extra[0]?.max_messages || 0,
       // Istirahat acak: diizinkan admin (rest_available) dan dinyalakan blaster (dibaca APK sebagai rest_enabled).
       rest_available: s.rest_enabled,
-      rest_enabled: s.rest_enabled && extra[0]?.rest_enabled !== false,
+      // Tahap 2 penyesuaian otomatis menyalakan istirahat acak walau dimatikan.
+      rest_enabled: (s.rest_enabled && extra[0]?.rest_enabled !== false) || (Number(extra[0]?.auto_level) >= 2 && extra[0]?.send_mode !== 'batch'),
     },
     app_release: publicRelease(release),
   });
@@ -124,7 +126,7 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
   if (b.send_speed !== undefined) {
     if (!SPEEDS[b.send_speed]) throw new HttpError(400, 'Kecepatan kirim tidak dikenal');
     vals.push(b.send_speed);
-    sets.push(`send_speed = $${vals.length}`);
+    sets.push(`send_speed = $${vals.length}`, 'auto_level = 0', 'auto_level_at = now()');
   }
   if (b.send_mode !== undefined) {
     if (!['normal', 'batch'].includes(b.send_mode)) throw new HttpError(400, 'Mode kirim tidak dikenal');
@@ -235,6 +237,12 @@ appRouter.get('/referral', wrap(async (req, res) => {
 
 appRouter.get('/withdrawals/quote', wrap(async (req, res) => {
   res.json(await withdrawQuote(req.user.id, req.query.amount, undefined, Number(req.query.account_id) || null));
+}));
+
+// Dipanggil tombol START: sesi baru mulai lagi dari kecepatan pilihan blaster.
+appRouter.post('/me/blast-start', wrap(async (req, res) => {
+  await resetAutoSlow(req.user.id);
+  res.json({ ok: true });
 }));
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {

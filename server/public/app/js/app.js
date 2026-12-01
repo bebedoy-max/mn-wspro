@@ -54,6 +54,8 @@ export async function toggleBlast() {
   if (me.wa_active !== kind) {
     try { Object.assign(me, await api('PUT', '/me/wa', { active: kind })); } catch (ex) { toast(ex.message, 'bad'); return; }
   }
+  // Sesi baru: penyesuaian otomatis (NEKAD/Barbar yang centang 1 terus) mulai dari awal lagi.
+  await api('POST', '/me/blast-start').catch(() => {});
   const r = bridge.start();
   if (!r?.ok) {
     toast(r?.error || 'Tidak bisa mulai blast', 'bad');

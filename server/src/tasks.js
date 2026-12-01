@@ -1,7 +1,7 @@
 import { pool, tx } from './db.js';
 import { HttpError } from './errors.js';
 import { renderMessage } from './message.js';
-import { getSettings, speedOf } from './settings.js';
+import { AUTO_STEP, effectiveSpeed, FAST_SPEEDS, getSettings, speedOf } from './settings.js';
 import { getAccount, providerEnabled } from './payout.js';
 import { currentRate, minUsdt, networkFee, quote } from './usdt.js';
 
@@ -37,7 +37,7 @@ export async function claimTask(userId) {
   const s = await getSettings();
   return tx(async (c) => {
     const { rows: urows } = await c.query(
-      `select id, active, send_image, send_speed, wa_issue,
+      `select id, active, send_image, send_speed, auto_level, wa_issue,
          wa_issue_at > now() - make_interval(mins => ${WA_ISSUE_HOLD_MIN}) as wa_hold,
          extract(epoch from (now() - last_claim_at))::float as since
        from users where id = $1 for update`,
@@ -62,7 +62,7 @@ export async function claimTask(userId) {
     );
     if (open.rows[0]) return { task: withReward(open.rows[0]), resumed: true };
 
-    const minGap = speedOf(u.send_speed).min;
+    const minGap = speedOf(effectiveSpeed(u)).min;
     if (u.since !== null && u.since < minGap) {
       return { wait: Math.ceil(minGap - u.since) };
     }
@@ -379,8 +379,39 @@ export async function reportTask(userId, targetId, status, reason) {
       [t.campaign_id],
     );
 
+    if (['sent', 'unconfirmed'].includes(next)) await autoSlow(c, userId);
     return { status: next, rewarded };
   });
+}
+
+/**
+ * Penyesuaian otomatis (mode Normal, kecepatan NEKAD/Barbar): bila 10 pesan terakhir sejak tahap ini
+ * semuanya hanya centang 1 (belum ada centang 2), naik satu tahap:
+ * 1 = kecepatan Aman Banget, 2 = istirahat acak ikut aktif. Setelah itu dibiarkan.
+ * Aplikasi membaca pengaturan baru setiap 10 pesan, jadi blast tetap berjalan tanpa jeda.
+ */
+async function autoSlow(c, userId) {
+  const { rows } = await c.query(
+    'select send_speed, send_mode, auto_level, auto_level_at from users where id = $1 for update', [userId],
+  );
+  const u = rows[0];
+  if (!u || u.send_mode === 'batch' || !FAST_SPEEDS.includes(u.send_speed) || u.auto_level >= 2) return;
+  const { rows: w } = await c.query(
+    `select count(*)::int as n, count(*) filter (where status in ('delivered', 'read'))::int as d
+     from (select status from targets
+           where claimed_by = $1 and status in ('sent', 'delivered', 'read', 'unconfirmed')
+             and coalesce(sent_at, claimed_at) >= coalesce($2, '-infinity'::timestamptz)
+           order by coalesce(sent_at, claimed_at) desc limit ${AUTO_STEP}) x`,
+    [userId, u.auto_level_at],
+  );
+  if (w[0].n >= AUTO_STEP && w[0].d === 0) {
+    await c.query('update users set auto_level = auto_level + 1, auto_level_at = now() where id = $1', [userId]);
+  }
+}
+
+/** Mulai sesi blast baru: penyesuaian otomatis kembali ke kecepatan pilihan blaster. */
+export async function resetAutoSlow(userId, db = pool) {
+  await db.query('update users set auto_level = 0, auto_level_at = now() where id = $1', [userId]);
 }
 
 export async function getBalance(userId, db = pool) {

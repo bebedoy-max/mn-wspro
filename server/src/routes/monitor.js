@@ -140,7 +140,7 @@ monitorRouter.post('/campaigns/pause-all', wrap(async (_req, res) => {
 // ---------- Pengguna ----------
 const USER_COLUMNS = `
   u.id, u.username, u.role, u.active, u.blacklist_reason, u.blacklisted_at, u.last_claim_at, u.last_seen_at, u.created_at,
-  u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.send_mode, u.batch_size, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
+  u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.rest_enabled, u.auto_level, u.send_mode, u.batch_size, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
   coalesce(e.earned, 0)::numeric as earned,
   coalesce(e.earned, 0) - coalesce(w.withdrawn, 0) as balance,
   coalesce(wp.pending, 0)::numeric as wd_pending,

@@ -12,6 +12,12 @@ export const SPEEDS = {
 };
 export const speedOf = (key) => SPEEDS[key] || SPEEDS.aman;
 
+/** Kecepatan cepat yang ikut penyesuaian otomatis bila pesannya terus centang 1. */
+export const FAST_SPEEDS = ['nekad', 'barbar'];
+export const AUTO_STEP = 10; // pesan per tahap penyesuaian
+/** Kecepatan yang benar-benar dipakai: NEKAD/Barbar turun ke Aman Banget mulai level 1 (di latar belakang). */
+export const effectiveSpeed = (u) => (FAST_SPEEDS.includes(u?.send_speed) && Number(u?.auto_level) >= 1 ? 'aman_banget' : u?.send_speed);
+
 export const DEFAULTS = {
   delay_min: 15,
   delay_max: 30,

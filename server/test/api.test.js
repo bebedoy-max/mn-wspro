@@ -896,3 +896,47 @@ test('verifikasi sidik jari untuk penarikan / sandi / Telegram, reset Telegram o
   assert.equal((await call('DELETE', `/api/admin/users/${reg.user.id}/telegram`, null, T)).body.removed, true);
   assert.equal((await call('GET', '/api/telegram', null, tok)).body.connected, false);
 });
+
+test('penyesuaian otomatis NEKAD/Barbar bila terus centang 1', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  const c = (await call('POST', '/api/admin/campaigns', {
+    name: 'Auto lambat', messages: ['Halo {nama}'],
+    targets: Array.from({ length: 40 }, (_, i) => `0813000${String(i).padStart(5, '0')},N${i}`).join('\n'),
+  }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  const tok = (await call('POST', '/api/auth/register', { username: 'nekad1', password: 'rahasia1' })).body.token;
+  await call('PUT', '/api/me/wa', { send_speed: 'nekad', rest_enabled: false }, tok);
+  await call('POST', '/api/me/blast-start', null, tok);
+  const send = async (n, status = 'sent') => {
+    for (let i = 0; i < n; i++) {
+      await pool.query('update users set last_claim_at = null');
+      const { task } = (await call('POST', '/api/tasks/claim', null, tok)).body;
+      await call('POST', `/api/tasks/${task.id}/report`, { status }, tok);
+    }
+  };
+  const settings = async () => (await call('GET', '/api/me', null, tok)).body.settings;
+  await send(9);
+  assert.equal((await settings()).delay_min, 7);
+  await send(1); // 10 pesan centang 1 -> Aman Banget
+  let st = await settings();
+  assert.equal(st.delay_min, 40);
+  assert.equal(st.rest_enabled, false);
+  // Jarak klaim di server ikut Aman Banget.
+  await pool.query(`update users set last_claim_at = now() - interval '10 seconds'`);
+  assert.ok((await call('POST', '/api/tasks/claim', null, tok)).body.wait > 20);
+  await send(10); // 10 berikutnya masih centang 1 -> istirahat acak aktif
+  st = await settings();
+  assert.equal(st.rest_enabled, true);
+  assert.equal(st.delay_min, 40);
+  // START lagi -> kembali ke pilihan blaster.
+  await call('POST', '/api/me/blast-start', null, tok);
+  st = await settings();
+  assert.equal(st.delay_min, 7);
+  assert.equal(st.rest_enabled, false);
+  // Ada centang 2 -> tidak diturunkan.
+  await send(9);
+  await send(1, 'delivered');
+  assert.equal((await settings()).delay_min, 7);
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'paused' }, T);
+});
