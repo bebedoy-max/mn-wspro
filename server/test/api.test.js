@@ -940,3 +940,39 @@ test('penyesuaian otomatis NEKAD/Barbar bila terus centang 1', { skip }, async (
   assert.equal((await settings()).delay_min, 7);
   await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'paused' }, T);
 });
+
+test('ronde berikutnya menunggu ronde sebelumnya habis', { skip }, async () => {
+  const { requeueRounds } = await import('../src/tasks.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await call('PUT', '/api/admin/settings', { reward_on: 'delivered', max_rounds: 3, round_grace_minutes: 5 }, T);
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'Ronde urut', message: 'Halo', targets: '081277700001\n081277700002\n081277700003' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  const tok = (await call('POST', '/api/auth/register', { username: 'urut_a', password: 'rahasia1' })).body.token;
+  const age = () => pool.query(`update targets set sent_at = now() - interval '10 minutes', claimed_at = now() - interval '10 minutes' where campaign_id = $1 and status <> 'pending'`, [c.id]);
+  for (let i = 0; i < 2; i++) {
+    await pool.query('update users set last_claim_at = null');
+    const { task } = (await call('POST', '/api/tasks/claim', null, tok)).body;
+    await call('POST', `/api/tasks/${task.id}/report`, { status: 'sent' }, tok);
+  }
+  await age();
+  // Masih ada 1 nomor antre di ronde 1 -> ronde 2 belum dimulai.
+  assert.equal(await requeueRounds(), 0);
+  let camp = (await call('GET', '/api/admin/campaigns', null, T)).body.items.find((x) => x.id === c.id);
+  assert.equal(Number(camp.round1), 3);
+  assert.equal(Number(camp.max_round), 1);
+  await pool.query('update users set last_claim_at = null');
+  const { task } = (await call('POST', '/api/tasks/claim', null, tok)).body;
+  await call('POST', `/api/tasks/${task.id}/report`, { status: 'sent' }, tok);
+  // Antrean habis, tapi pesan terakhir belum lewat masa tunggu.
+  assert.equal(await requeueRounds(), 0);
+  await age();
+  // Seluruh sisa ronde 1 pindah sekaligus.
+  assert.equal(await requeueRounds(), 3);
+  camp = (await call('GET', '/api/admin/campaigns', null, T)).body.items.find((x) => x.id === c.id);
+  assert.equal(Number(camp.round1), 0);
+  assert.equal(Number(camp.round2), 3);
+  assert.equal(Number(camp.max_round), 2);
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'paused' }, T);
+  await call('PUT', '/api/admin/settings', { reward_on: 'sent', max_rounds: 1 }, T);
+});

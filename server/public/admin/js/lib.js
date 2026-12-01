@@ -205,9 +205,18 @@ export function campaignFlow(c, maxRounds = 3) {
   const tick2 = n('delivered');
   const tick1 = c.tick1 !== undefined ? n('tick1') : n('sent') - n('delivered');
   const box = (label, val, cls = '', title = '') => `<div class="flow-box ${cls}" title="${esc(title)}"><span>${label}</span><b>${num(val)}</b></div>`;
-  const round = (i) => (i <= maxRounds
-    ? box(`Ronde ${i}`, n(`round${i}`), n(`round${i}`) ? '' : 'done', i === 1 ? 'Belum terbukti sampai (termasuk antrean awal)' : `Dikirim ulang lewat worker lain (ronde ${i})`)
-    : box(`Ronde ${i}`, 0, 'off', 'Ronde dimatikan di Pengaturan'));
+  // Ronde berjalan berurutan: ronde berikutnya mulai setelah ronde sebelumnya habis (ditandai ✓).
+  const maxRound = Math.max(1, n('max_round'));
+  const round = (i) => {
+    if (i > maxRounds) return box(`Ronde ${i}`, 0, 'off', 'Ronde dimatikan di Pengaturan');
+    const left = n(`round${i}`);
+    const title = i === 1 ? 'Belum terbukti sampai (termasuk antrean awal)' : `Dikirim ulang lewat worker lain (ronde ${i})`;
+    if (left) return box(`Ronde ${i}`, left, i === maxRound ? 'active' : '', title);
+    if (i < maxRound || (i === maxRound && n('total'))) {
+      return `<div class="flow-box done-ok" title="Ronde ${i} selesai"><span>Ronde ${i}</span><b>✓</b></div>`;
+    }
+    return `<div class="flow-box wait" title="Mulai setelah ronde ${i - 1} selesai"><span>Ronde ${i}</span><b>–</b></div>`;
+  };
   return `<div class="flow">
     <div class="flow-row">${box('Pesan terkirim', sentAll)}${box('Tanpa centang', n('unconfirmed'), '', 'Tombol Kirim ditekan tapi centang tidak muncul')}
       ${box('Centang 1', tick1, '', 'Terkirim ke server WhatsApp')}${box('Centang 2', tick2, 'ok', 'Sampai di HP target')}</div>

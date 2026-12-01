@@ -228,12 +228,14 @@ export function roundStatsSql(a, s) {
   return `count(${a}.id) filter (where ${open(1)}) as round1,
     count(${a}.id) filter (where ${open(2)}) as round2,
     count(${a}.id) filter (where ${open(3)}) as round3,
+    coalesce(max(${a}.round), 1) as max_round,
     count(${a}.id) filter (where ${noReward} and (${a}.status = 'invalid'
       or (${a}.round >= ${Number(s.max_rounds)} and (${a}.status in ('unconfirmed', 'failed') or ${a}.status in (${notEnough}))))) as failed_final`;
 }
 
 /**
- * Kirim ulang pesan tanpa reward ke ronde berikutnya setelah masa tunggu (agar cek ulang centang 2
+ * Kirim ulang pesan tanpa reward ke ronde berikutnya. Ronde berikutnya baru dimulai setelah ronde
+ * sebelumnya habis (antrean 0) dan masa tunggu pesan terakhirnya lewat (agar cek ulang centang 2
  * sempat berjalan). Ronde berikutnya diambil worker lain (worker sebelumnya dikecualikan).
  * Dijalankan berkala oleh server; mengembalikan jumlah pesan yang diantre ulang.
  */
@@ -242,10 +244,16 @@ export async function requeueRounds(s = null) {
   if (s.max_rounds <= 1) return 0;
   return tx(async (c) => {
     const { rows } = await c.query(
+      // Satu ronde dipindah sekaligus, hanya bila ronde itu (dan ronde sebelumnya) sudah habis:
+      // tidak ada nomor antre / sedang dikirim, dan pesan terakhirnya sudah lewat masa tunggu.
       `select t.id from targets t join campaigns c on c.id = t.campaign_id
        where c.status in ('running', 'completed') and ${roundCandidate('t', s)}
-         and coalesce(t.sent_at, t.claimed_at) < now() - make_interval(mins => $1::int)
-       limit 5000 for update of t skip locked`,
+         and not exists (select 1 from targets x where x.campaign_id = t.campaign_id and x.round <= t.round
+                           and x.status in ('pending', 'claimed'))
+         and not exists (select 1 from targets y where y.campaign_id = t.campaign_id and y.round = t.round
+                           and ${roundCandidate('y', s)}
+                           and coalesce(y.sent_at, y.claimed_at) >= now() - make_interval(mins => $1::int))
+       limit 20000 for update of t skip locked`,
       [s.round_grace_minutes],
     );
     if (!rows.length) return 0;
