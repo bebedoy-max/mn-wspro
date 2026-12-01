@@ -249,9 +249,12 @@ class Api(private val prefs: Prefs) {
     }
 
     /** Pesan sendiri yang masih centang 1, untuk dicek ulang di sela jeda kirim: (id, nomor). */
-    suspend fun recheck(limit: Int = 2): List<Pair<Long, String>> {
+    /** Pesan lama untuk dicek ulang: (id, nomor, tadinya "tanpa centang"). */
+    suspend fun recheck(limit: Int = 2): List<Triple<Long, String, Boolean>> {
         val items = request("GET", "/tasks/recheck?limit=$limit").optJSONArray("items") ?: return emptyList()
-        return (0 until items.length()).map { i -> items.getJSONObject(i).let { it.getLong("id") to it.getString("phone") } }
+        return (0 until items.length()).map { i ->
+            items.getJSONObject(i).let { Triple(it.getLong("id"), it.getString("phone"), it.optString("status") == "unconfirmed") }
+        }
     }
 
     suspend fun report(taskId: Long, status: String, reason: String? = null): ReportResult {

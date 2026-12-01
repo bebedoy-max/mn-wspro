@@ -281,8 +281,9 @@ export async function requeueRounds(s = null) {
 }
 
 /**
- * Pesan milik blaster yang masih centang 1 untuk dicek ulang di sela jeda kirim
- * (penerima yang tadinya offline sering baru menerima beberapa menit kemudian).
+ * Pesan milik blaster yang masih centang 1 / tanpa centang untuk dicek ulang di sela jeda kirim
+ * (penerima yang tadinya offline sering baru menerima beberapa menit kemudian; centang yang tadinya
+ * masih ikon jam karena sinyal lambat biasanya sudah muncul). Tanpa centang didahulukan.
  * Dicek maks 6 kali per pesan, paling cepat 3 menit setelah kirim / cek terakhir, sampai 24 jam.
  */
 export async function recheckTasks(userId, limit = 2) {
@@ -290,12 +291,12 @@ export async function recheckTasks(userId, limit = 2) {
     `update targets set rechecked_at = now(), recheck_count = recheck_count + 1
      where id in (
        select id from targets
-       where claimed_by = $1 and status = 'sent' and recheck_count < 6
-         and sent_at between now() - interval '24 hours' and now() - interval '3 minutes'
+       where claimed_by = $1 and status in ('sent', 'unconfirmed') and recheck_count < 6
+         and coalesce(sent_at, claimed_at) between now() - interval '24 hours' and now() - interval '3 minutes'
          and (rechecked_at is null or rechecked_at < now() - interval '3 minutes')
-       order by coalesce(rechecked_at, sent_at) limit $2
+       order by (status = 'unconfirmed') desc, coalesce(rechecked_at, sent_at, claimed_at) limit $2
      )
-     returning id, phone`,
+     returning id, phone, status`,
     [userId, Math.min(5, Math.max(1, Number(limit) || 2))],
   );
   return rows;

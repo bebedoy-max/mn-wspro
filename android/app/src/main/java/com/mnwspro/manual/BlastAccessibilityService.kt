@@ -502,7 +502,7 @@ class BlastAccessibilityService : AccessibilityService() {
             }
             return
         }
-        for ((id, phone) in items) {
+        for ((id, phone, wasUnconfirmed) in items) {
             if (end - SystemClock.elapsedRealtime() < RECHECK_MIN_LEFT_MS) break
             try { openChatTo(pkg, phone, null) } catch (e: ActivityNotFoundException) { return }
             var tick: Tick? = null
@@ -517,10 +517,20 @@ class BlastAccessibilityService : AccessibilityService() {
                 tick = screen.lastOutgoingTick(root)
                 if (tick != null && SystemClock.elapsedRealtime() - entrySeen > 1_200) break
             }
-            val status = tick?.takeIf { it.rank >= Tick.DELIVERED.rank }?.apiStatus ?: continue
+            // Centang 2 / dibaca dilaporkan; centang 1 juga dilaporkan untuk pesan yang tadinya "tanpa centang"
+            // (mis. masih ikon jam saat jeda kirim habis karena sinyal lambat).
+            val minRank = if (wasUnconfirmed) Tick.SENT.rank else Tick.DELIVERED.rank
+            val status = tick?.takeIf { it.rank >= minRank }?.apiStatus ?: continue
             try {
                 val r = api.report(id, status)
-                Engine.update { it.copy(delivered = it.delivered + 1, reward = it.reward + r.rewarded) }
+                Engine.update {
+                    it.copy(
+                        sent = it.sent + if (wasUnconfirmed) 1 else 0,
+                        failed = (it.failed - if (wasUnconfirmed) 1 else 0).coerceAtLeast(0),
+                        delivered = it.delivered + if (r.status in setOf("delivered", "read")) 1 else 0,
+                        reward = it.reward + r.rewarded,
+                    )
+                }
                 Engine.status("Cek ulang $phone: ${tickLabel(tick)}")
             } catch (e: ApiException) { /* dicoba lagi pada cek berikutnya */ }
         }
