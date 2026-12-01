@@ -59,6 +59,7 @@ export function createApp() {
     } catch (e) { next(e); }
   });
   app.get('/panduan', (_req, res) => res.download(path.join(landingDir, 'panduan-apro-bc.pdf'), 'Panduan-Instalasi-APRO-BC.pdf'));
+  app.get('/panduan-restriction', (_req, res) => res.download(path.join(landingDir, 'panduan-restriction-apro-bc.pdf'), 'Panduan-Remove-Restriction-APRO-BC.pdf'));
   app.use('/landing', express.static(landingDir));
 
   app.use(errorHandler);
