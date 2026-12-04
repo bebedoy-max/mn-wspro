@@ -1,0 +1,135 @@
+{
+ "lang_name": "Bahasa Indonesia",
+ "meta_title": "APRO BC · Penghasilan dari WhatsApp kamu",
+ "meta_desc": "APRO BC: kirim pesan kampanye dari WhatsApp asli di HP kamu dan dapatkan reward per pesan. Tarik saldo ke bank, e-wallet, atau USDT.",
+ "hero_text": "Kirim pesan kampanye dari <b>WhatsApp asli</b> di HP kamu, dapat reward untuk setiap pesan, dan tarik saldo kapan saja.",
+ "steps": [
+  [
+   "Download & pasang",
+   "Unduh APK lewat tombol di atas, izinkan <b>instal dari sumber tidak dikenal</b>, lalu tekan Instal."
+  ],
+  [
+   "Daftar akun",
+   "Buka APRO BC dan pilih <b>Daftar</b>. Punya kode referal teman? Masukkan saat mendaftar."
+  ],
+  [
+   "Aktifkan Aksesibilitas",
+   "Menu WhatsApp → <b>Aktifkan</b> → pilih APRO BC (otomatis kirim). Tombol abu-abu? Info aplikasi → <b>Remove restriction</b>."
+  ],
+  [
+   "Verifikasi nomor",
+   "Pilih WhatsApp / WA Business, pilih kode negara, isi nomor WhatsApp kamu, lalu tekan <b>Verifikasi</b>."
+  ],
+  [
+   "Atur & START",
+   "Pilih mode <b>Normal</b> atau <b>Batch</b>, pakai gambar atau teks, atur kecepatan, lalu tekan <b>START</b>."
+  ],
+  [
+   "Tarik saldo",
+   "Isi rekening (bank, e-wallet<span data-if=\"usdt\">, USDT</span>) lalu tekan <b>Tarik saldo</b>. Minimal <b data-k=\"min_withdraw\">Rp20.000</b>."
+  ]
+ ],
+ "feats": [
+  [
+   "WhatsApp asli di HP",
+   "Bukan bot atau WhatsApp Web. Pesan dikirim dari aplikasi WhatsApp kamu sendiri."
+  ],
+  [
+   "Reward per pesan",
+   "Hingga <b data-k=\"reward\">Rp1.100</b> per pesan, langsung masuk saldo begitu centang tercapai."
+  ],
+  [
+   "Tarik ke mana saja",
+   "Bank, e-wallet (DANA, OVO, GoPay, ShopeePay)<span data-if=\"usdt\">, USDT & Binance</span>."
+  ],
+  [
+   "Kecepatan bisa diatur",
+   "Dari NEKAD sampai Aman Banget, plus Efek Mengetik agar terlihat seperti manusia."
+  ],
+  [
+   "Mode Batch",
+   "Draft beberapa pesan sekaligus lalu kirim beruntun, centang tetap terbaca."
+  ],
+  [
+   "Komisi referal",
+   "Dapat <b data-k=\"referral\">Rp0</b> dari setiap pesan teman yang kamu ajak."
+  ],
+  [
+   "Otomatis & aman",
+   "Blast berhenti sendiri bila WhatsApp dibatasi; centang 1/2 dipantau otomatis."
+  ],
+  [
+   "Update & support",
+   "Update aplikasi tanpa uninstall, bantuan cepat lewat Telegram official."
+  ]
+ ],
+ "cta_apk": "Download APK",
+ "cta_apk_small": "Android 8+",
+ "cta_guide": "Panduan lengkap",
+ "cta_guide_small": "PDF bergambar",
+ "cta_rr": "Panduan Remove Restriction",
+ "cta_rr_small": "PDF per merek HP",
+ "foot_text": "Blast dari WhatsApp asli, reward langsung cair.",
+ "foot_help": "Butuh bantuan?",
+ "guide_h": "Panduan singkat",
+ "feat_h": "Kelebihan",
+ "version": "Versi",
+ "v1_h1": "Penghasilan tambahan dari <em>WhatsApp</em> kamu",
+ "v1_stat1": "per pesan terkirim",
+ "v1_stat2": "minimal penarikan",
+ "v1_stat3": "blast kapan saja",
+ "v1_guide_lead": "6 langkah, sekali atur langsung jalan.",
+ "v1_start_h": "Mulai dalam 5 menit",
+ "v1_start_lead": "Butuh panduan bergambar langkah demi langkah?",
+ "v1_dl_guide": "Download panduan lengkap (PDF)",
+ "v1_dl_guide_small": "19 langkah bergambar",
+ "v1_dl_rr": "Download panduan Remove Restriction (PDF)",
+ "v1_dl_rr_small": "Izinkan setelan terbatas, per merek HP",
+ "v1_checks": [
+  "Android 8 atau lebih baru",
+  "WhatsApp / WA Business sudah login",
+  "Internet stabil, baterai cukup"
+ ],
+ "v1_why_h": "Kenapa APRO BC?",
+ "v1_why_lead": "Dibuat untuk worker: simpel, transparan, dan cepat cair.",
+ "v2_nav_pdf": "Panduan PDF",
+ "v2_h1": "Kirim pesan.<br><span>Dapat cuan.</span>",
+ "v2_coin_top": "REWARD",
+ "v2_coin_bottom": "/ PESAN",
+ "v2_guide_lead": "Ikuti 6 langkah ini, lalu tekan START.",
+ "v2_feat_h": "Kelebihan APRO BC",
+ "v2_feat_lead": "Semua yang kamu butuhkan untuk blast dengan aman.",
+ "v3_nav_guide": "Panduan",
+ "v3_nav_pdf": "PDF",
+ "v3_badge": "Aplikasi Android untuk worker",
+ "v3_h1": "Ubah WhatsApp kamu jadi sumber penghasilan",
+ "v3_shot1": "reward per pesan",
+ "v3_shot2": "minimal penarikan",
+ "v3_shot3b": "Otomatis",
+ "v3_shot3": "centang 1/2 dipantau",
+ "v3_guide_lead": "Sekali atur, selanjutnya cukup tekan START.",
+ "v3_feat_lead": "Kenapa ribuan pesan dikirim lewat APRO BC.",
+ "v3_cta_h": "Siap mulai?",
+ "v3_cta_lead": "Unduh aplikasinya dan baca panduan lengkapnya.",
+ "v4_h1": "Blast dari HP,<br><span>reward masuk saldo.</span>",
+ "v4_mini1": "per pesan",
+ "v4_mini2": "min. tarik",
+ "v4_mini3b": "4 mode",
+ "v4_mini3": "kecepatan",
+ "v4_ph_saldo": "TOTAL SALDO TERSEDIA",
+ "v4_ph_sent": "Terkirim hari ini",
+ "v4_ph_t2": "Centang 2",
+ "v4_ph_mode": "Mode",
+ "v4_ph_speed": "Kecepatan",
+ "v4_ph_speed_v": "Aman",
+ "v4_guide_lead": "Dari install sampai tarik saldo.",
+ "v4_feat_lead": "Fitur yang bikin blast lebih cepat dan aman.",
+ "v5_h1": "WhatsApp kamu, penghasilan kamu.",
+ "v5_pill1": "Reward",
+ "v5_pill1b": "/pesan",
+ "v5_pill2": "Min. tarik",
+ "v5_pill3": "Bisa",
+ "v5_guide_lead": "Gampang banget, ikuti urutannya.",
+ "v5_feat_lead": "Lebih dari sekadar aplikasi blast.",
+ "v5_sticky_guide": "Panduan"
+}

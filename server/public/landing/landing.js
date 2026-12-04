@@ -1,4 +1,5 @@
 // Isi data dinamis landing page dari server (tarif, minimal penarikan, versi APK, kontak support).
+// Label versi mengikuti bahasa halaman (<html data-ver="...">).
 (async () => {
   const rp = (n) => 'Rp' + new Intl.NumberFormat('id-ID').format(Math.round(Number(n) || 0));
   const mb = (b) => (b ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : '');
@@ -14,7 +15,8 @@
   if (d.referral_l1) set('referral', rp(d.referral_l1));
   else document.querySelectorAll('[data-if="referral"]').forEach((el) => el.remove());
   if (!d.usdt) document.querySelectorAll('[data-if="usdt"]').forEach((el) => el.remove());
-  if (d.apk) set('apk', `Versi ${d.apk.version_name}${d.apk.size ? ' · ' + mb(d.apk.size) : ''}`);
+  const ver = document.documentElement.dataset.ver || 'Version';
+  if (d.apk) set('apk', `${ver} ${d.apk.version_name}${d.apk.size ? ' · ' + mb(d.apk.size) : ''}`);
   const tg = d.support_telegram;
   document.querySelectorAll('[data-tg]').forEach((el) => {
     if (tg) { el.href = `https://t.me/${tg}`; el.querySelectorAll('[data-k="tg"]').forEach((x) => { x.textContent = '@' + tg; }); }

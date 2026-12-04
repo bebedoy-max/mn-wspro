@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +7,7 @@ import { errorHandler } from './errors.js';
 import { appRouter } from './routes/app.js';
 import { adminRouter } from './routes/admin.js';
 import { mediaHandler } from './media.js';
+import { pickLang } from './lang.js';
 import { downloadHandler, latestRelease, versionHandler } from './releases.js';
 import { getSettings } from './settings.js';
 
@@ -52,14 +54,29 @@ export function createApp() {
   app.use('/app', express.static(path.join(here, '..', 'public', 'app')));
   // Halaman utama = landing page (variasi dipilih di Pengaturan admin); admin login lewat /admin.
   const landingDir = path.join(here, '..', 'public', 'landing');
-  app.get('/', async (_req, res, next) => {
+  // Bahasa mengikuti negara pengunjung (IP) atau pilihan pengunjung; lihat src/lang.js.
+  const inLang = (name, lang) => {
+    const f = path.join(landingDir, name.replace('{lang}', lang));
+    return fs.existsSync(f) ? f : path.join(landingDir, name.replace('{lang}', 'id'));
+  };
+  app.get('/', async (req, res, next) => {
     try {
       const v = (await getSettings()).landing_variant || 1;
-      res.set('Cache-Control', 'no-cache').sendFile(path.join(landingDir, `v${v}.html`));
+      const lang = pickLang(req, res);
+      res.set({ 'Cache-Control': 'no-cache', Vary: 'Cookie', 'Content-Language': lang })
+        .sendFile(inLang(`v${v}.{lang}.html`, lang));
     } catch (e) { next(e); }
   });
-  app.get('/panduan', (_req, res) => res.download(path.join(landingDir, 'panduan-apro-bc.pdf'), 'Panduan-Instalasi-APRO-BC.pdf'));
-  app.get('/panduan-restriction', (_req, res) => res.download(path.join(landingDir, 'panduan-restriction-apro-bc.pdf'), 'Panduan-Remove-Restriction-APRO-BC.pdf'));
+  const GUIDE_NAME = { id: 'Panduan-Instalasi-APRO-BC', en: 'APRO-BC-Installation-Guide', zh: 'APRO-BC-安装教程', hi: 'APRO-BC-Installation-Guide-Hindi', ur: 'APRO-BC-Installation-Guide-Urdu' };
+  const RR_NAME = { id: 'Panduan-Remove-Restriction-APRO-BC', en: 'APRO-BC-Remove-Restriction-Guide', zh: 'APRO-BC-解除限制教程', hi: 'APRO-BC-Remove-Restriction-Hindi', ur: 'APRO-BC-Remove-Restriction-Urdu' };
+  app.get('/panduan', (req, res) => {
+    const lang = pickLang(req, res);
+    res.download(inLang('panduan-apro-bc.{lang}.pdf', lang), `${GUIDE_NAME[lang]}.pdf`);
+  });
+  app.get('/panduan-restriction', (req, res) => {
+    const lang = pickLang(req, res);
+    res.download(inLang('panduan-restriction-apro-bc.{lang}.pdf', lang), `${RR_NAME[lang]}.pdf`);
+  });
   app.use('/landing', express.static(landingDir));
 
   app.use(errorHandler);

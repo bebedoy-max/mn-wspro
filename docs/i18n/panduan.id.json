@@ -1,0 +1,180 @@
+{
+ "doc": "Panduan Instalasi",
+ "page": "Halaman",
+ "part": "Bagian",
+ "step": "Langkah",
+ "labels": {
+  "tap": "KETUK",
+  "fill": "ISI",
+  "type_apro": "KETIK apro",
+  "choose": "PILIH",
+  "active": "AKTIF",
+  "not_active": "BELUM AKTIF",
+  "off": "MATI",
+  "optional": "OPSIONAL",
+  "also_here": "BISA JUGA LEWAT SINI",
+  "tap_start": "KETUK START"
+ },
+ "cover_tag": "PANDUAN UNTUK WORKER",
+ "cover_h1": "Cara Instal &amp; Menjalankan<br>APRO BC",
+ "cover_p": "Ikuti 19 langkah bergambar ini sekali saja di HP kamu. Beberapa izin wajib diizinkan agar aplikasi bisa mengirim pesan otomatis dari WhatsApp kamu.",
+ "prep_h": "Siapkan dulu",
+ "prep": [
+  "HP Android 8 atau lebih baru",
+  "WhatsApp / WhatsApp Business <b>sudah login</b> di HP ini",
+  "Internet stabil dan baterai cukup",
+  "File APK dari admin (atau buka <b>apro.fly/apk</b>)"
+ ],
+ "legend": [
+  "Kotak merah = ketuk",
+  "Kotak kuning = isi / ketik",
+  "Kotak hijau = berhasil"
+ ],
+ "cover_note": "Gambar diambil dari HP Honor. Nama menu bisa sedikit berbeda di merek HP lain.",
+ "sections": [
+  [
+   "Pasang aplikasi",
+   "Unduh APK dari link admin, lalu pasang di HP."
+  ],
+  [
+   "Login & mulai aktifkan",
+   "Masuk ke akun, lalu coba nyalakan Aksesibilitas (akan ditolak dulu, itu normal)."
+  ],
+  [
+   "Izinkan setelan terbatas",
+   "Buka pembatasan APRO BC dari Setelan HP agar Aksesibilitas bisa dinyalakan."
+  ],
+  [
+   "Nyalakan Aksesibilitas & START",
+   "Nyalakan Aksesibilitas, lalu mulai blast."
+  ],
+  [
+   "Buka mobile banking",
+   "Aplikasi bank menolak dibuka selama Aksesibilitas APRO BC menyala. Matikan dulu, nyalakan lagi sebelum START."
+  ]
+ ],
+ "steps": [
+  [
+   "Pasang aplikasi",
+   "Centang \"I acknowledge that this app may pose risks\", lalu tekan Install."
+  ],
+  [
+   "Konfirmasi pasang",
+   "Tekan Install."
+  ],
+  [
+   "Buka aplikasi",
+   "Tunggu sampai \"App installed\", lalu tekan Open."
+  ],
+  [
+   "Izinkan notifikasi",
+   "Tekan Allow agar status blast & tombol STOP muncul di notifikasi."
+  ],
+  [
+   "Login",
+   "Isi username & kata sandi, lalu tekan Masuk. Belum punya akun? Pilih tab Daftar."
+  ],
+  [
+   "Mulai aktifkan Aksesibilitas",
+   "Buka menu WhatsApp di bawah. Status masih \"Aksesibilitas belum aktif\", tekan Aktifkan."
+  ],
+  [
+   "Pilih APRO BC",
+   "Gulir ke bawah ke \"Downloaded services\", lalu pilih APRO BC (otomatis kirim)."
+  ],
+  [
+   "Coba nyalakan",
+   "Tombol masih abu-abu (\"Controlled by restricted setting\"). Tekan tombolnya sekali."
+  ],
+  [
+   "Ditolak dulu (normal)",
+   "Muncul \"App was denied access\". Ini normal, tekan Close. Lanjut ke langkah 10."
+  ],
+  [
+   "Buka Setelan HP",
+   "Buka aplikasi Setelan (Settings) di HP, lalu pilih Apps."
+  ],
+  [
+   "Kelola aplikasi",
+   "Pilih Manage apps."
+  ],
+  [
+   "Cari aplikasi",
+   "Ketik \"apro\" di kolom pencarian, lalu pilih APRO BC. Tidak ketemu? Restart HP lalu coba lagi."
+  ],
+  [
+   "Hapus pembatasan",
+   "Tekan \"Remove restriction?\" di bagian atas, lalu tekan Remove."
+  ],
+  [
+   "Nyalakan lagi",
+   "Kembali ke Setelan > Aksesibilitas > APRO BC (otomatis kirim), lalu tekan tombolnya lagi. Sekarang sudah bisa ditekan."
+  ],
+  [
+   "Izinkan",
+   "Tekan OK. Tombol berubah biru = Aksesibilitas aktif."
+  ],
+  [
+   "Siap blast!",
+   "Kembali ke aplikasi, menu WhatsApp: status \"Aksesibilitas aktif\". Pilih WhatsApp / WA Business, lalu tekan START."
+  ],
+  [
+   "Aplikasi bank menolak dibuka",
+   "SeaBank, Livin, BCA mobile, dll. memblokir selama Aksesibilitas APRO BC menyala. Ini normal: matikan dulu Aksesibilitasnya. Jangan pilih Uninstall."
+  ],
+  [
+   "Matikan sebelum buka bank",
+   "Di APRO BC menu WhatsApp, tekan Matikan. Aplikasi bank sekarang bisa dibuka. Centang opsi di bawahnya agar Aksesibilitas mati otomatis setiap blast berhenti."
+  ],
+  [
+   "Nyalakan lagi sebelum START",
+   "Selesai pakai bank? Buka APRO BC > WhatsApp, tekan Aktifkan, nyalakan APRO BC (otomatis kirim), lalu START. Tidak perlu Remove restriction lagi."
+  ]
+ ],
+ "tips_tag": "Penting",
+ "tips_h": "Tips selama blast &amp; masalah umum",
+ "tips_box": "Selama blast",
+ "tips": [
+  "Biarkan layar menyala dan HP tidak terkunci. Jangan sentuh layar saat WhatsApp terbuka otomatis.",
+  "Matikan penghemat baterai untuk APRO BC: Setelan &gt; Apps &gt; APRO BC &gt; Baterai &gt; <b>Tanpa batasan</b>.",
+  "Hentikan kapan saja dengan tombol <b>STOP</b> di aplikasi atau di notifikasi.",
+  "Mau buka mobile banking? Matikan Aksesibilitas dulu (langkah 17–19), nyalakan lagi sebelum START.",
+  "Update aplikasi: tekan <b>Update sekarang</b> saat ada notifikasi, lalu Instal. Tidak perlu uninstall."
+ ],
+ "th_problem": "Masalah",
+ "th_solution": "Solusi",
+ "faq": [
+  [
+   "Tombol Aksesibilitas abu-abu",
+   "Lakukan langkah 8 sampai 13 (Remove restriction), lalu langkah 14."
+  ],
+  [
+   "Aksesibilitas mati sendiri",
+   "Nyalakan lagi (langkah 14–15) dan matikan penghemat baterai untuk aplikasi."
+  ],
+  [
+   "\"Belum ada kampanye berjalan\"",
+   "Belum ada pesan untuk dikirim. Biarkan aplikasi berjalan atau coba lagi nanti."
+  ],
+  [
+   "Berhenti: \"pesan beruntun tanpa centang\"",
+   "Cek internet dan akun WhatsApp (dibatasi/diblokir?), lalu START lagi."
+  ],
+  [
+   "\"Akun diblacklist\"",
+   "Akun dihentikan admin. Hubungi admin."
+  ],
+  [
+   "Aplikasi bank (SeaBank, Livin, BCA) menolak dibuka / \"Risky App Detected\"",
+   "Normal. Matikan Aksesibilitas APRO BC (langkah 18), buka bank, lalu nyalakan lagi (langkah 19). Atau pakai HP terpisah untuk blast."
+  ],
+  [
+   "Di Setelan HP masih tertulis nama lama",
+   "Restart HP agar daftar aplikasi diperbarui."
+  ],
+  [
+   "Lupa kata sandi",
+   "Hubungi admin untuk reset kata sandi."
+  ]
+ ]
+}

@@ -1,0 +1,135 @@
+{
+ "lang_name": "English",
+ "meta_title": "APRO BC · Earn from your WhatsApp",
+ "meta_desc": "APRO BC: send campaign messages from the real WhatsApp on your phone and earn a reward for every message. Withdraw to bank, e-wallet or USDT.",
+ "hero_text": "Send campaign messages from the <b>real WhatsApp</b> on your phone, earn a reward for every message, and withdraw your balance anytime.",
+ "steps": [
+  [
+   "Download & install",
+   "Download the APK with the button above, allow <b>install from unknown sources</b>, then tap Install."
+  ],
+  [
+   "Create an account",
+   "Open APRO BC and choose <b>Daftar</b> (Register). Have a friend's referral code? Enter it when you sign up."
+  ],
+  [
+   "Turn on Accessibility",
+   "WhatsApp menu → <b>Aktifkan</b> → choose APRO BC (otomatis kirim). Switch greyed out? App info → <b>Remove restriction</b>."
+  ],
+  [
+   "Verify your number",
+   "Choose WhatsApp / WA Business, pick your country code, enter your WhatsApp number, then tap <b>Verifikasi</b>."
+  ],
+  [
+   "Set up & START",
+   "Choose <b>Normal</b> or <b>Batch</b> mode, with image or text only, set the speed, then tap <b>START</b>."
+  ],
+  [
+   "Withdraw",
+   "Add a payout account (bank, e-wallet<span data-if=\"usdt\">, USDT</span>) and tap <b>Tarik saldo</b>. Minimum <b data-k=\"min_withdraw\">Rp20.000</b>."
+  ]
+ ],
+ "feats": [
+  [
+   "Real WhatsApp on your phone",
+   "No bots, no WhatsApp Web. Messages are sent from your own WhatsApp app."
+  ],
+  [
+   "Reward per message",
+   "Up to <b data-k=\"reward\">Rp1.100</b> per message, credited to your balance as soon as the tick is reached."
+  ],
+  [
+   "Withdraw anywhere",
+   "Bank, e-wallet (DANA, OVO, GoPay, ShopeePay)<span data-if=\"usdt\">, USDT & Binance</span>."
+  ],
+  [
+   "Adjustable speed",
+   "From NEKAD to Aman Banget, plus a Typing Effect so it looks human."
+  ],
+  [
+   "Batch mode",
+   "Draft several messages at once, then send them in a row; ticks are still read."
+  ],
+  [
+   "Referral commission",
+   "Earn <b data-k=\"referral\">Rp0</b> from every message sent by friends you invite."
+  ],
+  [
+   "Automatic & safe",
+   "Blasting stops by itself if WhatsApp is restricted; single/double ticks are tracked automatically."
+  ],
+  [
+   "Updates & support",
+   "Update the app without uninstalling, fast help through the official Telegram."
+  ]
+ ],
+ "cta_apk": "Download APK",
+ "cta_apk_small": "Android 8+",
+ "cta_guide": "Full guide",
+ "cta_guide_small": "Illustrated PDF",
+ "cta_rr": "Remove Restriction guide",
+ "cta_rr_small": "PDF for each phone brand",
+ "foot_text": "Blast from the real WhatsApp, rewards paid out fast.",
+ "foot_help": "Need help?",
+ "guide_h": "Quick guide",
+ "feat_h": "Features",
+ "version": "Version",
+ "v1_h1": "Extra income from your <em>WhatsApp</em>",
+ "v1_stat1": "per message sent",
+ "v1_stat2": "minimum withdrawal",
+ "v1_stat3": "blast anytime",
+ "v1_guide_lead": "6 steps: set it up once and you're good to go.",
+ "v1_start_h": "Start in 5 minutes",
+ "v1_start_lead": "Need a step-by-step illustrated guide?",
+ "v1_dl_guide": "Download the full guide (PDF)",
+ "v1_dl_guide_small": "19 illustrated steps",
+ "v1_dl_rr": "Download the Remove Restriction guide (PDF)",
+ "v1_dl_rr_small": "Allow restricted settings, for each phone brand",
+ "v1_checks": [
+  "Android 8 or newer",
+  "WhatsApp / WA Business already logged in",
+  "Stable internet, enough battery"
+ ],
+ "v1_why_h": "Why APRO BC?",
+ "v1_why_lead": "Built for workers: simple, transparent and fast payouts.",
+ "v2_nav_pdf": "PDF guide",
+ "v2_h1": "Send messages.<br><span>Get paid.</span>",
+ "v2_coin_top": "REWARD",
+ "v2_coin_bottom": "/ MESSAGE",
+ "v2_guide_lead": "Follow these 6 steps, then tap START.",
+ "v2_feat_h": "Why APRO BC",
+ "v2_feat_lead": "Everything you need to blast safely.",
+ "v3_nav_guide": "Guide",
+ "v3_nav_pdf": "PDF",
+ "v3_badge": "Android app for workers",
+ "v3_h1": "Turn your WhatsApp into a source of income",
+ "v3_shot1": "reward per message",
+ "v3_shot2": "minimum withdrawal",
+ "v3_shot3b": "Automatic",
+ "v3_shot3": "ticks tracked",
+ "v3_guide_lead": "Set it up once, then just tap START.",
+ "v3_feat_lead": "Why thousands of messages are sent through APRO BC.",
+ "v3_cta_h": "Ready to start?",
+ "v3_cta_lead": "Download the app and read the full guide.",
+ "v4_h1": "Blast from your phone,<br><span>rewards hit your balance.</span>",
+ "v4_mini1": "per message",
+ "v4_mini2": "min. withdrawal",
+ "v4_mini3b": "4 modes",
+ "v4_mini3": "speed",
+ "v4_ph_saldo": "TOTAL AVAILABLE BALANCE",
+ "v4_ph_sent": "Sent today",
+ "v4_ph_t2": "Double tick",
+ "v4_ph_mode": "Mode",
+ "v4_ph_speed": "Speed",
+ "v4_ph_speed_v": "Aman",
+ "v4_guide_lead": "From install to withdrawal.",
+ "v4_feat_lead": "Features that make blasting faster and safer.",
+ "v5_h1": "Your WhatsApp, your income.",
+ "v5_pill1": "Reward",
+ "v5_pill1b": "/message",
+ "v5_pill2": "Min. withdrawal",
+ "v5_pill3": "Supports",
+ "v5_guide_lead": "Super easy, just follow the order.",
+ "v5_feat_lead": "More than just a blasting app.",
+ "v5_sticky_guide": "Guide"
+}

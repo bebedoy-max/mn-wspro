@@ -1,0 +1,180 @@
+{
+ "doc": "Installation Guide",
+ "page": "Page",
+ "part": "Part",
+ "step": "Step",
+ "labels": {
+  "tap": "TAP",
+  "fill": "FILL IN",
+  "type_apro": "TYPE apro",
+  "choose": "CHOOSE",
+  "active": "ON",
+  "not_active": "NOT ON YET",
+  "off": "OFF",
+  "optional": "OPTIONAL",
+  "also_here": "OR FROM HERE",
+  "tap_start": "TAP START"
+ },
+ "cover_tag": "GUIDE FOR WORKERS",
+ "cover_h1": "How to Install &amp; Run<br>APRO BC",
+ "cover_p": "Follow these 19 illustrated steps once on your phone. A few permissions must be allowed so the app can send messages automatically from your WhatsApp.",
+ "prep_h": "Get ready",
+ "prep": [
+  "Android 8 or newer phone",
+  "WhatsApp / WhatsApp Business <b>already logged in</b> on this phone",
+  "Stable internet and enough battery",
+  "The APK file from the admin (or open <b>apro.fly/apk</b>)"
+ ],
+ "legend": [
+  "Red box = tap",
+  "Yellow box = fill in / type",
+  "Green box = done"
+ ],
+ "cover_note": "Screenshots are from a Honor phone. Menu names may differ slightly on other brands. The APRO BC app itself is in Indonesian; the Indonesian button names are shown in quotes.",
+ "sections": [
+  [
+   "Install the app",
+   "Download the APK from the admin's link, then install it on your phone."
+  ],
+  [
+   "Log in & start enabling",
+   "Log in, then try to turn on Accessibility (it will be refused at first, that is normal)."
+  ],
+  [
+   "Allow restricted settings",
+   "Remove the restriction on APRO BC in your phone Settings so Accessibility can be turned on."
+  ],
+  [
+   "Turn on Accessibility & START",
+   "Turn on Accessibility, then start blasting."
+  ],
+  [
+   "Opening mobile banking",
+   "Banking apps refuse to open while APRO BC Accessibility is on. Turn it off first, and back on before START."
+  ]
+ ],
+ "steps": [
+  [
+   "Install the app",
+   "Tick \"I acknowledge that this app may pose risks\", then tap Install."
+  ],
+  [
+   "Confirm install",
+   "Tap Install."
+  ],
+  [
+   "Open the app",
+   "Wait for \"App installed\", then tap Open."
+  ],
+  [
+   "Allow notifications",
+   "Tap Allow so the blast status & STOP button appear in your notifications."
+  ],
+  [
+   "Log in",
+   "Enter your username & password, then tap \"Masuk\" (Log in). No account yet? Choose the \"Daftar\" (Register) tab."
+  ],
+  [
+   "Start enabling Accessibility",
+   "Open the WhatsApp menu at the bottom. The status says \"Aksesibilitas belum aktif\" (not on yet); tap \"Aktifkan\" (Turn on)."
+  ],
+  [
+   "Choose APRO BC",
+   "Scroll down to \"Downloaded services\", then choose APRO BC (otomatis kirim)."
+  ],
+  [
+   "Try to turn it on",
+   "The switch is still grey (\"Controlled by restricted setting\"). Tap it once."
+  ],
+  [
+   "Refused first (normal)",
+   "\"App was denied access\" appears. This is normal, tap Close. Continue to step 10."
+  ],
+  [
+   "Open phone Settings",
+   "Open the Settings app on your phone, then choose Apps."
+  ],
+  [
+   "Manage apps",
+   "Choose Manage apps."
+  ],
+  [
+   "Find the app",
+   "Type \"apro\" in the search box, then choose APRO BC. Can't find it? Restart the phone and try again."
+  ],
+  [
+   "Remove the restriction",
+   "Tap \"Remove restriction?\" at the top, then tap Remove."
+  ],
+  [
+   "Turn it on again",
+   "Go back to Settings > Accessibility > APRO BC (otomatis kirim) and tap the switch again. Now it can be turned on."
+  ],
+  [
+   "Allow",
+   "Tap OK. The switch turns blue = Accessibility is on."
+  ],
+  [
+   "Ready to blast!",
+   "Back in the app, WhatsApp menu: the status says \"Aksesibilitas aktif\". Choose WhatsApp / WA Business, then tap START."
+  ],
+  [
+   "Banking app refuses to open",
+   "SeaBank, Livin, BCA mobile, etc. block while APRO BC Accessibility is on. This is normal: turn Accessibility off first. Do not choose Uninstall."
+  ],
+  [
+   "Turn off before opening the bank",
+   "In APRO BC, WhatsApp menu, tap \"Matikan\" (Turn off). The banking app can now be opened. Tick the option below it so Accessibility turns off automatically whenever blasting stops."
+  ],
+  [
+   "Turn on again before START",
+   "Done with the bank? Open APRO BC > WhatsApp, tap \"Aktifkan\", turn on APRO BC (otomatis kirim), then START. No need to remove the restriction again."
+  ]
+ ],
+ "tips_tag": "Important",
+ "tips_h": "Tips while blasting &amp; common problems",
+ "tips_box": "While blasting",
+ "tips": [
+  "Keep the screen on and the phone unlocked. Do not touch the screen while WhatsApp opens automatically.",
+  "Turn off battery saving for APRO BC: Settings &gt; Apps &gt; APRO BC &gt; Battery &gt; <b>Unrestricted</b>.",
+  "Stop anytime with the <b>STOP</b> button in the app or in the notification.",
+  "Want to open mobile banking? Turn Accessibility off first (steps 17–19), and back on before START.",
+  "App update: tap <b>Update sekarang</b> (Update now) when notified, then Install. No need to uninstall."
+ ],
+ "th_problem": "Problem",
+ "th_solution": "Solution",
+ "faq": [
+  [
+   "Accessibility switch is grey",
+   "Do steps 8 to 13 (Remove restriction), then step 14."
+  ],
+  [
+   "Accessibility turns off by itself",
+   "Turn it on again (steps 14–15) and turn off battery saving for the app."
+  ],
+  [
+   "\"No campaign running\"",
+   "There are no messages to send yet. Leave the app running or try again later."
+  ],
+  [
+   "Stopped: \"messages in a row without ticks\"",
+   "Check your internet and WhatsApp account (restricted/blocked?), then START again."
+  ],
+  [
+   "\"Account blacklisted\"",
+   "The account was stopped by the admin. Contact the admin."
+  ],
+  [
+   "Banking app (SeaBank, Livin, BCA) refuses to open / \"Risky App Detected\"",
+   "Normal. Turn off APRO BC Accessibility (step 18), open the bank, then turn it back on (step 19). Or use a separate phone for blasting."
+  ],
+  [
+   "Phone Settings still shows the old name",
+   "Restart the phone so the app list is refreshed."
+  ],
+  [
+   "Forgot password",
+   "Contact the admin to reset your password."
+  ]
+ ]
+}

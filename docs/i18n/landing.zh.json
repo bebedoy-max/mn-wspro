@@ -1,0 +1,135 @@
+{
+ "lang_name": "中文",
+ "meta_title": "APRO BC · 用你的 WhatsApp 赚钱",
+ "meta_desc": "APRO BC：用你手机上的正版 WhatsApp 发送推广消息，每条消息都有奖励。可提现到银行、电子钱包或 USDT。",
+ "hero_text": "用你手机上的<b>正版 WhatsApp</b>发送推广消息，每条消息都有奖励，余额随时可提现。",
+ "steps": [
+  [
+   "下载并安装",
+   "点击上方按钮下载 APK，允许<b>安装未知来源应用</b>，然后点击安装。"
+  ],
+  [
+   "注册账号",
+   "打开 APRO BC，选择<b>Daftar</b>（注册）。有朋友的推荐码？注册时填写即可。"
+  ],
+  [
+   "开启无障碍",
+   "WhatsApp 菜单 → <b>Aktifkan</b>（开启）→ 选择 APRO BC (otomatis kirim)。开关是灰色的？应用信息 → <b>解除限制</b>。"
+  ],
+  [
+   "验证号码",
+   "选择 WhatsApp / WA Business，选择国家区号，输入你的 WhatsApp 号码，然后点击<b>Verifikasi</b>（验证）。"
+  ],
+  [
+   "设置并开始",
+   "选择<b>Normal</b>（普通）或<b>Batch</b>（批量）模式，带图片或纯文字，设置速度，然后点击<b>START</b>。"
+  ],
+  [
+   "提现",
+   "填写收款账户（银行、电子钱包<span data-if=\"usdt\">、USDT</span>），点击<b>Tarik saldo</b>（提现）。最低<b data-k=\"min_withdraw\">Rp20.000</b>。"
+  ]
+ ],
+ "feats": [
+  [
+   "手机上的正版 WhatsApp",
+   "不是机器人，也不是 WhatsApp 网页版。消息从你自己的 WhatsApp 发出。"
+  ],
+  [
+   "每条消息都有奖励",
+   "每条最高<b data-k=\"reward\">Rp1.100</b>，达到对勾后立即计入余额。"
+  ],
+  [
+   "随处提现",
+   "银行、电子钱包（DANA、OVO、GoPay、ShopeePay）<span data-if=\"usdt\">、USDT 和 Binance</span>。"
+  ],
+  [
+   "速度可调",
+   "从 NEKAD 到 Aman Banget，还有打字效果，更像真人操作。"
+  ],
+  [
+   "批量模式",
+   "一次草拟多条消息再连续发送，依然能读取对勾状态。"
+  ],
+  [
+   "推荐佣金",
+   "你邀请的朋友每发送一条消息，你就获得<b data-k=\"referral\">Rp0</b>。"
+  ],
+  [
+   "自动且安全",
+   "WhatsApp 被限制时自动停止；单勾/双勾自动监控。"
+  ],
+  [
+   "更新与客服",
+   "无需卸载即可更新应用，官方 Telegram 快速客服。"
+  ]
+ ],
+ "cta_apk": "下载 APK",
+ "cta_apk_small": "Android 8+",
+ "cta_guide": "完整教程",
+ "cta_guide_small": "图文 PDF",
+ "cta_rr": "解除限制教程",
+ "cta_rr_small": "各品牌手机 PDF",
+ "foot_text": "用正版 WhatsApp 群发，奖励快速到账。",
+ "foot_help": "需要帮助？",
+ "guide_h": "快速教程",
+ "feat_h": "优势",
+ "version": "版本",
+ "v1_h1": "用你的 <em>WhatsApp</em> 赚额外收入",
+ "v1_stat1": "每条已发送消息",
+ "v1_stat2": "最低提现",
+ "v1_stat3": "随时群发",
+ "v1_guide_lead": "6 个步骤，设置一次即可运行。",
+ "v1_start_h": "5 分钟开始",
+ "v1_start_lead": "需要分步图文教程？",
+ "v1_dl_guide": "下载完整教程 (PDF)",
+ "v1_dl_guide_small": "19 个图文步骤",
+ "v1_dl_rr": "下载解除限制教程 (PDF)",
+ "v1_dl_rr_small": "允许受限设置，各品牌手机",
+ "v1_checks": [
+  "Android 8 或更新版本",
+  "WhatsApp / WA Business 已登录",
+  "网络稳定，电量充足"
+ ],
+ "v1_why_h": "为什么选择 APRO BC？",
+ "v1_why_lead": "专为用户打造：简单、透明、到账快。",
+ "v2_nav_pdf": "PDF 教程",
+ "v2_h1": "发消息。<br><span>赚收益。</span>",
+ "v2_coin_top": "奖励",
+ "v2_coin_bottom": "/ 条",
+ "v2_guide_lead": "按照这 6 个步骤操作，然后点击 START。",
+ "v2_feat_h": "APRO BC 的优势",
+ "v2_feat_lead": "安全群发所需的一切。",
+ "v3_nav_guide": "教程",
+ "v3_nav_pdf": "PDF",
+ "v3_badge": "面向用户的 Android 应用",
+ "v3_h1": "把你的 WhatsApp 变成收入来源",
+ "v3_shot1": "每条消息奖励",
+ "v3_shot2": "最低提现",
+ "v3_shot3b": "自动",
+ "v3_shot3": "监控单勾/双勾",
+ "v3_guide_lead": "设置一次，之后只需点击 START。",
+ "v3_feat_lead": "为什么成千上万条消息通过 APRO BC 发送。",
+ "v3_cta_h": "准备好了吗？",
+ "v3_cta_lead": "下载应用并阅读完整教程。",
+ "v4_h1": "用手机群发，<br><span>奖励进余额。</span>",
+ "v4_mini1": "每条消息",
+ "v4_mini2": "最低提现",
+ "v4_mini3b": "4 种",
+ "v4_mini3": "速度模式",
+ "v4_ph_saldo": "可用总余额",
+ "v4_ph_sent": "今日已发送",
+ "v4_ph_t2": "双勾",
+ "v4_ph_mode": "模式",
+ "v4_ph_speed": "速度",
+ "v4_ph_speed_v": "Aman",
+ "v4_guide_lead": "从安装到提现。",
+ "v4_feat_lead": "让群发更快更安全的功能。",
+ "v5_h1": "你的 WhatsApp，你的收入。",
+ "v5_pill1": "奖励",
+ "v5_pill1b": "/条",
+ "v5_pill2": "最低提现",
+ "v5_pill3": "支持",
+ "v5_guide_lead": "超级简单，按顺序操作即可。",
+ "v5_feat_lead": "不只是一个群发应用。",
+ "v5_sticky_guide": "教程"
+}

@@ -783,7 +783,17 @@ test('landing page di halaman utama, variasi dipilih admin', { skip }, async () 
   const info = await (await fetch(`${base}/api/public/landing`)).json();
   assert.ok('reward_image' in info && 'min_withdraw' in info);
   await call('PUT', '/api/admin/settings', { landing_variant: '3' }, T);
-  assert.match(await (await fetch(`${base}/`)).text(), /Ubah WhatsApp kamu jadi sumber penghasilan/);
+  assert.match(await (await fetch(`${base}/?lang=id`)).text(), /Ubah WhatsApp kamu jadi sumber penghasilan/);
+  // Bahasa: bawaan Inggris, otomatis dari negara IP, pilihan manual diingat lewat cookie.
+  const html = async (headers) => (await (await fetch(`${base}/`, { headers })).text()).match(/<html lang="([a-z]+)"/)[1];
+  assert.equal(await html({ 'x-forwarded-for': '8.8.8.8' }), 'en');
+  assert.equal(await html({ 'x-forwarded-for': '36.68.0.1' }), 'id');
+  assert.equal(await html({ 'x-forwarded-for': '114.114.114.114' }), 'zh');
+  assert.equal(await html({ 'x-forwarded-for': '49.36.0.1' }), 'hi');
+  assert.equal(await html({ 'x-forwarded-for': '39.32.0.1' }), 'ur');
+  assert.equal(await html({ 'x-forwarded-for': '114.114.114.114', cookie: 'apro_lang=en' }), 'en');
+  const pick = await fetch(`${base}/?lang=hi`);
+  assert.match(pick.headers.get('set-cookie'), /apro_lang=hi/);
   assert.equal((await fetch(`${base}/panduan`)).headers.get('content-type'), 'application/pdf');
   assert.equal((await fetch(`${base}/panduan-restriction`)).headers.get('content-type'), 'application/pdf');
   assert.match(await (await fetch(`${base}/`)).text(), /panduan-restriction/);
