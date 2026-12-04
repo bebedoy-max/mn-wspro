@@ -26,6 +26,7 @@ export default async function blast(el) {
     <div id="bBody"></div>`;
 
   let lastSig = '';
+  let lastLog = null;
   let waCountry = null;
   function render() {
     const st = bridge.state() || {};
@@ -36,6 +37,7 @@ export default async function blast(el) {
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
+      lastLog = null;
       const wa = st.waInstalled || {};
       $('#bBody').innerHTML = `
         <section class="panel">
@@ -134,8 +136,15 @@ export default async function blast(el) {
     }
     $('#bStatus').textContent = st.countdown > 0 ? `${st.status} · ${st.countdown} dtk` : (st.status || 'Siap');
     $('#bSession').textContent = `Sesi ini: ${num(st.sent)} centang · ${num(st.delivered)} centang 2 · ${num(st.failed)} gagal · ${rp(st.reward)}`;
-    const log = (st.log || []).map(esc).join('\n');
-    if ($('#bLog').innerHTML !== log) $('#bLog').innerHTML = log || '<span class="muted">Log aktivitas blast muncul di sini.</span>';
+    // Satu baris = satu elemen (jam terpisah) agar tiap baris bisa diterjemahkan.
+    const raw = (st.log || []).join('\n');
+    if (lastLog !== raw) {
+      lastLog = raw;
+      $('#bLog').innerHTML = (st.log || []).map((l) => {
+        const m = /^(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)\s+(.*)$/.exec(l);
+        return m ? `<div><span class="lt">${esc(m[1])}</span> <span>${esc(m[2])}</span></div>` : `<div>${esc(l)}</div>`;
+      }).join('') || '<span class="muted">Log aktivitas blast muncul di sini.</span>';
+    }
   }
 
   // Kecepatan: kotak hanya menampilkan nama (mis. "Aman Banget"); saat dibuka, pilihan lengkap dengan detiknya.

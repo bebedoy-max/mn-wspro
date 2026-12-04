@@ -39,6 +39,8 @@ export function createApp() {
     } catch (e) { next(e); }
   });
   app.use('/api/admin', adminRouter);
+  // Bahasa bawaan aplikasi worker (pilihan di landing page / negara IP).
+  app.get('/api/public/lang', (req, res) => res.set('Cache-Control', 'no-store').json({ lang: pickLang(req, null) }));
   app.use('/api', appRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Tidak ditemukan' }));
 

@@ -1,6 +1,7 @@
 // Aplikasi worker APRO BC (dibuka di WebView APK): login, navigasi bawah dengan tombol START di tengah.
 import { $, api, esc, icon, modal, modalHead, session, setUnauthorizedHandler, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from './bridge.js';
+import { initI18n, LANGS, lang, langPicker } from './i18n.js';
 import { showSupport } from './telegram.js';
 import home from './pages/home.js';
 import blast from './pages/blast.js';
@@ -128,7 +129,9 @@ function showAuth(msg = '', mode = null) {
       ${mode === 'register' ? `<label>Kode referral (opsional) <input name="referral_code" value="${esc(ref)}" autocapitalize="characters" placeholder="Contoh: AB3K9XQ"></label>` : ''}
       <button type="submit" class="block">${mode === 'login' ? 'Masuk' : 'Daftar akun'}</button>
       <p class="error" id="authErr">${esc(msg)}</p>
+      <button type="button" class="ghost sm lang-btn" id="authLang" data-no-tr>🌐 ${LANGS[lang]}</button>
     </form></div>`;
+  $('#authLang').addEventListener('click', () => langPicker(modal, modalHead));
   el.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => showAuth('', b.dataset.mode)));
   $('#authForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -196,4 +199,5 @@ if (inApp) {
 
 // Token lama dari login native (APK versi sebelumnya) dipakai agar worker tidak perlu login ulang.
 if (!session.token && bridge.nativeToken()) session.token = bridge.nativeToken();
-if (session.token) start(); else showAuth();
+// Bahasa ditentukan dulu (kamus terjemahan dimuat) sebelum halaman pertama digambar.
+initI18n().finally(() => { if (session.token) start(); else showAuth(); });

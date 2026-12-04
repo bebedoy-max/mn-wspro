@@ -1,6 +1,7 @@
 // Pengaturan worker: akun, kata sandi, aplikasi & update, izin HP, keluar.
 import { connectTelegram } from '../telegram.js';
 import { enrollFromSettings, withVerify } from '../verify.js';
+import { LANGS, lang, langPicker } from '../i18n.js';
 import { $, api, confirmBox, date, esc, icon, modal, modalHead, toast } from '/admin/js/lib.js';
 import { bridge, inApp } from '../bridge.js';
 import { logout, refreshMe } from '../app.js';
@@ -25,6 +26,7 @@ export default async function settings(el) {
       <button class="block" id="updBtn">${icon('download')} Update sekarang</button></div></section>` : ''}
 
     <section class="panel"><div class="panel-body list">
+      <button class="row-item" id="langBtn">${icon('globe')}<div><b>Bahasa</b><span data-no-tr>${LANGS[lang]}</span></div>${icon('chevron')}</button>
       <button class="row-item" id="tgBtn">${icon('send')}<div><b>Telegram</b><span id="tgState">Memuat...</span></div>${icon('chevron')}</button>
       ${bridge.bioStatus() ? `<button class="row-item" id="bioBtn">${icon('shield')}<div><b>Sidik jari</b><span id="bioState">Memuat...</span></div>${icon('chevron')}</button>` : ''}
       <button class="row-item" id="pwBtn">${icon('lock')}<div><b>Ganti kata sandi</b><span>Ubah kata sandi akun</span></div>${icon('chevron')}</button>
@@ -78,6 +80,7 @@ export default async function settings(el) {
       });
     }).catch(() => { $('#bioState').textContent = 'Belum tersedia'; });
   }
+  $('#langBtn').addEventListener('click', () => langPicker(modal, modalHead));
   $('#a11yBtn')?.addEventListener('click', bridge.openAccessibility);
   $('#battBtn')?.addEventListener('click', bridge.openBattery);
   $('#infoBtn')?.addEventListener('click', bridge.openAppInfo);

@@ -22,10 +22,10 @@ const cookieLang = (req) => {
   return m && LANGS.includes(m[1]) ? m[1] : null;
 };
 
-/** Bahasa untuk permintaan ini. Pilihan manual (?lang=) diingat 1 tahun lewat cookie. */
+/** Bahasa untuk permintaan ini. Pilihan manual (?lang=) diingat 1 tahun lewat cookie (res = null: hanya membaca). */
 export function pickLang(req, res) {
   const q = String(req.query?.lang || '').toLowerCase();
-  if (LANGS.includes(q)) {
+  if (res && LANGS.includes(q)) {
     res.cookie(COOKIE, q, { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: false });
     return q;
   }

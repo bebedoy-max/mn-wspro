@@ -231,3 +231,14 @@ input.switch[type=checkbox]:disabled { opacity: .5; }
 .wa-pick .wa-opt b { font-size: clamp(13px, 3.7vw, 15px); white-space: nowrap; overflow-wrap: normal; letter-spacing: -.01em; }
 .wa-pick .wa-opt span:not(.radio) { font-size: 12px; white-space: nowrap; }
 .wa-pick .wa-opt .radio { width: 18px; height: 18px; }
+
+/* Bahasa */
+.lang-btn { margin: 12px auto 0; display: inline-flex; }
+.lang-row { justify-content: space-between; }
+.lang-row.on { color: var(--brand); }
+html[dir="rtl"] .login-card label, html[dir="rtl"] .row-item { text-align: right; }
+html.lang-ur body { font-family: LGC, "Noto Nastaliq Urdu", "Noto Naskh Arabic", system-ui, sans-serif; line-height: 1.8; }
+html.lang-hi body { font-family: LGC, "Noto Sans Devanagari", system-ui, sans-serif; }
+html.lang-zh body { font-family: LGC, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif; }
+.log-box .lt { opacity: .6; font-variant-numeric: tabular-nums; }
+.log-box > div { unicode-bidi: plaintext; text-align: start; }

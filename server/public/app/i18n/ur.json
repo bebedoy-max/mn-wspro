@@ -1,0 +1,767 @@
+{
+"t": {
+"Beranda": "ہوم",
+"WhatsApp": "WhatsApp",
+"Klaim": "نکاسی",
+"Referal": "ریفرل",
+"Pengaturan": "ترتیبات",
+"Bantuan": "مدد",
+"Memuat...": "لوڈ ہو رہا ہے...",
+"OK": "ٹھیک ہے",
+"Batal": "منسوخ",
+"Simpan": "محفوظ کریں",
+"Tutup": "بند کریں",
+"Ubah": "تبدیل کریں",
+"Hapus": "حذف کریں",
+"Lanjut": "جاری رکھیں",
+"Lanjutkan": "جاری رکھیں",
+"Nanti": "بعد میں",
+"Salin": "کاپی",
+"Disalin": "کاپی ہو گیا",
+"Gagal menyalin, salin manual.": "کاپی نہیں ہوا، خود کاپی کریں۔",
+"Belum ada data": "ابھی کوئی ڈیٹا نہیں",
+"Atur": "سیٹ کریں",
+"Aktifkan": "آن کریں",
+"Matikan": "بند کریں",
+"Verifikasi": "تصدیق کریں",
+"Info blast": "بلاسٹ معلومات",
+"Tidak tersedia": "دستیاب نہیں",
+"Belum tersedia": "ابھی دستیاب نہیں",
+"Belum aktif": "ابھی آن نہیں",
+"Aktif": "آن",
+"baru saja": "ابھی ابھی",
+"Menunggu": "زیرِ التوا",
+"Dikerjakan": "جاری",
+"Centang 1": "سنگل ٹک",
+"Centang 2": "ڈبل ٹک",
+"Dibaca": "پڑھا گیا",
+"Tanpa centang": "ٹک نہیں",
+"Gagal": "ناکام",
+"Tidak terdaftar": "رجسٹرڈ نہیں",
+"Dibayar": "ادا ہو گیا",
+"Ditolak": "مسترد",
+"Selesai": "مکمل",
+"Semua": "سب",
+"Berjalan": "جاری",
+"Dijeda": "رکا ہوا",
+"Blast otomatis dari WhatsApp asli di HP kamu": "آپ کے فون کے اصلی WhatsApp سے خودکار بلاسٹ",
+"Masuk": "لاگ ان",
+"Daftar": "رجسٹر",
+"Daftar akun": "اکاؤنٹ بنائیں",
+"Username": "یوزر نیم",
+"Kata sandi": "پاس ورڈ",
+"Kode referral (opsional)": "ریفرل کوڈ (اختیاری)",
+"Contoh: AB3K9XQ": "مثال: AB3K9XQ",
+"Username atau kata sandi salah": "یوزر نیم یا پاس ورڈ غلط ہے",
+"Akun admin dipakai di halaman admin, bukan di aplikasi blaster.": "ایڈمن اکاؤنٹ ایڈمن صفحے پر استعمال ہوتا ہے، ورکر ایپ میں نہیں۔",
+"Sesi berakhir, silakan login lagi.": "سیشن ختم، دوبارہ لاگ ان کریں۔",
+"Sesi berakhir, silakan login lagi": "سیشن ختم، دوبارہ لاگ ان کریں",
+"Silakan login": "براہ کرم لاگ ان کریں",
+"Username sudah dipakai": "یوزر نیم پہلے سے لیا گیا ہے",
+"Username 3-32 karakter: huruf, angka, titik, garis bawah": "یوزر نیم 3-32 حروف: حروف، اعداد، نقطہ، انڈر اسکور",
+"Kata sandi minimal 6 karakter": "پاس ورڈ کم از کم 6 حروف کا ہو",
+"Kode referral tidak ditemukan": "ریفرل کوڈ نہیں ملا",
+"Pendaftaran ditutup. Hubungi admin.": "رجسٹریشن بند ہے۔ ایڈمن سے رابطہ کریں۔",
+"Akun diblacklist admin": "ایڈمن نے اکاؤنٹ بلیک لسٹ کیا",
+"Akun nonaktif": "اکاؤنٹ غیر فعال",
+"Selamat datang,": "خوش آمدید،",
+"Total saldo tersedia": "کل دستیاب بیلنس",
+"Blast berhenti": "بلاسٹ رکا",
+"Blast berjalan": "بلاسٹ جاری ہے",
+"Klaim saldo": "بیلنس نکالیں",
+"Aksi cepat": "فوری کام",
+"Ringkasan": "خلاصہ",
+"Terkirim hari ini": "آج بھیجے",
+"Reward hari ini": "آج کا انعام",
+"Terkirim all time": "کل بھیجے",
+"Reward all time": "کل انعام",
+"termasuk komisi referal": "ریفرل کمیشن سمیت",
+"Rekening terhubung": "پے آؤٹ اکاؤنٹ منسلک",
+"Rekening belum terhubung": "پے آؤٹ اکاؤنٹ منسلک نہیں",
+"Atur rekening sekarang": "ابھی اکاؤنٹ سیٹ کریں",
+"Peringkat harian": "روزانہ درجہ بندی",
+"Reset setiap hari pukul 00.00 WIB": "روزانہ 00:00 WIB (UTC+7) پر ری سیٹ",
+"Belum ada pesan terbayar hari ini. Jadilah yang pertama!": "آج ابھی کوئی ادائیگی والا میسج نہیں۔ پہلے بنیں!",
+"Program afiliasi": "ایفیلیئٹ پروگرام",
+"Ajak teman bergabung dengan kode referal kamu": "اپنے ریفرل کوڈ سے دوستوں کو مدعو کریں",
+"Aktivitas terbaru": "حالیہ سرگرمی",
+"Belum ada pesan terkirim. Tekan START untuk mulai blast.": "ابھی کوئی میسج نہیں بھیجا۔ بلاسٹ شروع کرنے کے لیے START دبائیں۔",
+"tanpa gambar": "بغیر تصویر",
+"pakai gambar": "تصویر کے ساتھ",
+"Ketuk untuk memasang (tanpa uninstall)": "انسٹال کرنے کے لیے دبائیں (ان انسٹال کی ضرورت نہیں)",
+"Akun WhatsApp di HP ini dipakai untuk mengirim pesan kampanye.": "اس فون کا WhatsApp اکاؤنٹ کیمپین میسج بھیجنے کے لیے استعمال ہوتا ہے۔",
+"Blast berjalan dari WhatsApp asli di HP kamu.": "بلاسٹ آپ کے فون کے اصلی WhatsApp سے چلتا ہے۔",
+"Buka di aplikasi APRO BC": "APRO BC ایپ میں کھولیں",
+"Fitur blast hanya bisa dijalankan dari aplikasi Android karena perlu menekan tombol Kirim di WhatsApp.": "بلاسٹ صرف Android ایپ میں چلتا ہے کیونکہ WhatsApp کا Send بٹن دبانا ہوتا ہے۔",
+"Aplikasi WhatsApp yang dipakai": "استعمال ہونے والی WhatsApp ایپ",
+"Pastikan sudah login di HP ini.": "یقینی بنائیں کہ اس فون پر لاگ ان ہے۔",
+"Terpasang": "انسٹال ہے",
+"Belum terpasang": "انسٹال نہیں",
+"Nomor WhatsApp di HP ini": "اس فون کا WhatsApp نمبر",
+"Nomor WA Business di HP ini": "اس فون کا WA Business نمبر",
+"Cari negara atau kode": "ملک یا کوڈ تلاش کریں",
+"Nomor WhatsApp": "WhatsApp نمبر",
+"Terverifikasi.": "تصدیق شدہ۔",
+"Dicek ulang otomatis setiap START.": "ہر START پر خودکار دوبارہ جانچ ہوتی ہے۔",
+"Wajib diverifikasi sebelum START.": "START سے پہلے تصدیق ضروری ہے۔",
+"Pilih kode negara, isi nomor WhatsApp kamu sendiri, lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat \"Anda\"). Tidak ada pesan yang dikirim.": "ملک کا کوڈ چنیں، اپنا WhatsApp نمبر لکھیں، پھر تصدیق دبائیں۔ ایپ اس نمبر کی چیٹ کھول کر یقینی بناتی ہے کہ یہ آپ کا اکاؤنٹ ہے (\"آپ\" چیٹ)۔ کوئی میسج نہیں بھیجا جاتا۔",
+"Memverifikasi... WhatsApp akan terbuka sebentar, jangan sentuh layar.": "تصدیق ہو رہی ہے... WhatsApp تھوڑی دیر کھلے گا، اسکرین نہ چھوئیں۔",
+"Kirim pesan": "میسج بھیجیں",
+"Normal": "Normal",
+"Batch": "Batch",
+"Pakai Gambar": "تصویر کے ساتھ",
+"Tanpa Gambar": "بغیر تصویر",
+"Gambar kampanye ikut dikirim bersama pesan.": "کیمپین تصویر میسج کے ساتھ بھیجی جاتی ہے۔",
+"Hanya teks yang dikirim, gambar kampanye dilewati.": "صرف ٹیکسٹ بھیجا جاتا ہے، کیمپین تصویر چھوڑ دی جاتی ہے۔",
+"Kecepatan kirim": "بھیجنے کی رفتار",
+"Maks pesan": "زیادہ سے زیادہ میسج",
+"0 = Unlimited": "0 = لامحدود",
+"Istirahat Acak": "بے ترتیب وقفہ",
+"Jeda istirahat acak anti deteksi": "پکڑے جانے سے بچنے کے لیے بے ترتیب وقفہ",
+"Efek Mengetik": "ٹائپنگ ایفیکٹ",
+"Khusus Aman Banget dan Tanpa Gambar": "صرف Aman Banget اور بغیر تصویر کے لیے",
+"Jumlah per batch": "ہر بیچ میں نمبر",
+"Aplikasi membuat": "ایپ پہلے",
+"draft": "ڈرافٹ",
+"Semua draft": "تمام ڈرافٹ",
+"dikirim beruntun": "لگاتار بھیجے جاتے ہیں",
+", jeda 2–3 detik per pesan sambil membaca centang.": "، ہر میسج کے بیچ 2–3 سیکنڈ، ٹک پڑھتے ہوئے۔",
+"Istirahat": "وقفہ",
+"45–90 detik antar batch (sekalian cek ulang centang 2), lalu batch berikutnya.": "بیچ کے بیچ 45–90 سیکنڈ (ساتھ میں ڈبل ٹک دوبارہ جانچ)، پھر اگلا بیچ۔",
+"Batch hanya untuk pesan teks (draft WhatsApp tidak bisa menyimpan gambar). Pengiriman beruntun lebih berisiko dibatasi WhatsApp.": "Batch صرف ٹیکسٹ کے لیے ہے (WhatsApp ڈرافٹ میں تصویر نہیں رہتی)۔ لگاتار بھیجنے سے WhatsApp کے محدود کرنے کا خطرہ زیادہ ہے۔",
+"Izin HP": "فون اجازتیں",
+"Wajib aktif agar aplikasi bisa menekan tombol Kirim.": "ضروری ہے تاکہ ایپ Send بٹن دبا سکے۔",
+"Aksesibilitas belum aktif": "Accessibility ابھی آن نہیں",
+"Aksesibilitas aktif": "Accessibility آن",
+"Ketuk Aktifkan, pilih APRO BC, lalu nyalakan.": "آن کریں دبائیں، APRO BC منتخب کریں، پھر سوئچ آن کریں۔",
+"Siap blast.": "بلاسٹ کے لیے تیار۔",
+"Tombol abu-abu / \"restricted setting\"? Buka": "دھندلا سوئچ / \"restricted setting\"؟ کھولیں",
+"Info aplikasi": "App info",
+"→ titik tiga / \"Remove restriction\" → izinkan, lalu nyalakan lagi.": "← تین نقطے / \"Remove restriction\" ← اجازت دیں، پھر آن کریں۔",
+"Mau buka aplikasi bank?": "بینک ایپ کھولنی ہے؟",
+"Livin, BCA mobile, dll. menolak dibuka selama Aksesibilitas aplikasi lain aktif. Matikan dulu, nyalakan lagi sebelum START.": "کسی دوسری ایپ کی Accessibility آن ہو تو بینک ایپس نہیں کھلتیں۔ پہلے بند کریں، START سے پہلے دوبارہ آن کریں۔",
+"Matikan Aksesibilitas otomatis saat blast berhenti": "بلاسٹ رکنے پر Accessibility خود بند کریں",
+"Aksesibilitas dimatikan. Aplikasi bank sudah bisa dibuka.": "Accessibility بند۔ اب بینک ایپس کھل سکتی ہیں۔",
+"Penghemat baterai": "بیٹری سیور",
+"Pilih \"Tanpa batasan\" agar blast tidak dihentikan HP.": "\"Unrestricted\" منتخب کریں تاکہ فون بلاسٹ نہ روکے۔",
+"Siap": "تیار",
+"Selama blast: biarkan layar menyala dan HP tidak terkunci, jangan sentuh layar saat WhatsApp terbuka otomatis. Hentikan kapan saja dengan tombol STOP di bawah atau di notifikasi.": "بلاسٹ کے دوران: اسکرین آن اور فون ان لاک رکھیں، WhatsApp خود کھلنے پر اسکرین نہ چھوئیں۔ نیچے یا نوٹیفکیشن میں STOP بٹن سے کسی بھی وقت روکیں۔",
+"Log aktivitas blast muncul di sini.": "بلاسٹ کی سرگرمی یہاں نظر آئے گی۔",
+"Maks pesan: Unlimited": "زیادہ سے زیادہ میسج: لامحدود",
+"Istirahat Acak aktif": "بے ترتیب وقفہ آن",
+"Istirahat Acak mati": "بے ترتیب وقفہ بند",
+"Efek Mengetik aktif": "ٹائپنگ ایفیکٹ آن",
+"Efek Mengetik mati": "ٹائپنگ ایفیکٹ بند",
+"Kecepatan kirim tersimpan": "بھیجنے کی رفتار محفوظ",
+"Mode Batch aktif": "Batch موڈ آن",
+"Mode Normal aktif": "Normal موڈ آن",
+"Update aplikasi APRO BC ke versi terbaru untuk verifikasi nomor.": "نمبر کی تصدیق کے لیے APRO BC ایپ اپ ڈیٹ کریں۔",
+"Isi nomor WhatsApp dulu": "پہلے WhatsApp نمبر لکھیں",
+"Aktifkan Aksesibilitas dulu agar nomor bisa diverifikasi.": "نمبر کی تصدیق کے لیے پہلے Accessibility آن کریں۔",
+"Nomor WhatsApp terverifikasi": "WhatsApp نمبر کی تصدیق ہو گئی",
+"Verifikasi gagal": "تصدیق ناکام",
+"Nomor WhatsApp tidak valid": "WhatsApp نمبر درست نہیں",
+"Buka aplikasi APRO BC di HP untuk mulai blast.": "بلاسٹ شروع کرنے کے لیے فون پر APRO BC ایپ کھولیں۔",
+"Pasang update aplikasi dulu sebelum START.": "START سے پہلے ایپ اپ ڈیٹ انسٹال کریں۔",
+"Tidak ada kampanye aktif": "کوئی فعال کیمپین نہیں",
+"Belum ada kampanye yang berjalan saat ini. Coba lagi nanti.": "ابھی کوئی کیمپین نہیں چل رہی۔ بعد میں کوشش کریں۔",
+"Tidak bisa mulai blast": "بلاسٹ شروع نہیں ہو سکا",
+"Isi dan verifikasi dulu nomor WhatsApp kamu.": "پہلے اپنا WhatsApp نمبر لکھ کر تصدیق کریں۔",
+"Isi dan verifikasi dulu nomor WA Business kamu.": "پہلے اپنا WA Business نمبر لکھ کر تصدیق کریں۔",
+"Aplikasi WhatsApp tidak dikenal": "نامعلوم WhatsApp ایپ",
+"Kecepatan kirim tidak dikenal": "نامعلوم رفتار",
+"Mode kirim tidak dikenal": "نامعلوم موڈ",
+"Jumlah batch tidak valid": "بیچ کی تعداد درست نہیں",
+"Maks pesan harus angka 0 - 100.000 (0 = tanpa batas)": "زیادہ سے زیادہ میسج 0 - 100,000 ہوں (0 = لامحدود)",
+"Tarik saldo ke bank, e-wallet, USDT, atau Binance.": "بینک، ای-والٹ، USDT یا Binance میں نکالیں۔",
+"Saldo bisa ditarik": "نکالنے کے قابل بیلنس",
+"Tarik saldo": "رقم نکالیں",
+"Batas penarikan hari ini sudah tercapai.": "آج کی نکاسی کی حد پوری ہو گئی۔",
+"Rekening penarikan": "پے آؤٹ اکاؤنٹ",
+"Maksimal 2 rekening, pilih salah satu saat menarik saldo. Tidak bisa diubah/dihapus selama ada penarikan yang diproses.": "زیادہ سے زیادہ 2 اکاؤنٹ، نکالتے وقت ایک منتخب کریں۔ نکاسی جاری ہونے پر تبدیل/حذف نہیں ہو سکتے۔",
+"Tambah": "شامل کریں",
+"Belum ada rekening. Atur rekening dulu sebelum menarik saldo.": "ابھی کوئی اکاؤنٹ نہیں۔ نکالنے سے پہلے اکاؤنٹ شامل کریں۔",
+"Riwayat penarikan": "نکاسی کی تاریخ",
+"Belum ada penarikan.": "ابھی کوئی نکاسی نہیں۔",
+"Hapus rekening?": "اکاؤنٹ حذف کریں؟",
+"Rekening dihapus": "اکاؤنٹ حذف ہو گیا",
+"Tambah rekening": "اکاؤنٹ شامل کریں",
+"Ubah rekening": "اکاؤنٹ تبدیل کریں",
+"Pastikan data sesuai. Salah alamat/nomor = dana tidak bisa dikembalikan.": "معلومات درست ہوں۔ غلط پتہ/نمبر = رقم واپس نہیں ملے گی۔",
+"Bank": "بینک",
+"E-wallet": "ای-والٹ",
+"USDT": "USDT",
+"Binance": "Binance",
+"Jaringan": "نیٹ ورک",
+"Metode": "طریقہ",
+"Nama pemilik rekening": "اکاؤنٹ ہولڈر کا نام",
+"Nomor rekening / HP e-wallet": "اکاؤنٹ نمبر / ای-والٹ فون",
+"Binance ID": "Binance ID",
+"Alamat dompet USDT": "USDT والٹ ایڈریس",
+"6-12 angka": "6-12 ہندسے",
+"Diawali huruf T, 34 karakter": "T سے شروع، 34 حروف",
+"Diawali 0x, 42 karakter": "0x سے شروع، 42 حروف",
+"Binance ID ada di profil aplikasi Binance (bukan email/nomor HP).": "Binance ID، Binance ایپ کی پروفائل میں ہے (ای میل/فون نمبر نہیں)۔",
+"Pastikan jaringan sama dengan alamat dompet kamu. Salah jaringan = USDT hilang.": "یقینی بنائیں کہ نیٹ ورک آپ کے والٹ ایڈریس سے میل کھاتا ہے۔ غلط نیٹ ورک = USDT ضائع۔",
+"Rekening tersimpan": "اکاؤنٹ محفوظ ہو گیا",
+"Belum ada metode penarikan yang tersedia. Hubungi admin.": "ابھی کوئی نکاسی کا طریقہ دستیاب نہیں۔ ایڈمن سے رابطہ کریں۔",
+"Pilih rekening tujuan dan jumlah": "اکاؤنٹ اور رقم منتخب کریں",
+"Jumlah (Rp)": "رقم (Rp)",
+"Isi jumlah untuk melihat rincian.": "تفصیل دیکھنے کے لیے رقم لکھیں۔",
+"Ajukan": "جمع کریں",
+"Diajukan": "طلب کی گئی رقم",
+"Biaya penarikan": "نکاسی فیس",
+"Diterima": "ملے گا",
+"Kurs": "ریٹ",
+"Biaya jaringan": "نیٹ ورک فیس",
+"Kurs dikunci saat diajukan.": "جمع کرتے وقت ریٹ لاک ہو جاتا ہے۔",
+"Penarikan diajukan. Admin akan memproses.": "نکاسی جمع ہو گئی۔ ایڈمن کارروائی کرے گا۔",
+"Kurs USDT belum tersedia. Coba lagi nanti.": "USDT ریٹ ابھی دستیاب نہیں۔ بعد میں کوشش کریں۔",
+"Jumlah tidak valid": "رقم درست نہیں",
+"Isi rekening penarikan dulu": "پہلے پے آؤٹ اکاؤنٹ شامل کریں",
+"Rekening tidak ditemukan": "اکاؤنٹ نہیں ملا",
+"Rekening ini sudah tersimpan": "یہ اکاؤنٹ پہلے سے محفوظ ہے",
+"Rekening tidak bisa diubah saat ada penarikan yang sedang diproses": "نکاسی جاری ہونے پر اکاؤنٹ تبدیل نہیں ہو سکتا",
+"Pilih metode penarikan": "نکاسی کا طریقہ منتخب کریں",
+"Metode penarikan ini sedang tidak tersedia": "یہ نکاسی کا طریقہ ابھی دستیاب نہیں",
+"Nama pemilik rekening 3-60 huruf": "اکاؤنٹ ہولڈر کا نام 3-60 حروف",
+"Nama 2-60 karakter": "نام 2-60 حروف",
+"Binance ID harus 6-12 angka (lihat di profil aplikasi Binance)": "Binance ID 6-12 ہندسوں کا ہو (Binance ایپ پروفائل دیکھیں)",
+"Alamat TRC20 diawali huruf T, 34 karakter": "TRC20 ایڈریس T سے شروع، 34 حروف",
+"Hubungkan akun Telegram kamu dulu, lalu join channel pembayaran APRO BC.": "پہلے اپنا Telegram اکاؤنٹ منسلک کریں، پھر APRO BC پیمنٹ چینل جوائن کریں۔",
+"Join channel pembayaran APRO BC dulu sebelum menarik saldo.": "نکالنے سے پہلے APRO BC پیمنٹ چینل جوائن کریں۔",
+"Ajak teman bergabung dan dapatkan komisi dari setiap pesan yang mereka kirim.": "دوستوں کو مدعو کریں اور ان کے ہر میسج پر کمیشن پائیں۔",
+"Tim": "ٹیم",
+"anggota": "اراکین",
+"Pesan tim": "ٹیم میسج",
+"terkirim": "بھیجے",
+"Bonus": "بونس",
+"Dapat": "پائیں",
+"(level 1),": "(لیول 1)،",
+"(level 2),": "(لیول 2)،",
+"(level 1)": "(لیول 1)",
+"(level 2) untuk setiap pesan berbayar yang dikirim tim kamu.": "(لیول 2) آپ کی ٹیم کے ہر ادائیگی والے میسج پر۔",
+"(level 3) untuk setiap pesan berbayar yang dikirim tim kamu.": "(لیول 3) آپ کی ٹیم کے ہر ادائیگی والے میسج پر۔",
+"(level 1) untuk setiap pesan berbayar yang dikirim tim kamu.": "(لیول 1) آپ کی ٹیم کے ہر ادائیگی والے میسج پر۔",
+"Kode referal kamu": "آپ کا ریفرل کوڈ",
+"Link cepat": "فوری لنک",
+"Bagikan ke teman": "دوستوں سے شیئر کریں",
+"Anggota tim": "ٹیم اراکین",
+"Belum ada anggota tim. Bagikan kode referal kamu!": "ابھی کوئی ٹیم رکن نہیں۔ اپنا ریفرل کوڈ شیئر کریں!",
+"Program referal sedang tidak aktif. Kode tetap bisa dibagikan.": "ریفرل پروگرام ابھی بند ہے۔ کوڈ پھر بھی شیئر کر سکتے ہیں۔",
+"Kode disalin": "کوڈ کاپی ہو گیا",
+"Link disalin": "لنک کاپی ہو گیا",
+"Akun dan aplikasi APRO BC.": "APRO BC اکاؤنٹ اور ایپ۔",
+"Kode referal:": "ریفرل کوڈ:",
+"Bahasa": "زبان",
+"Telegram": "Telegram",
+"Sidik jari": "فنگر پرنٹ",
+"Belum aktif · ketuk untuk mengaktifkan": "آن نہیں · آن کرنے کے لیے دبائیں",
+"Ganti kata sandi": "پاس ورڈ تبدیل کریں",
+"Ubah kata sandi akun": "اکاؤنٹ کا پاس ورڈ تبدیل کریں",
+"Aksesibilitas": "Accessibility",
+"Atur ke \"Tanpa batasan\"": "\"Unrestricted\" پر سیٹ کریں",
+"Izin & \"Remove restriction\"": "اجازتیں اور \"Remove restriction\"",
+"Aplikasi": "ایپ",
+"Keluar": "لاگ آؤٹ",
+"Keluar dari akun?": "اکاؤنٹ سے لاگ آؤٹ کریں؟",
+"Blast yang berjalan akan dihentikan.": "جاری بلاسٹ رک جائے گا۔",
+"Kata sandi lama": "پرانا پاس ورڈ",
+"Kata sandi baru": "نیا پاس ورڈ",
+"Ulangi kata sandi baru": "نیا پاس ورڈ دوبارہ لکھیں",
+"Kata sandi baru tidak sama": "نئے پاس ورڈ مماثل نہیں",
+"Kata sandi diganti": "پاس ورڈ تبدیل ہو گیا",
+"Kata sandi lama salah": "پرانا پاس ورڈ غلط ہے",
+"Kata sandi salah": "غلط پاس ورڈ",
+"Setelah unduhan selesai, buka file APK lalu tekan Instal / Update. Tidak perlu uninstall; akun & saldo aman.": "ڈاؤن لوڈ مکمل ہونے پر APK فائل کھولیں اور Install / Update دبائیں۔ ان انسٹال کی ضرورت نہیں؛ اکاؤنٹ اور بیلنس محفوظ۔",
+"Update sekarang": "ابھی اپ ڈیٹ کریں",
+"Terhubung": "منسلک",
+"Belum terhubung · ketuk untuk menghubungkan": "منسلک نہیں · منسلک کرنے کے لیے دبائیں",
+"Akun Telegram": "Telegram اکاؤنٹ",
+"Buka channel pembayaran": "پیمنٹ چینل کھولیں",
+"Wajib join sebelum menarik saldo": "نکالنے سے پہلے جوائن کرنا ضروری",
+"Ganti akun Telegram": "Telegram اکاؤنٹ تبدیل کریں",
+"Verifikasi dulu dengan sidik jari atau kode ke Telegram lama": "پہلے فنگر پرنٹ یا پرانے Telegram پر بھیجے کوڈ سے تصدیق کریں",
+"Akun Telegram lama hilang / tidak bisa dibuka? Hubungi admin untuk reset.": "پرانا Telegram اکاؤنٹ کھو گیا / نہیں کھلتا؟ ری سیٹ کے لیے ایڈمن سے رابطہ کریں۔",
+"Fitur Telegram belum diaktifkan admin.": "ایڈمن نے ابھی Telegram آن نہیں کیا۔",
+"Akun Telegram sudah terhubung": "Telegram اکاؤنٹ پہلے سے منسلک ہے",
+"Buka bot dengan akun Telegram baru lalu tekan START.": "نئے Telegram اکاؤنٹ سے بوٹ کھولیں اور START دبائیں۔",
+"Tekan START di bot Telegram, lalu kembali ke aplikasi.": "Telegram بوٹ میں START دبائیں، پھر ایپ میں واپس آئیں۔",
+"Bot Telegram belum diatur admin": "ایڈمن نے Telegram بوٹ سیٹ نہیں کیا",
+"Akun Telegram belum terhubung": "Telegram اکاؤنٹ منسلک نہیں",
+"Butuh bantuan?": "مدد چاہیے؟",
+"Ada kendala saat blast, penarikan, atau akun? Tim APRO BC siap membantu lewat Telegram official.": "بلاسٹ، نکاسی یا اکاؤنٹ میں مسئلہ؟ APRO BC ٹیم آفیشل Telegram پر مدد کے لیے تیار ہے۔",
+"Kendala blast / WhatsApp": "بلاسٹ / WhatsApp کا مسئلہ",
+"Penarikan saldo belum masuk": "نکاسی ابھی نہیں آئی",
+"Lupa kata sandi / akun diblokir": "پاس ورڈ بھول گئے / اکاؤنٹ بلاک",
+"Sertakan username APRO BC kamu agar cepat dibantu.": "جلد مدد کے لیے اپنا APRO BC یوزر نیم بتائیں۔",
+"Join channel pembayaran": "پیمنٹ چینل جوائن کریں",
+"Wajib sebelum menarik saldo": "نکالنے سے پہلے ضروری",
+"Bukti setiap penarikan diumumkan di channel Telegram APRO BC. Selesaikan langkah berikut, lalu tarik saldo lagi.": "ہر نکاسی کا ثبوت APRO BC Telegram چینل پر دکھایا جاتا ہے۔ یہ مراحل مکمل کریں، پھر دوبارہ نکالیں۔",
+"Hubungkan akun Telegram": "Telegram اکاؤنٹ منسلک کریں",
+"Sudah terhubung": "پہلے سے منسلک",
+"Buka bot APRO BC lalu tekan START": "APRO BC بوٹ کھولیں اور START دبائیں",
+"Hubungkan": "منسلک کریں",
+"Pakai akun Telegram yang sama": "وہی Telegram اکاؤنٹ استعمال کریں",
+"Buka channel": "چینل کھولیں",
+"Sudah, tarik lagi": "ہو گیا، دوبارہ نکالیں",
+"Konfirmasi penarikan": "نکاسی کی تصدیق",
+"Konfirmasi ganti kata sandi": "پاس ورڈ تبدیلی کی تصدیق",
+"Konfirmasi ganti akun Telegram": "Telegram اکاؤنٹ تبدیلی کی تصدیق",
+"Aktifkan sidik jari": "فنگر پرنٹ آن کریں",
+"Aktifkan sidik jari?": "فنگر پرنٹ آن کریں؟",
+"Kode 6 angka dikirim ke akun Telegram kamu yang terhubung.": "6 ہندسوں کا کوڈ آپ کے منسلک Telegram اکاؤنٹ پر بھیجا گیا۔",
+"Kode verifikasi": "تصدیقی کوڈ",
+"Kirim ulang": "دوبارہ بھیجیں",
+"Mengirim kode...": "کوڈ بھیجا جا رہا ہے...",
+"Kode terkirim ke Telegram. Buka chat bot APRO BC.": "کوڈ Telegram پر بھیجا گیا۔ APRO BC بوٹ چیٹ کھولیں۔",
+"Kode salah": "غلط کوڈ",
+"Sesi verifikasi kedaluwarsa. Ulangi lagi.": "تصدیقی سیشن ختم۔ دوبارہ کریں۔",
+"Terlalu banyak percobaan. Ulangi verifikasi.": "بہت زیادہ کوششیں۔ دوبارہ تصدیق کریں۔",
+"Sidik jari tidak cocok dengan akun ini. Pakai kode Telegram.": "فنگر پرنٹ اس اکاؤنٹ سے میل نہیں کھاتا۔ Telegram کوڈ استعمال کریں۔",
+"Verifikasi dulu dengan sidik jari atau kode Telegram": "پہلے فنگر پرنٹ یا Telegram کوڈ سے تصدیق کریں",
+"Verifikasi dulu sebelum mengaktifkan sidik jari": "فنگر پرنٹ آن کرنے سے پہلے تصدیق کریں",
+"Kunci sidik jari tidak valid": "فنگر پرنٹ کی درست نہیں",
+"Tanda tangan sidik jari tidak valid": "فنگر پرنٹ دستخط درست نہیں",
+"Jenis verifikasi tidak dikenal": "نامعلوم تصدیقی قسم",
+"Berikutnya cukup tempel sidik jari untuk penarikan, ganti kata sandi, dan ganti akun Telegram, tanpa menunggu kode.": "اگلی بار نکاسی، پاس ورڈ اور Telegram تبدیلی کے لیے صرف فنگر پرنٹ لگائیں، کوڈ کا انتظار نہیں۔",
+"Sidik jari aktif": "فنگر پرنٹ آن",
+"Sidik jari sudah aktif": "فنگر پرنٹ پہلے سے آن",
+"Gagal mengaktifkan sidik jari": "فنگر پرنٹ آن نہیں ہو سکا",
+"Sidik jari hanya di aplikasi APRO BC versi terbaru": "فنگر پرنٹ صرف نئی APRO BC ایپ میں",
+"Sidik jari HP ini belum terdaftar. Hubungkan Telegram dulu atau hubungi admin.": "اس فون کا فنگر پرنٹ رجسٹر نہیں۔ پہلے Telegram منسلک کریں یا ایڈمن سے رابطہ کریں۔",
+"Hubungkan akun Telegram dulu.": "پہلے Telegram اکاؤنٹ منسلک کریں۔",
+"HP ini tidak punya sidik jari yang terdaftar. Verifikasi memakai kode Telegram.": "اس فون میں کوئی فنگر پرنٹ رجسٹر نہیں۔ تصدیق Telegram کوڈ سے ہوگی۔",
+"Hubungkan akun Telegram dulu, atau hubungi admin untuk reset.": "پہلے Telegram اکاؤنٹ منسلک کریں، یا ری سیٹ کے لیے ایڈمن سے رابطہ کریں۔",
+"Masukkan kata sandi": "پاس ورڈ لکھیں",
+"Kata sandi akun": "اکاؤنٹ پاس ورڈ",
+"Sidik jari di HP berubah, aktifkan ulang": "فون کے فنگر پرنٹ بدل گئے، دوبارہ آن کریں",
+"Sidik jari tidak tersedia di HP ini": "اس فون میں فنگر پرنٹ دستیاب نہیں",
+"Blast dimulai": "بلاسٹ شروع",
+"Blast dihentikan": "بلاسٹ روک دیا گیا",
+"Status blast": "بلاسٹ کی صورتحال",
+"Menunggu jeda kirim": "میسج کے بیچ انتظار",
+"Menunggu jeda batch": "بیچ کے بیچ انتظار",
+"Istirahat acak": "بے ترتیب وقفہ",
+"Istirahat batch": "بیچ وقفہ",
+"Nomor yang belum terkirim dikembalikan ke antrean": "نہ بھیجا گیا نمبر قطار میں واپس",
+"Nomor terverifikasi": "نمبر کی تصدیق ہو گئی",
+"Akun WhatsApp di HP ini dibatasi/diblokir atau belum login.": "اس فون کا WhatsApp اکاؤنٹ محدود/بلاک ہے یا لاگ ان نہیں۔",
+"WhatsApp tidak terbuka. Pastikan WhatsApp sudah login di HP ini.": "WhatsApp نہیں کھلا۔ یقینی بنائیں کہ اس فون پر WhatsApp میں لاگ ان ہے۔",
+"Aplikasi WhatsApp tidak ditemukan.": "WhatsApp ایپ نہیں ملی۔",
+"Aplikasi WhatsApp tidak ditemukan. Blast dihentikan.": "WhatsApp ایپ نہیں ملی۔ بلاسٹ روک دیا گیا۔",
+"Berhenti: aplikasi WhatsApp tidak ditemukan": "رک گیا: WhatsApp ایپ نہیں ملی",
+"Isi dan verifikasi nomor WhatsApp kamu dulu di menu WhatsApp.": "پہلے WhatsApp مینو میں اپنا WhatsApp نمبر لکھ کر تصدیق کریں۔",
+"Tidak ada kampanye aktif saat ini. Blast dihentikan, coba lagi nanti.": "ابھی کوئی فعال کیمپین نہیں۔ بلاسٹ روک دیا گیا، بعد میں کوشش کریں۔",
+"WhatsApp yang dipilih belum terdaftar / belum login di HP ini. Kalau kamu memakai WhatsApp Business, pilih \"WA Business\" di menu WhatsApp lalu START lagi.": "منتخب WhatsApp اس فون پر رجسٹرڈ / لاگ ان نہیں۔ اگر آپ WhatsApp Business استعمال کرتے ہیں تو WhatsApp مینو میں \"WA Business\" منتخب کریں، پھر START کریں۔",
+"WhatsApp di HP kamu belum terdaftar / belum login di aplikasi yang dipilih. Kalau kamu memakai WhatsApp Business, pilih \"WA Business\" di menu WhatsApp, lalu START lagi.": "منتخب ایپ میں آپ کا WhatsApp رجسٹرڈ / لاگ ان نہیں۔ اگر آپ WhatsApp Business استعمال کرتے ہیں تو WhatsApp مینو میں \"WA Business\" منتخب کریں، پھر START کریں۔",
+"WhatsApp yang dipilih belum terdaftar / belum login di HP ini. Pakai WA Business? Pilih \"WA Business\" lalu verifikasi lagi.": "منتخب WhatsApp اس فون پر رجسٹرڈ / لاگ ان نہیں۔ WA Business استعمال کرتے ہیں؟ \"WA Business\" منتخب کر کے دوبارہ تصدیق کریں۔",
+"Akun WhatsApp kamu sepertinya dibatasi/diblokir atau keluar (logout). Blast dihentikan. Buka WhatsApp untuk memeriksanya.": "آپ کا WhatsApp اکاؤنٹ شاید محدود/بلاک ہے یا لاگ آؤٹ ہو گیا۔ بلاسٹ روک دیا گیا۔ جانچنے کے لیے WhatsApp کھولیں۔",
+"Aksesibilitas dimatikan otomatis. Aktifkan lagi sebelum START berikutnya.": "Accessibility خود بند ہو گئی۔ اگلے START سے پہلے دوبارہ آن کریں۔",
+"Silakan login dulu": "پہلے لاگ ان کریں",
+"Aplikasi WhatsApp yang dipilih belum terpasang di HP ini": "منتخب WhatsApp ایپ اس فون میں انسٹال نہیں",
+"Aksesibilitas APRO BC belum aktif": "APRO BC کی Accessibility ابھی آن نہیں",
+"Masih ikon jam (tertunda)": "ابھی بھی گھڑی کا نشان (زیرِ التوا)",
+"Centang tidak terbaca": "ٹک نہیں پڑھا جا سکا",
+"Chat tidak terbuka": "چیٹ نہیں کھلی",
+"Tombol kirim tidak ditemukan": "Send بٹن نہیں ملا",
+"Gagal mengetik pesan": "میسج ٹائپ نہیں ہوا",
+"Gagal mengunduh gambar": "تصویر ڈاؤن لوڈ نہیں ہوئی",
+"Tidak didukung": "معاونت نہیں",
+"Tugas tidak ditemukan": "کام نہیں ملا",
+"Tidak ditemukan": "نہیں ملا",
+"Status tidak dikenal": "نامعلوم صورتحال",
+"ID tidak valid": "ID درست نہیں",
+"Terjadi kesalahan server": "سرور میں خرابی",
+"JSON tidak valid": "درخواست درست نہیں",
+"Akun tidak ditemukan": "اکاؤنٹ نہیں ملا",
+"Failed to fetch": "سرور سے رابطہ نہیں ہو سکا۔ انٹرنیٹ چیک کریں۔",
+"Menyiapkan...": "تیار ہو رہا ہے..."
+},
+"p": [
+[
+"Nomor {p} tidak valid / tidak terdaftar di WhatsApp. Periksa kode negara di menu WhatsApp, lalu verifikasi ulang.",
+"نمبر {p} درست نہیں / WhatsApp پر نہیں۔ WhatsApp مینو میں ملک کا کوڈ چیک کریں، پھر دوبارہ تصدیق کریں۔"
+],
+[
+"Blast berhenti: {n} pesan beruntun tanpa centang. Periksa internet / akun WhatsApp kamu (mungkin dibatasi).",
+"بلاسٹ رکا: لگاتار {n} میسج بغیر ٹک۔ انٹرنیٹ / WhatsApp اکاؤنٹ چیک کریں (شاید محدود ہے)۔"
+],
+[
+"Blast berhenti: {n} pesan beruntun gagal dikirim. Periksa WhatsApp kamu (mungkin dibatasi atau logout).",
+"بلاسٹ رکا: لگاتار {n} میسج نہیں بھیجے جا سکے۔ WhatsApp چیک کریں (شاید محدود یا لاگ آؤٹ)۔"
+],
+[
+"Nomor {p} bukan akun WhatsApp yang login di HP ini. Isi nomor WhatsApp kamu sendiri.",
+"نمبر {p} اس فون پر لاگ ان WhatsApp اکاؤنٹ نہیں۔ اپنا WhatsApp نمبر لکھیں۔"
+],
+[
+"Level 1 = diajak langsung oleh kamu, level 2-{n} = diajak oleh tim kamu.",
+"لیول 1 = آپ نے براہِ راست مدعو کیا، لیول 2-{n} = آپ کی ٹیم نے مدعو کیا۔"
+],
+[
+"Kode gagal dikirim ke Telegram: {e}. Pastikan bot tidak kamu blokir.",
+"Telegram پر کوڈ نہیں بھیجا جا سکا: {e}۔ یقینی بنائیں کہ آپ نے بوٹ بلاک نہیں کیا۔"
+],
+[
+"Maks pesan tercapai: {n} pesan terkirim. Blast berhenti otomatis.",
+"زیادہ سے زیادہ میسج پورے: {n} میسج بھیجے۔ بلاسٹ خود رک گیا۔"
+],
+[
+"pesan untuk {n} nomor (nomor tidak terdaftar langsung ketahuan).",
+"{n} نمبروں کے لیے بناتی ہے (غیر رجسٹرڈ نمبر فوراً پتا چلتے ہیں)۔"
+],
+[
+"Dapat {x} untuk setiap pesan yang dikirim teman yang kamu ajak",
+"آپ کے مدعو دوستوں کے ہر میسج پر {x} پائیں"
+],
+[
+"{p}: WhatsApp membuka layar pilih kontak, gambar tidak dikirim",
+"{p}: WhatsApp نے رابطہ منتخب کرنے کی اسکرین کھولی، تصویر نہیں گئی"
+],
+[
+"[Batch] selesai {n} nomor. Istirahat sebelum batch berikutnya",
+"[Batch] {n} نمبر مکمل۔ اگلے بیچ سے پہلے وقفہ"
+],
+[
+"{n} nomor batch yang belum terkirim dikembalikan ke antrean",
+"{n} نہ بھیجے گئے بیچ نمبر قطار میں واپس"
+],
+[
+"{x} sedang tidak tersedia. Ganti rekening penarikan dulu.",
+"{x} ابھی دستیاب نہیں۔ پہلے پے آؤٹ اکاؤنٹ تبدیل کریں۔"
+],
+[
+"Minimal diterima {a} USDT (jumlah ini menjadi {b} USDT)",
+"کم از کم {a} USDT ملنے چاہییں (اس رقم سے {b} USDT)"
+],
+[
+"Maksimal {n} rekening. Ubah atau hapus salah satu.",
+"زیادہ سے زیادہ {n} اکاؤنٹ۔ ایک تبدیل یا حذف کریں۔"
+],
+[
+"Jumlah harus lebih besar dari biaya penarikan {x}",
+"رقم نکاسی فیس {x} سے زیادہ ہو"
+],
+[
+"Sesi ini: {a} centang · {b} centang 2 · {c} gagal · {d}",
+"اس سیشن: {a} ٹک · {b} ڈبل ٹک · {c} ناکام · {d}"
+],
+[
+"Terkirim ke {p}, memantau centang (jeda {n} dtk)",
+"{p} کو بھیجا، ٹک دیکھ رہے ہیں ({n} سیکنڈ انتظار)"
+],
+[
+"Batas penarikan {n}x per hari sudah tercapai",
+"روزانہ {n} بار کی نکاسی کی حد پوری ہو گئی"
+],
+[
+"Saldo belum mencapai minimal penarikan {x}.",
+"بیلنس کم از کم نکاسی {x} تک نہیں پہنچا۔"
+],
+[
+"Blast berhenti otomatis setelah {n} pesan",
+"{n} میسج کے بعد بلاسٹ خود رک جائے گا"
+],
+[
+"Tunggu {n} detik untuk kirim ulang kode",
+"کوڈ دوبارہ بھیجنے کے لیے {n} سیکنڈ انتظار کریں"
+],
+[
+"Nomor {p} tidak terdaftar di WhatsApp.",
+"نمبر {p} WhatsApp پر رجسٹرڈ نہیں۔"
+],
+[
+"Istirahat acak {n} dtk setelah {m} pesan",
+"{m} میسج کے بعد {n} سیکنڈ بے ترتیب وقفہ"
+],
+[
+"Maksimal penarikan sesuai saldo: {x}",
+"زیادہ سے زیادہ نکاسی بیلنس جتنی: {x}"
+],
+[
+"Cek ulang {p}: dibaca (centang biru)",
+"دوبارہ جانچ {p}: پڑھا گیا (نیلے ٹک)"
+],
+[
+"Gagal mengunduh gambar kampanye: {e}",
+"کیمپین تصویر ڈاؤن لوڈ نہیں ہوئی: {e}"
+],
+[
+"Minimal {a} · biaya {b} · maks {c}x/hari",
+"کم از کم {a} · فیس {b} · زیادہ سے زیادہ {c} بار/دن"
+],
+[
+"Alamat {x} diawali 0x, 42 karakter",
+"{x} ایڈریس 0x سے شروع، 42 حروف"
+],
+[
+"{p}: tombol Kirim tidak ditemukan",
+"{p}: Send بٹن نہیں ملا"
+],
+[
+"Total penghasilan {a} · {b} ditarik",
+"کل آمدنی {a} · {b} نکالے"
+],
+[
+"Peringkat kamu #{a} dari {b} worker",
+"آپ کی رینک #{a}، کل {b} ورکرز"
+],
+[
+"Blast berhenti karena galat: {e}",
+"خرابی کی وجہ سے بلاسٹ رکا: {e}"
+],
+[
+"Nomor WhatsApp {p} terverifikasi",
+"WhatsApp نمبر {p} کی تصدیق ہو گئی"
+],
+[
+"{p} tidak terdaftar di WhatsApp",
+"{p} WhatsApp پر رجسٹرڈ نہیں"
+],
+[
+"Gagal melapor status {s} untuk {p}",
+"{p} کے لیے صورتحال {s} رپورٹ نہیں ہوئی"
+],
+[
+"{p}: Masih ikon jam (tertunda)",
+"{p}: ابھی بھی گھڑی کا نشان (زیرِ التوا)"
+],
+[
+"Mengetik pesan ({n} karakter)",
+"میسج ٹائپ ہو رہا ہے ({n} حروف)"
+],
+[
+"Server: {e}. Coba lagi 15 dtk",
+"سرور: {e}۔ 15 سیکنڈ میں دوبارہ کوشش"
+],
+[
+"Nomor {a} harus {b} digit angka",
+"{a} نمبر {b} ہندسوں کا ہو"
+],
+[
+"Memeriksa nomor WhatsApp {p}",
+"WhatsApp نمبر {p} جانچ رہے ہیں"
+],
+[
+"{a} · {b} · minimal penarikan {c}",
+"{a} · {b} · کم از کم نکاسی {c}"
+],
+[
+"Update {v} tersedia (wajib)",
+"اپ ڈیٹ {v} دستیاب (لازمی)"
+],
+[
+"Maksimal {x} (sesuai saldo)",
+"زیادہ سے زیادہ {x} (بیلنس کے مطابق)"
+],
+[
+"{p}: dibaca (centang biru)",
+"{p}: پڑھا گیا (نیلے ٹک)"
+],
+[
+"{p}: Centang tidak terbaca",
+"{p}: ٹک نہیں پڑھا جا سکا"
+],
+[
+"{p}: gagal mengetik pesan",
+"{p}: میسج ٹائپ نہیں ہوا"
+],
+[
+"[Batch] cek centang · {p}",
+"[Batch] ٹک جانچ · {p}"
+],
+[
+"{x}/pesan · tanpa gambar",
+"{x}/میسج · بغیر تصویر"
+],
+[
+"{x}/pesan · pakai gambar",
+"{x}/میسج · تصویر کے ساتھ"
+],
+[
+"Cek ulang {p}: centang 2",
+"دوبارہ جانچ {p}: ڈبل ٹک"
+],
+[
+"Cek ulang {p}: centang 1",
+"دوبارہ جانچ {p}: سنگل ٹک"
+],
+[
+"{p}: chat tidak terbuka",
+"{p}: چیٹ نہیں کھلی"
+],
+[
+"Level {a} · bergabung {b}",
+"لیول {a} · {b} کو شامل"
+],
+[
+"Terhubung sebagai @{u}",
+"@{u} کے طور پر منسلک"
+],
+[
+"Akun diblacklist: {r}",
+"اکاؤنٹ بلیک لسٹ: {r}"
+],
+[
+"Minimal penarikan {x}",
+"کم از کم نکاسی {x}"
+],
+[
+"Chat @{u} di Telegram",
+"Telegram پر @{u} سے چیٹ کریں"
+],
+[
+"[Batch] draft {a}/{b} · {p}",
+"[Batch] ڈرافٹ {a}/{b} · {p}"
+],
+[
+"[Batch] kirim {a}/{b} · {p}",
+"[Batch] بھیجیں {a}/{b} · {p}"
+],
+[
+"Minimal {a} · biaya {b}",
+"کم از کم {a} · فیس {b}"
+],
+[
+"Minimal diterima {x}",
+"کم از کم ملے گا {x}"
+],
+[
+"Versi {a} · terbaru {b}",
+"ورژن {a} · تازہ {b}"
+],
+[
+"Update {v} tersedia",
+"اپ ڈیٹ {v} دستیاب"
+],
+[
+"[{c}] membuka chat {p}",
+"[{c}] {p} کی چیٹ کھول رہے ہیں"
+],
+[
+"Blast berhenti: {e}",
+"بلاسٹ رکا: {e}"
+],
+[
+"Lapor {s} ditolak: {e}",
+"رپورٹ {s} مسترد: {e}"
+],
+[
+"Tarik saldo ({x})",
+"رقم نکالیں ({x})"
+],
+[
+"Tarik semua ({x})",
+"سب نکالیں ({x})"
+],
+[
+"Kirim ulang ({n})",
+"دوبارہ بھیجیں ({n})"
+],
+[
+"Data tersisa {n}",
+"{n} نمبر باقی"
+],
+[
+"Terhubung · @{u}",
+"منسلک · @{u}"
+],
+[
+"Batch {n} nomor",
+"{n} نمبر کا بیچ"
+],
+[
+"{n} digit angka",
+"{n} ہندسے"
+],
+[
+"Mengirim ke {p}",
+"{p} کو بھیج رہے ہیں"
+],
+[
+"{p}: centang 1",
+"{p}: سنگل ٹک"
+],
+[
+"{p}: centang 2",
+"{p}: ڈبل ٹک"
+],
+[
+"{n} hari lalu",
+"{n} دن پہلے"
+],
+[
+"{n} centang 2",
+"{n} ڈبل ٹک"
+],
+[
+"Bergabung {d}",
+"{d} کو شامل"
+],
+[
+"{p}: tertunda",
+"{p}: زیرِ التوا"
+],
+[
+"Berhenti: {e}",
+"رک گیا: {e}"
+],
+[
+"{n} mnt lalu",
+"{n} منٹ پہلے"
+],
+[
+"{n} jam lalu",
+"{n} گھنٹے پہلے"
+],
+[
+"diajukan {x}",
+"طلب {x}"
+],
+[
+"Minimal {a}",
+"کم از کم {a}"
+],
+[
+"{n} komisi",
+"{n} کمیشن"
+],
+[
+"{x} · {n} dtk",
+"{x} · {n} سیکنڈ"
+],
+[
+"{x}/pesan",
+"{x}/میسج"
+],
+[
+"sejak {d}",
+"{d} سے"
+],
+[
+"{n} pesan",
+"{n} میسج"
+],
+[
+"{n} nomor",
+"{n} نمبر"
+],
+[
+"Versi {v}",
+"ورژن {v}"
+],
+[
+"{n} mnt",
+"{n} منٹ"
+],
+[
+"Min {x}",
+"کم از کم {x}"
+],
+[
+"{x} (×{n})",
+"{x} (×{n})"
+]
+]
+}
