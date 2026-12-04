@@ -13,15 +13,47 @@ const explorer = (w) => {
 };
 
 export default async function withdrawals(el) {
-  const state = { status: 'pending', q: '', page: 1, data: null };
+  const state = { status: 'pending', q: '', page: 1, data: null, period: 'all', from: '', to: '' };
+  // Tanggal WIB (YYYY-MM-DD), n hari ke belakang.
+  const wib = (n = 0) => new Date(Date.now() + 7 * 3600_000 - n * 86400_000).toISOString().slice(0, 10);
+  const PERIODS = [['all', 'Semua'], ['today', 'Hari ini'], ['yesterday', 'Kemarin'], ['7', '7 hari'], ['30', '30 hari'], ['custom', 'Custom']];
+  const setPeriod = (k) => {
+    state.period = k;
+    if (k === 'all') { state.from = ''; state.to = ''; }
+    else if (k === 'today') { state.from = wib(); state.to = wib(); }
+    else if (k === 'yesterday') { state.from = wib(1); state.to = wib(1); }
+    else if (k === '7' || k === '30') { state.from = wib(Number(k) - 1); state.to = wib(); }
+    else { state.from = state.from || wib(6); state.to = state.to || wib(); }
+  };
+  const periodLabel = () => (state.period === 'all' ? 'semua waktu'
+    : state.from === state.to ? state.from : `${state.from} s/d ${state.to}`);
   let searchTimer = null;
 
   el.innerHTML = pageHead('Manajemen Penarikan', 'Tinjau dan proses pengajuan pencairan saldo blaster.', `
     <button class="ghost" id="wReload">${icon('refresh')} Muat ulang</button>
-    <button class="ghost" id="wExport">${icon('download')} Unduh hari ini</button>`) + '<div id="wStats" class="grid-3"></div><div id="wPanel"></div>';
+    <button class="ghost" id="wExport">${icon('download')} Unduh</button>`) + '<div class="period-bar" id="wPeriod"></div><div id="wStats" class="grid-3"></div><div id="wPanel"></div>';
+
+  function renderPeriod() {
+    $('#wPeriod').innerHTML = `<div class="tabs period-tabs">${PERIODS.map(([k, l]) => `<button type="button" data-period="${k}" class="${state.period === k ? 'active' : ''}">${l}</button>`).join('')}</div>
+      ${state.period === 'custom' ? `<div class="period-custom"><input type="date" id="wFrom" value="${state.from}" max="${wib()}"><span>s/d</span>
+        <input type="date" id="wTo" value="${state.to}" max="${wib()}"><button class="sm" id="wApply">Terapkan</button></div>` : ''}`;
+  }
+  $('#wPeriod').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-period]');
+    if (b) { setPeriod(b.dataset.period); state.page = 1; renderPeriod(); load(); return; }
+    if (e.target.closest('#wApply')) {
+      const f = $('#wFrom').value; const t = $('#wTo').value;
+      if (!f || !t) { toast('Isi tanggal awal dan akhir', 'bad'); return; }
+      [state.from, state.to] = f <= t ? [f, t] : [t, f];
+      state.page = 1; renderPeriod(); load();
+    }
+  });
+  renderPeriod();
 
   async function load() {
     const p = new URLSearchParams({ status: state.status, q: state.q, page: state.page });
+    if (state.from) p.set('from', state.from);
+    if (state.to) p.set('to', state.to);
     state.data = await api('GET', `/admin/withdrawals?${p}`);
     render();
   }
@@ -29,9 +61,9 @@ export default async function withdrawals(el) {
   function render() {
     const { items, total, page, size, summary: s } = state.data;
     $('#wStats').innerHTML = [
-      stat({ label: 'Menunggu diproses', value: rp(s.pending_amount), iconName: 'clock', tone: 'warning', hint: `${num(s.pending_count)} pengajuan` }),
-      stat({ label: 'Sudah dibayar', value: rp(s.paid_amount), iconName: 'check', tone: 'success', hint: `${rp(s.paid_today)} hari ini · ${num(s.paid_count)} pengajuan` }),
-      stat({ label: 'Ditolak', value: rp(s.rejected_amount), iconName: 'x', tone: 'danger', hint: `${num(s.rejected_count)} pengajuan` }),
+      stat({ label: 'Menunggu diproses', value: rp(s.pending_amount), iconName: 'clock', tone: 'warning', hint: `${num(s.pending_count)} pengajuan${state.period === 'all' ? '' : ` · ${periodLabel()}`}` }),
+      stat({ label: 'Sudah dibayar', value: rp(s.paid_amount), iconName: 'check', tone: 'success', hint: state.period === 'all' ? `${rp(s.paid_today)} hari ini · ${num(s.paid_count)} pengajuan` : `${num(s.paid_count)} pengajuan · ${periodLabel()}` }),
+      stat({ label: 'Ditolak', value: rp(s.rejected_amount), iconName: 'x', tone: 'danger', hint: `${num(s.rejected_count)} pengajuan${state.period === 'all' ? '' : ` · ${periodLabel()}`}` }),
     ].join('');
     const pending = state.status === 'pending';
     const rows = items.map((w) => `<tr data-id="${w.id}">
@@ -57,7 +89,7 @@ export default async function withdrawals(el) {
         : `<button class="sm" data-proc>${icon('play')} Proses</button>`}</td>
     </tr>`);
     $('#wPanel').innerHTML = panel({
-      title: 'Pengajuan penarikan', desc: `${num(total)} pengajuan${pending ? ' · terlama di atas' : ''} · diperbarui otomatis tiap 10 detik`,
+      title: 'Pengajuan penarikan', desc: `${num(total)} pengajuan · ${periodLabel()}${pending ? ' · terlama di atas' : ''} · diperbarui otomatis tiap 10 detik`,
       actions: tabs([['pending', 'Menunggu', s.pending_count], ['approved', 'Selesai'], ['rejected', 'Ditolak'], ['all', 'Semua']], state.status, 'data-wtab'),
       body: `<div class="toolbar"><label class="search">${icon('search')}<input id="wSearch" placeholder="Cari username atau nomor rekening..." value="${esc(state.q)}"></label></div>`
         + table(['Blaster', 'Jumlah', 'Tujuan pencairan', 'Diajukan', 'Status', ''], rows, pending ? 'Tidak ada pengajuan yang menunggu' : 'Tidak ada pengajuan', `m-rows ${pending ? 'm-wd-pending' : 'm-wd-done'}`)
@@ -154,8 +186,8 @@ export default async function withdrawals(el) {
 
   $('#wReload').addEventListener('click', () => load().then(() => toast('Data diperbarui')));
   $('#wExport').addEventListener('click', (e) => {
-    const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
-    download({ type: 'withdrawals', from: today, to: today }, e.currentTarget);
+    // Unduh sesuai periode yang dipilih (Semua = sejak awal sampai hari ini).
+    download({ type: 'withdrawals', from: state.from || '2020-01-01', to: state.to || wib() }, e.currentTarget);
   });
 
   await load();

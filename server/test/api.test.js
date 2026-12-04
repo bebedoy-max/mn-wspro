@@ -1032,3 +1032,22 @@ test('kejadian notifikasi: kampanye baru dijalankan & penarikan diproses', { ski
   assert.match(ev.events[0].body, /Rp49\.000 ke DANA/);
   await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'paused' }, T);
 });
+
+test('penarikan admin: filter periode (hari ini / rentang)', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const u = (await call('POST', '/api/auth/register', { username: 'periode1', password: 'rahasia1' })).body.user;
+  await pool.query(`insert into withdrawals (user_id, amount, method, account, status, created_at, processed_at) values
+    ($1, 11111, 'DANA', '1 a.n. A', 'approved', now(), now()),
+    ($1, 22222, 'DANA', '2 a.n. A', 'approved', now() - interval '3 days', now() - interval '3 days')`, [u.id]);
+  const wib = (n) => new Date(Date.now() + 7 * 3600_000 - n * 86400_000).toISOString().slice(0, 10);
+  const get = async (qs) => (await call('GET', `/api/admin/withdrawals?status=approved&q=periode1&${qs}`, null, T)).body;
+  assert.equal((await get('')).total, 2);
+  const today = await get(`from=${wib(0)}&to=${wib(0)}`);
+  assert.equal(today.total, 1);
+  assert.equal(Number(today.items[0].amount), 11111);
+  assert.equal((await get(`from=${wib(6)}&to=${wib(0)}`)).total, 2);
+  assert.equal((await get(`from=${wib(3)}&to=${wib(3)}`)).total, 1);
+  const all = Number((await get('')).summary.paid_amount);
+  const day = Number(today.summary.paid_amount);
+  assert.ok(all >= day + 22222);
+});

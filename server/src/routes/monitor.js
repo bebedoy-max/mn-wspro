@@ -245,6 +245,20 @@ monitorRouter.get('/withdrawals', wrap(async (req, res) => {
   const where = [];
   if (status && status !== 'all') { vals.push(status); where.push(`w.status = $${vals.length}`); }
   if (q) { vals.push(`%${q}%`); where.push(`(lower(u.username) like $${vals.length} or lower(w.account) like $${vals.length})`); }
+  // Periode (tanggal WIB, YYYY-MM-DD): menunggu = tanggal diajukan, selesai/ditolak = tanggal diproses.
+  const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+  const from = day(req.query.from);
+  const to = day(req.query.to);
+  const range = (col, list) => {
+    const out = [];
+    if (from) { list.push(from); out.push(`${col} >= ($${list.length}::date::timestamp at time zone 'Asia/Jakarta')`); }
+    if (to) { list.push(to); out.push(`${col} < (($${list.length}::date + 1)::timestamp at time zone 'Asia/Jakarta')`); }
+    return out.join(' and ') || 'true';
+  };
+  if (from || to) where.push(range("case when w.status = 'pending' then w.created_at else coalesce(w.processed_at, w.created_at) end", vals));
+  const sv = [];
+  const pendR = range('created_at', sv);
+  const doneR = range('coalesce(processed_at, created_at)', sv);
   const wh = where.length ? `where ${where.join(' and ')}` : '';
   const [list, count, summary] = await Promise.all([
     pool.query(`
@@ -260,14 +274,14 @@ monitorRouter.get('/withdrawals', wrap(async (req, res) => {
       limit ${PAGE_SIZE} offset ${(page - 1) * PAGE_SIZE}`, vals),
     pool.query(`select count(*) as n from withdrawals w join users u on u.id = w.user_id ${wh}`, vals),
     pool.query(`
-      select coalesce(sum(amount) filter (where status = 'pending'), 0)::numeric as pending_amount,
-        count(*) filter (where status = 'pending') as pending_count,
-        coalesce(sum(amount) filter (where status = 'approved'), 0)::numeric as paid_amount,
-        count(*) filter (where status = 'approved') as paid_count,
+      select coalesce(sum(amount) filter (where status = 'pending' and ${pendR}), 0)::numeric as pending_amount,
+        count(*) filter (where status = 'pending' and ${pendR}) as pending_count,
+        coalesce(sum(amount) filter (where status = 'approved' and ${doneR}), 0)::numeric as paid_amount,
+        count(*) filter (where status = 'approved' and ${doneR}) as paid_count,
         coalesce(sum(amount) filter (where status = 'approved' and processed_at >= ${DAY_START}), 0)::numeric as paid_today,
-        coalesce(sum(amount) filter (where status = 'rejected'), 0)::numeric as rejected_amount,
-        count(*) filter (where status = 'rejected') as rejected_count
-      from withdrawals`),
+        coalesce(sum(amount) filter (where status = 'rejected' and ${doneR}), 0)::numeric as rejected_amount,
+        count(*) filter (where status = 'rejected' and ${doneR}) as rejected_count
+      from withdrawals`, sv),
   ]);
   const me = req.user.id;
   const items = list.rows.map((r) => {
@@ -282,7 +296,7 @@ monitorRouter.get('/withdrawals', wrap(async (req, res) => {
     }
     return out;
   });
-  res.json({ items, total: count.rows[0].n, page, size: PAGE_SIZE, summary: summary.rows[0] });
+  res.json({ items, total: count.rows[0].n, page, size: PAGE_SIZE, summary: summary.rows[0], from, to });
 }));
 
 // Kurs USDT saat ini (untuk tampilan pengaturan admin).
