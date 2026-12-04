@@ -384,6 +384,51 @@ adminRouter.patch('/users/:id', requireSuperAdmin, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------- Rekap penarikan per admin (khusus super admin, seperti WS Pro web) ----------
+adminRouter.get('/withdrawals-recap', requireSuperAdmin, wrap(async (req, res) => {
+  const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+  const from = day(req.query.from);
+  const to = day(req.query.to);
+  const vals = [];
+  const where = [`w.status in ('approved', 'rejected')`, 'w.processed_at is not null'];
+  if (from) { vals.push(from); where.push(`w.processed_at >= ($${vals.length}::date::timestamp at time zone 'Asia/Jakarta')`); }
+  if (to) { vals.push(to); where.push(`w.processed_at < (($${vals.length}::date + 1)::timestamp at time zone 'Asia/Jakarta')`); }
+  const wh = where.join(' and ');
+  const { rows: admins } = await pool.query(`
+    select w.processed_by as admin_id, coalesce(a.username, '(tidak tercatat)') as admin_name, a.role as admin_role,
+      count(*) filter (where w.status = 'approved')::int as approved_count,
+      coalesce(sum(w.amount) filter (where w.status = 'approved'), 0)::numeric as approved_amount,
+      coalesce(sum(w.amount - coalesce(w.fee, 0)) filter (where w.status = 'approved'), 0)::numeric as approved_net,
+      coalesce(sum(w.usdt_amount) filter (where w.status = 'approved' and w.usdt_network is not null), 0)::numeric as approved_usdt,
+      count(*) filter (where w.status = 'rejected')::int as rejected_count,
+      coalesce(sum(w.amount) filter (where w.status = 'rejected'), 0)::numeric as rejected_amount,
+      max(w.processed_at) as last_at
+    from withdrawals w left join users a on a.id = w.processed_by
+    where ${wh} group by w.processed_by, a.username, a.role order by approved_amount desc, approved_count desc`, vals);
+  // Rincian terbaru per admin (maks 50).
+  const { rows: items } = await pool.query(`
+    select * from (
+      select w.id, w.processed_by as admin_id, w.processed_at, w.status, w.amount, w.fee, w.method, w.usdt_network, w.usdt_amount, w.note,
+        u.username as worker, row_number() over (partition by w.processed_by order by w.processed_at desc) as rn
+      from withdrawals w join users u on u.id = w.user_id where ${wh}) x
+    where rn <= 50 order by processed_at desc`, vals);
+  const byAdmin = new Map();
+  for (const it of items) {
+    const k = String(it.admin_id);
+    if (!byAdmin.has(k)) byAdmin.set(k, []);
+    byAdmin.get(k).push(it);
+  }
+  const sum = (k) => admins.reduce((a, r) => a + Number(r[k]), 0);
+  res.json({
+    from, to,
+    admins: admins.map((a) => ({ ...a, items: byAdmin.get(String(a.admin_id)) || [] })),
+    totals: {
+      approved_count: sum('approved_count'), approved_amount: sum('approved_amount'), approved_net: sum('approved_net'),
+      approved_usdt: sum('approved_usdt'), rejected_count: sum('rejected_count'), rejected_amount: sum('rejected_amount'),
+    },
+  });
+}));
+
 // ---------- Notifikasi ke aplikasi blaster (khusus super admin) ----------
 adminRouter.get('/push', requireSuperAdmin, wrap(async (_req, res) => {
   const { rows } = await pool.query(`

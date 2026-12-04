@@ -1,6 +1,6 @@
 // Manajemen penarikan: ringkasan, tab status, pencarian, salin jumlah/nomor, proses atau tolak.
 import {
-  $, ago, api, badge, confirmBox, copyBtn, download, esc, icon, isSuper, modal, modalHead, num, pageHead, pager, panel,
+  $, ago, api, badge, confirmBox, copyBtn, download, empty, esc, icon, isSuper, modal, modalHead, num, pageHead, pager, panel,
   promptBox, rp, stat, table, tabs, time, toast,
 } from '../lib.js';
 import { openUser } from './users.js';
@@ -51,10 +51,17 @@ export default async function withdrawals(el) {
   renderPeriod();
 
   async function load() {
-    const p = new URLSearchParams({ status: state.status, q: state.q, page: state.page });
+    const recap = state.status === 'recap';
+    const p = new URLSearchParams({ status: recap ? 'approved' : state.status, q: state.q, page: state.page });
     if (state.from) p.set('from', state.from);
     if (state.to) p.set('to', state.to);
-    state.data = await api('GET', `/admin/withdrawals?${p}`);
+    const rq = new URLSearchParams();
+    if (state.from) rq.set('from', state.from);
+    if (state.to) rq.set('to', state.to);
+    [state.data, state.recap] = await Promise.all([
+      api('GET', `/admin/withdrawals?${p}`),
+      recap ? api('GET', `/admin/withdrawals-recap?${rq}`) : null,
+    ]);
     render();
   }
 
@@ -88,9 +95,11 @@ export default async function withdrawals(el) {
         : w.claimed_by ? `<div class="row-btns"><span class="badge tone-info">Diproses ${esc(w.claimed_by_name || 'admin lain')}</span>${isSuper() ? '<button class="sm ghost" data-force>Lepas paksa</button>' : ''}</div>`
         : `<button class="sm" data-proc>${icon('play')} Proses</button>`}</td>
     </tr>`);
+    const TABS = [['pending', 'Menunggu', s.pending_count], ['approved', 'Selesai'], ['rejected', 'Ditolak'], ['all', 'Semua'], ...(isSuper() ? [['recap', 'Rekap admin']] : [])];
+    if (state.status === 'recap' && state.recap) { renderRecap(TABS); return; }
     $('#wPanel').innerHTML = panel({
       title: 'Pengajuan penarikan', desc: `${num(total)} pengajuan · ${periodLabel()}${pending ? ' · terlama di atas' : ''} · diperbarui otomatis tiap 10 detik`,
-      actions: tabs([['pending', 'Menunggu', s.pending_count], ['approved', 'Selesai'], ['rejected', 'Ditolak'], ['all', 'Semua']], state.status, 'data-wtab'),
+      actions: tabs(TABS, state.status, 'data-wtab'),
       body: `<div class="toolbar"><label class="search">${icon('search')}<input id="wSearch" placeholder="Cari username atau nomor rekening..." value="${esc(state.q)}"></label></div>`
         + table(['Blaster', 'Jumlah', 'Tujuan pencairan', 'Diajukan', 'Status', ''], rows, pending ? 'Tidak ada pengajuan yang menunggu' : 'Tidak ada pengajuan', `m-rows ${pending ? 'm-wd-pending' : 'm-wd-done'}`)
         + pager(page, size, total, 'data-wpage'),
@@ -103,7 +112,46 @@ export default async function withdrawals(el) {
     if (state.q) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
   }
 
+  // Rekap per admin (khusus super admin): berapa kali & berapa nominal yang diproses tiap admin.
+  const usdtTxt = (n) => `${Number(n || 0).toFixed(2)} USDT`;
+  function renderRecap(TABS) {
+    const r = state.recap;
+    const T = r.totals;
+    const rej = (c, a) => (c ? `${num(c)}x · ${rp(a)}` : '—');
+    const rows = r.admins.map((a) => {
+      const open = state.recapOpen === String(a.admin_id);
+      return `<tr><td><b>${esc(a.admin_name)}</b>${a.admin_role ? ` ${badge(a.admin_role)}` : ''}</td>
+        <td class="right">${num(a.approved_count)}x</td>
+        <td class="right"><b>${rp(a.approved_amount)}</b></td>
+        <td class="right">${rp(a.approved_net)}${Number(a.approved_usdt) ? `<span class="sub">${usdtTxt(a.approved_usdt)} via USDT</span>` : ''}</td>
+        <td class="right muted">${rej(a.rejected_count, a.rejected_amount)}</td>
+        <td>${a.last_at ? time(a.last_at) : '—'}</td>
+        <td class="right"><button class="ghost sm" data-recap="${a.admin_id}">${open ? 'Tutup' : 'Rincian'}</button></td></tr>
+        ${open ? `<tr class="recap-detail"><td colspan="7"><div class="recap-items">
+          <div class="ri ri-head"><span>Waktu</span><span>Blaster</span><span>Metode</span><span>Jumlah</span><span>Biaya</span><span>Status</span></div>
+          ${a.items.map((it) => `<div class="ri"><span class="ri-t">${time(it.processed_at)}</span><b>${esc(it.worker)}</b><span>${esc(it.method)}</span>
+            <span><b>${rp(it.amount)}</b>${it.usdt_network ? ` <small>${usdtTxt(it.usdt_amount)}</small>` : ''}</span>
+            <span class="muted${Number(it.fee) ? '' : ' ri-nofee'}">${Number(it.fee) ? `biaya ${rp(it.fee)}` : '—'}</span>
+            <span>${badge(it.status)}${it.note ? ` <small class="muted">${esc(it.note)}</small>` : ''}</span></div>`).join('')}
+          ${a.approved_count + a.rejected_count > a.items.length ? `<p class="hint">Menampilkan ${a.items.length} terbaru dari ${num(a.approved_count + a.rejected_count)}.</p>` : ''}</div></td></tr>` : ''}`;
+    });
+    $('#wPanel').innerHTML = panel({
+      title: 'Rekap penarikan per admin',
+      desc: `Jumlah & nominal penarikan yang diproses tiap admin · ${periodLabel()} (tanggal diproses, WIB) · hanya terlihat oleh super admin`,
+      actions: tabs(TABS, state.status, 'data-wtab'),
+      body: r.admins.length ? `<div class="recap-totals">
+          <div><span>Diproses</span><b>${num(T.approved_count)}x</b></div>
+          <div><span>Total diajukan</span><b>${rp(T.approved_amount)}</b></div>
+          <div><span>Total ditransfer</span><b>${rp(T.approved_net)}</b>${T.approved_usdt ? `<small>${usdtTxt(T.approved_usdt)} via USDT</small>` : ''}</div>
+          <div><span>Ditolak</span><b>${rej(T.rejected_count, T.rejected_amount)}</b></div></div>`
+        + table(['Admin', 'Diproses', 'Total diajukan', 'Total ditransfer', 'Ditolak', 'Terakhir diproses', ''], rows, '', 'recap-table')
+        : empty('Belum ada penarikan yang diproses', 'Tidak ada penarikan yang dibayar atau ditolak admin pada periode ini.'),
+    });
+  }
+
   el.addEventListener('click', async (e) => {
+    const rc = e.target.closest('[data-recap]');
+    if (rc) { state.recapOpen = state.recapOpen === rc.dataset.recap ? null : rc.dataset.recap; renderRecap([['pending', 'Menunggu', state.data.summary.pending_count], ['approved', 'Selesai'], ['rejected', 'Ditolak'], ['all', 'Semua'], ['recap', 'Rekap admin']]); return; }
     const t = e.target.closest('[data-wtab],[data-wpage],[data-proc],[data-force],[data-user]');
     if (!t) return;
     if (t.dataset.wtab) { state.status = t.dataset.wtab; state.page = 1; load(); return; }

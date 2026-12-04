@@ -1091,3 +1091,28 @@ test('pusat notifikasi: manual, terjadwal, data baru, jadwal harian', { skip }, 
   await call('PUT', '/api/admin/settings', { notif_data: true, notif_schedules: [] }, T);
   await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'paused' }, T);
 });
+
+test('rekap penarikan per admin: khusus super admin, per periode', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await call('POST', '/api/admin/users', { username: 'rekapadm', password: 'rahasia1', role: 'admin' }, T);
+  const A = (await call('POST', '/api/auth/login', { username: 'rekapadm', password: 'rahasia1' })).body.token;
+  assert.equal((await call('GET', '/api/admin/withdrawals-recap', null, A)).status, 403);
+  const adm = (await pool.query(`select id from users where username = 'rekapadm'`)).rows[0].id;
+  const w = (await call('POST', '/api/auth/register', { username: 'rekapw', password: 'rahasia1' })).body.user;
+  await pool.query(`insert into withdrawals (user_id, amount, fee, method, account, status, created_at, processed_at, processed_by) values
+    ($1, 50000, 1000, 'DANA', '1 a.n. A', 'approved', now(), now(), $2),
+    ($1, 30000, 1000, 'DANA', '1 a.n. A', 'approved', now(), now(), $2),
+    ($1, 20000, 0, 'BCA', '2 a.n. A', 'rejected', now(), now(), $2),
+    ($1, 40000, 1000, 'DANA', '1 a.n. A', 'approved', now() - interval '5 days', now() - interval '5 days', $2)`, [w.id, adm]);
+  const wib = (n) => new Date(Date.now() + 7 * 3600_000 - n * 86400_000).toISOString().slice(0, 10);
+  const today = (await call('GET', `/api/admin/withdrawals-recap?from=${wib(0)}&to=${wib(0)}`, null, T)).body;
+  const row = today.admins.find((a) => a.admin_name === 'rekapadm');
+  assert.equal(row.approved_count, 2);
+  assert.equal(Number(row.approved_amount), 80000);
+  assert.equal(Number(row.approved_net), 78000);
+  assert.equal(row.rejected_count, 1);
+  assert.equal(row.items.length, 3);
+  const all = (await call('GET', '/api/admin/withdrawals-recap', null, T)).body;
+  assert.equal(all.admins.find((a) => a.admin_name === 'rekapadm').approved_count, 3);
+  assert.ok(all.totals.approved_amount >= 120000);
+});
