@@ -1,0 +1,327 @@
+{
+ "doc": "Remove Restriction Guide",
+ "page_of": "Page {n} / {t}",
+ "part": "Part",
+ "cover_tag": "SPECIAL GUIDE",
+ "cover_h1": "Remove Restriction",
+ "cover_small": "Allow Restricted Settings",
+ "cover_p": "How to remove the restriction so <b>APRO BC Accessibility</b> can be turned on, for every phone brand: Samsung, Xiaomi / Redmi / POCO, OPPO, realme, vivo / iQOO, Infinix / Tecno / itel, Pixel and others.",
+ "who_h": "Who needs this?",
+ "who": [
+  "Phones with <b>Android 13 or newer</b> that installed APRO BC from an APK file (not the Play Store).",
+  "Signs: the APRO BC switch in the Accessibility menu is <b>grey / can't be tapped</b>, or you see <b>\"Restricted setting\"</b> / <b>\"App was denied access\"</b> / <b>\"Controlled by restricted setting\"</b>.",
+  "Android 12 and older <b>don't need</b> this step; just turn on Accessibility."
+ ],
+ "why_h": "Why is it restricted?",
+ "why": "It is an Android security feature for every app installed from an APK, not because APRO BC is dangerous. You only need to allow it <b>once</b>; no need to repeat it unless the app is uninstalled and installed again.",
+ "s1_h": "The 4-step formula (all brands)",
+ "s1_desc": "The order matters. The \"Allow\" menu usually only appears after the phone has refused once.",
+ "s1_steps": [
+  [
+   "Try to turn it on first",
+   "Open the Accessibility menu, tap <b>APRO BC</b>, then tap the switch. The phone will <b>refuse</b> (\"Restricted setting\"). Tap <b>OK / Close</b>. This is normal and required."
+  ],
+  [
+   "Open APRO BC App info",
+   "Easiest way: <b>long-press the APRO BC icon</b> on your home screen › <b>ⓘ App info</b>. Or in the APRO BC app: <b>Pengaturan (Settings) › Info aplikasi (App info)</b>."
+  ],
+  [
+   "Allow restricted settings",
+   "Tap <b>⋮</b> (three dots) in the top-right corner › <b>Allow restricted settings</b>. On Xiaomi it can be a <b>\"Remove restriction\"</b> banner at the very top. Confirm with your PIN / fingerprint."
+  ],
+  [
+   "Turn Accessibility on again",
+   "Go back to Accessibility › <b>APRO BC (otomatis kirim)</b> › turn on › <b>Allow</b>. Now the switch works. Done!"
+  ]
+ ],
+ "shortcut_h": "Shortcuts from the APRO BC app",
+ "shortcut": [
+  "Menu <b>WhatsApp › Izin HP › Aksesibilitas</b>, button <b>Aktifkan</b> = opens the Accessibility menu directly (steps 1 &amp; 4).",
+  "Menu <b>Pengaturan › Info aplikasi</b> = opens APRO BC App info directly (steps 2 &amp; 3)."
+ ],
+ "names_h": "Menu names look different?",
+ "names": "That's normal. Every brand and Android version uses different words. Look for something containing <b>restricted</b> or <b>restriction</b>:",
+ "chips": [
+  "Allow restricted settings",
+  "Remove restriction",
+  "Restricted setting",
+  "App info",
+  "Accessibility"
+ ],
+ "ver_h": "Check your Android version",
+ "ver": [
+  [
+   "Most phones",
+   [
+    "Settings",
+    "About phone",
+    "Android version"
+   ]
+  ],
+  [
+   "Samsung",
+   [
+    "Settings",
+    "About phone",
+    "Software information"
+   ]
+  ]
+ ],
+ "s2_h": "What does the \"Allow\" button look like?",
+ "s2_desc": "These are the 2 most common layouts. The pictures below are illustrations; colours and positions may differ slightly on your phone.",
+ "a_h": "A. Three-dot menu ⋮",
+ "a_brands": "Samsung, OPPO, realme, vivo, Infinix, Tecno, Pixel, etc.",
+ "a_steps": [
+  "Tap <b>⋮</b> in the top-right corner.",
+  "Choose <b>Allow restricted settings</b>.",
+  "Confirm with PIN / fingerprint."
+ ],
+ "b_h": "B. Banner at the top of the page",
+ "b_brands": "Xiaomi / Redmi / POCO (HyperOS)",
+ "b_steps": [
+  "Tap the <b>This app has been restricted</b> banner.",
+  "\"Remove restriction?\" appears.",
+  "Tap <b>Remove</b>."
+ ],
+ "mock": {
+  "app_info": "App info",
+  "allow": "Allow restricted settings",
+  "allow_q": "Allow restricted settings?",
+  "uninstall_all": "Uninstall for all users",
+  "version": "Version 1.9.1",
+  "notif": "Notifications",
+  "perms": "Permissions",
+  "storage": "Storage",
+  "confirm": "Confirm with PIN / pattern / fingerprint if asked",
+  "banner": "This app has been restricted",
+  "banner_link": "Remove restriction ›",
+  "uninstall": "Uninstall",
+  "force_stop": "Force stop",
+  "remove_q": "Remove restriction?",
+  "remove_tap": "Tap <u>Remove</u> / <u>Allow</u>"
+ },
+ "s3_h": "Real example on a Xiaomi phone (HyperOS)",
+ "s3_desc": "Screenshots from a real phone with English menus. The order is the same on other brands.",
+ "figs": [
+  [
+   "1",
+   "Grey switch, tap it once"
+  ],
+  [
+   "1",
+   "Refused first, tap Close"
+  ],
+  [
+   "3",
+   "App info › Remove restriction"
+  ],
+  [
+   "4",
+   "Turn on again, now it works"
+  ]
+ ],
+ "s4_h": "Steps for each phone brand",
+ "s4_cont": "(continued)",
+ "s4_desc": "First do step 1 (try to turn it on until it is refused), then follow the card for your phone brand.",
+ "b_open": "Open App info",
+ "b_allow": "Allow",
+ "b_enable": "Turn on Accessibility",
+ "brands": [
+  {
+   "info": [
+    "Settings",
+    "Apps",
+    "APRO BC"
+   ],
+   "where": "Tap <b>⋮</b> (three dots) in the top-right corner, choose <b>Allow restricted settings</b>, then enter your PIN / pattern / fingerprint.",
+   "a11y": [
+    "Settings",
+    "Accessibility",
+    "Installed apps",
+    "APRO BC (otomatis kirim)"
+   ],
+   "note": "If the Accessibility switch stays grey without a \"restricted setting\" message, check whether Google <b>Advanced Protection</b> is on, and turn it off.",
+   "os": "One UI 5 / 6 / 7 / 8 (Android 13+)",
+   "name": "Samsung",
+   "color": "#5aa3ff"
+  },
+  {
+   "info": [
+    "Settings",
+    "Apps",
+    "Manage apps",
+    "APRO BC"
+   ],
+   "where": "Two possibilities: a <b>banner at the very top</b> \"App restricted · Remove restriction?\" (tap it, then <b>Remove</b>), or <b>⋮</b> top-right &gt; <b>Allow restricted settings</b>. On some versions the button is at the <b>bottom</b> of the page (scroll down).",
+   "a11y": [
+    "Settings",
+    "Additional settings",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC"
+   ],
+   "note": "When turning on Accessibility, a risk warning with a <b>5–10 second countdown</b> appears. Wait until the <b>Allow / OK</b> button can be tapped. Also set <b>Autostart</b> = on and <b>Battery saver</b> = No restrictions.",
+   "name": "Xiaomi · Redmi · POCO",
+   "os": "MIUI 14 / HyperOS 1, 2, 3",
+   "color": "#ff8a3d"
+  },
+  {
+   "info": [
+    "Settings",
+    "Apps",
+    "App management",
+    "APRO BC"
+   ],
+   "where": "Tap <b>⋮</b> top-right, choose <b>Allow restricted settings</b>. On some versions the button is directly in the menu list (scroll down).",
+   "a11y": [
+    "Settings",
+    "Additional settings",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC"
+   ],
+   "note": "ColorOS 14 and newer: Accessibility may be directly under <b>Settings › Accessibility</b>. Set APRO BC <b>Battery usage</b> to \"Allow background activity\".",
+   "name": "OPPO",
+   "os": "ColorOS 13 / 14 / 15",
+   "color": "#3ddc97"
+  },
+  {
+   "info": [
+    "Settings",
+    "Apps",
+    "App management",
+    "APRO BC"
+   ],
+   "where": "Tap <b>⋮</b> top-right, choose <b>Allow restricted settings</b>, confirm.",
+   "a11y": [
+    "Settings",
+    "Additional settings",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC"
+   ],
+   "note": "Menus are similar to OPPO. Can't find it? Use the <b>Search</b> box at the top of Settings and type <b>accessibility</b>.",
+   "name": "realme",
+   "os": "realme UI 4 / 5 / 6",
+   "color": "#f2d33d"
+  },
+  {
+   "info": [
+    "Settings",
+    "Apps",
+    "App management",
+    "APRO BC"
+   ],
+   "where": "Tap <b>⋮</b> top-right, choose <b>Allow restricted settings</b>. The menu may also be called \"Installed apps\".",
+   "a11y": [
+    "Settings",
+    "Shortcuts &amp; accessibility",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC"
+   ],
+   "note": "vivo often <b>turns Accessibility off automatically</b>. Set <b>Battery › High background power consumption</b> = allow APRO BC, and lock APRO BC in recent apps (long-press › lock icon).",
+   "os": "Funtouch OS 13 / 14 / 15, OriginOS",
+   "name": "vivo · iQOO",
+   "color": "#4fb0ff"
+  },
+  {
+   "info": [
+    "Settings",
+    "Apps",
+    "See all apps",
+    "APRO BC"
+   ],
+   "where": "Tap <b>⋮</b> top-right, choose <b>Allow restricted settings</b>.",
+   "a11y": [
+    "Settings",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC"
+   ],
+   "note": "On some phones the three dots <b>don't appear</b>. Try: turn on Accessibility once until refused, close APRO BC from recent apps, then <b>long-press the APRO BC icon › App info</b>. The three dots usually appear.",
+   "os": "XOS / HiOS / itel OS (Android 13+)",
+   "name": "Infinix · Tecno · itel",
+   "color": "#c27bff"
+  },
+  {
+   "info": [
+    "Settings",
+    "Apps",
+    "See all apps",
+    "APRO BC"
+   ],
+   "where": "Tap <b>⋮</b> top-right, choose <b>Allow restricted settings</b>, confirm PIN / fingerprint.",
+   "a11y": [
+    "Settings",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC (otomatis kirim)"
+   ],
+   "note": "If your phone is in another language, look for the word for <b>restricted</b> in your language, or use the Search box in Settings.",
+   "name": "Google Pixel · Motorola · Nokia · ASUS · Sony · others",
+   "os": "Stock Android 13 / 14 / 15 / 16",
+   "color": "#9fe8dc"
+  }
+ ],
+ "s5_h": "Frequently asked questions",
+ "faq": [
+  [
+   "The three dots / \"Allow\" menu doesn't appear",
+   "Make sure step 1 was done (Accessibility was refused once). Then close APRO BC from recent apps, <b>long-press the APRO BC icon › App info</b>, check the top-right corner again and <b>scroll to the bottom</b>. Still nothing? Restart the phone and repeat."
+  ],
+  [
+   "Allowed, but the switch is still grey",
+   "Exit the Accessibility menu completely and open it again. Still grey: turn off Google <b>Advanced Protection</b> (if on), then repeat step 3."
+  ],
+  [
+   "Accessibility turns off by itself after a while",
+   "Usually because of battery saving. In APRO BC: <b>Pengaturan › Penghemat baterai</b> choose <b>Unrestricted</b>. Xiaomi: turn on <b>Autostart</b>. vivo/OPPO: allow background activity. Lock APRO BC in recent apps (lock icon)."
+  ],
+  [
+   "A countdown appears when turning it on",
+   "Normal on Xiaomi / HyperOS. Wait for the countdown to finish, then tap <b>Allow / OK</b>."
+  ],
+  [
+   "Play Protect warns when installing the APK",
+   "Tap <b>More details › Install anyway</b> (wording may differ slightly). Only install the APK from the official APRO BC admin link."
+  ],
+  [
+   "Banking apps (Livin, BCA, SeaBank, etc.) won't open",
+   "Banks refuse to open while another app's Accessibility is on. In APRO BC, WhatsApp menu, tap <b>Matikan</b> (Turn off) (or turn on <b>auto turn-off</b>), use the banking app, then turn Accessibility on again before START."
+  ],
+  [
+   "Do I need to repeat this after an APK update?",
+   "A normal update (without uninstalling) <b>doesn't</b> need it. If the app is uninstalled and installed again, repeat this guide from step 1."
+  ]
+ ],
+ "s6_h": "Quick answers (for admins)",
+ "s6_desc": "Short ready-to-copy texts to answer workers in chat.",
+ "quick": [
+  [
+   "All phones (formula)",
+   "1) Open Accessibility, tap APRO BC until refused, tap OK. 2) Long-press the APRO BC icon › App info. 3) Three dots top-right › Allow restricted settings (confirm PIN). 4) Back to Accessibility › APRO BC › turn on."
+  ],
+  [
+   "Samsung",
+   "Settings › Apps › APRO BC › three dots top-right › Allow restricted settings › PIN. Then Settings › Accessibility › Installed apps › APRO BC › turn on."
+  ],
+  [
+   "Xiaomi / Redmi / POCO",
+   "Settings › Apps › Manage apps › APRO BC › tap the \"Remove restriction\" banner at the top (or three dots › Allow restricted settings) › Remove. Then Settings › Additional settings › Accessibility › Downloaded apps › APRO BC › turn on, wait for the countdown, Allow."
+  ],
+  [
+   "OPPO / realme",
+   "Settings › Apps › App management › APRO BC › three dots › Allow restricted settings. Then Settings › Additional settings › Accessibility › Downloaded apps › APRO BC › turn on."
+  ],
+  [
+   "vivo / iQOO",
+   "Settings › Apps › App management › APRO BC › three dots › Allow restricted settings. Then Settings › Shortcuts & accessibility › Accessibility › Downloaded apps › APRO BC › turn on."
+  ],
+  [
+   "Infinix / Tecno / itel",
+   "Settings › Apps › See all apps › APRO BC › three dots › Allow restricted settings. No three dots? Long-press the APRO BC icon › App info and check again."
+  ]
+ ],
+ "source": "Based on Google's official \"Allow restricted settings\" help and public guides for each brand. Menu locations can change after a system update; if they differ, use the Search box in Settings with the word \"restricted\" or \"accessibility\"."
+}

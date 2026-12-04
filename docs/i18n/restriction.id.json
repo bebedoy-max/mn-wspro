@@ -1,0 +1,327 @@
+{
+ "doc": "Panduan Remove Restriction",
+ "page_of": "Halaman {n} / {t}",
+ "part": "Bagian",
+ "cover_tag": "PANDUAN KHUSUS",
+ "cover_h1": "Remove Restriction",
+ "cover_small": "Izinkan Setelan Terbatas",
+ "cover_p": "Cara membuka pembatasan agar <b>Aksesibilitas APRO BC</b> bisa dinyalakan, lengkap per merek HP: Samsung, Xiaomi / Redmi / POCO, OPPO, realme, vivo / iQOO, Infinix / Tecno / itel, Pixel dan lainnya.",
+ "who_h": "Siapa yang perlu?",
+ "who": [
+  "HP <b>Android 13 ke atas</b> yang memasang APRO BC dari file APK (bukan Play Store).",
+  "Tanda-tandanya: tombol APRO BC di menu Aksesibilitas <b>abu-abu / tidak bisa ditekan</b>, atau muncul pesan <b>\"Setelan terbatas\"</b> / <b>\"Aplikasi ditolak aksesnya\"</b> / <b>\"Controlled by restricted setting\"</b>.",
+  "Android 12 ke bawah <b>tidak perlu</b> langkah ini, langsung nyalakan Aksesibilitas."
+ ],
+ "why_h": "Kenapa dibatasi?",
+ "why": "Ini fitur keamanan Android untuk semua aplikasi yang dipasang dari APK, bukan karena APRO BC berbahaya. Cukup diizinkan <b>sekali</b>; setelah itu tidak perlu diulang, kecuali aplikasi dihapus lalu dipasang ulang.",
+ "s1_h": "Rumus 4 langkah (semua merek)",
+ "s1_desc": "Urutannya penting. Menu \"Izinkan\" biasanya baru muncul setelah HP pernah menolak sekali.",
+ "s1_steps": [
+  [
+   "Coba nyalakan dulu",
+   "Buka menu Aksesibilitas, tekan <b>APRO BC</b>, lalu tekan tombolnya. HP akan <b>menolak</b> (\"Setelan terbatas\"). Tekan <b>OK / Tutup</b>. Ini normal dan wajib."
+  ],
+  [
+   "Buka Info aplikasi APRO BC",
+   "Cara paling mudah: <b>tekan lama ikon APRO BC</b> di layar HP › <b>ⓘ Info aplikasi</b>. Atau di aplikasi APRO BC: <b>Pengaturan › Info aplikasi</b>."
+  ],
+  [
+   "Izinkan setelan terbatas",
+   "Tekan <b>⋮</b> (titik tiga) di pojok kanan atas › <b>Izinkan setelan terbatas</b>. Di Xiaomi bisa berupa banner <b>\"Hapus pembatasan\"</b> di paling atas. Konfirmasi PIN / sidik jari."
+  ],
+  [
+   "Nyalakan Aksesibilitas lagi",
+   "Kembali ke Aksesibilitas › <b>APRO BC (otomatis kirim)</b> › nyalakan › <b>Izinkan</b>. Sekarang tombolnya bisa ditekan. Selesai!"
+  ]
+ ],
+ "shortcut_h": "Jalan pintas dari aplikasi APRO BC",
+ "shortcut": [
+  "Menu <b>WhatsApp › Izin HP › Aksesibilitas</b> tombol <b>Aktifkan</b> = langsung membuka menu Aksesibilitas (langkah 1 &amp; 4).",
+  "Menu <b>Pengaturan › Info aplikasi</b> = langsung membuka Info aplikasi APRO BC (langkah 2 &amp; 3)."
+ ],
+ "names_h": "Nama menunya beda-beda?",
+ "names": "Wajar. Tiap merek dan versi Android memakai kata berbeda. Cari yang mengandung kata <b>terbatas</b>, <b>pembatasan</b>, atau <b>restricted</b>:",
+ "chips": [
+  "Izinkan setelan terbatas",
+  "Izinkan pengaturan terbatas",
+  "Hapus pembatasan",
+  "Allow restricted settings",
+  "Remove restriction"
+ ],
+ "ver_h": "Cek versi Android",
+ "ver": [
+  [
+   "Kebanyakan HP",
+   [
+    "Setelan",
+    "Tentang ponsel",
+    "Versi Android"
+   ]
+  ],
+  [
+   "Samsung",
+   [
+    "Pengaturan",
+    "Tentang ponsel",
+    "Informasi perangkat lunak"
+   ]
+  ]
+ ],
+ "s2_h": "Seperti apa tombol \"Izinkan\"-nya?",
+ "s2_desc": "Ada 2 tampilan yang paling sering. Gambar di bawah adalah ilustrasi; warna dan letak bisa sedikit beda di HP kamu.",
+ "a_h": "A. Menu titik tiga ⋮",
+ "a_brands": "Samsung, OPPO, realme, vivo, Infinix, Tecno, Pixel, dll.",
+ "a_steps": [
+  "Tekan <b>⋮</b> di pojok kanan atas.",
+  "Pilih <b>Izinkan setelan terbatas</b>.",
+  "Konfirmasi PIN / sidik jari."
+ ],
+ "b_h": "B. Banner di atas halaman",
+ "b_brands": "Xiaomi / Redmi / POCO (HyperOS)",
+ "b_steps": [
+  "Tekan banner <b>Aplikasi ini telah dibatasi</b>.",
+  "Muncul \"Hapus pembatasan?\".",
+  "Tekan <b>Hapus</b>."
+ ],
+ "mock": {
+  "app_info": "Info aplikasi",
+  "allow": "Izinkan setelan terbatas",
+  "allow_q": "Izinkan setelan terbatas?",
+  "uninstall_all": "Copot pemasangan untuk semua pengguna",
+  "version": "Versi 1.9.1",
+  "notif": "Notifikasi",
+  "perms": "Izin",
+  "storage": "Penyimpanan",
+  "confirm": "Konfirmasi dengan PIN / pola / sidik jari bila diminta",
+  "banner": "Aplikasi ini telah dibatasi",
+  "banner_link": "Hapus pembatasan ›",
+  "uninstall": "Copot",
+  "force_stop": "Paksa berhenti",
+  "remove_q": "Hapus pembatasan?",
+  "remove_tap": "Tekan <u>Hapus</u> / <u>Izinkan</u>"
+ },
+ "s3_h": "Contoh asli di HP Xiaomi (HyperOS)",
+ "s3_desc": "Tangkapan layar dari HP sungguhan, menu berbahasa Inggris. Urutannya sama untuk merek lain.",
+ "figs": [
+  [
+   "1",
+   "Tombol abu-abu, tekan sekali"
+  ],
+  [
+   "1",
+   "Ditolak dulu, tekan Close"
+  ],
+  [
+   "3",
+   "Info aplikasi › Remove restriction"
+  ],
+  [
+   "4",
+   "Nyalakan lagi, sekarang bisa"
+  ]
+ ],
+ "s4_h": "Langkah per merek HP",
+ "s4_cont": "(lanjutan)",
+ "s4_desc": "Lakukan dulu langkah 1 (coba nyalakan sampai ditolak), lalu ikuti kartu sesuai merek HP kamu.",
+ "b_open": "Buka Info aplikasi",
+ "b_allow": "Izinkan",
+ "b_enable": "Nyalakan Aksesibilitas",
+ "brands": [
+  {
+   "name": "Samsung",
+   "os": "One UI 5 / 6 / 7 / 8 (Android 13 ke atas)",
+   "color": "#5aa3ff",
+   "info": [
+    "Pengaturan",
+    "Aplikasi",
+    "APRO BC"
+   ],
+   "where": "Tekan <b>⋮</b> (titik tiga) di pojok kanan atas, pilih <b>Izinkan pengaturan terbatas</b>, lalu masukkan PIN / pola / sidik jari.",
+   "a11y": [
+    "Pengaturan",
+    "Aksesibilitas",
+    "Aplikasi terinstal",
+    "APRO BC (otomatis kirim)"
+   ],
+   "note": "Kalau tombol di Aksesibilitas tetap abu-abu tanpa pesan \"pengaturan terbatas\", cek apakah <b>Perlindungan Lanjutan Google</b> (Advanced Protection) menyala, lalu matikan."
+  },
+  {
+   "name": "Xiaomi · Redmi · POCO",
+   "os": "MIUI 14 / HyperOS 1, 2, 3",
+   "color": "#ff8a3d",
+   "info": [
+    "Setelan",
+    "Aplikasi",
+    "Kelola aplikasi",
+    "APRO BC"
+   ],
+   "where": "Ada 2 kemungkinan: <b>banner di paling atas</b> \"Aplikasi dibatasi · Hapus pembatasan?\" (tekan, lalu <b>Hapus</b>), atau <b>⋮</b> kanan atas &gt; <b>Izinkan setelan terbatas</b>. Di sebagian versi tombolnya ada di <b>bagian bawah</b> halaman (gulir ke bawah).",
+   "a11y": [
+    "Setelan",
+    "Setelan tambahan",
+    "Aksesibilitas",
+    "Aplikasi terunduh",
+    "APRO BC"
+   ],
+   "note": "Saat menyalakan Aksesibilitas muncul peringatan risiko dengan <b>hitung mundur 5–10 detik</b>. Tunggu sampai tombol <b>Izinkan / OK</b> bisa ditekan. Atur juga <b>Mulai otomatis</b> = nyala dan <b>Penghemat baterai</b> = Tanpa batasan."
+  },
+  {
+   "name": "OPPO",
+   "os": "ColorOS 13 / 14 / 15",
+   "color": "#3ddc97",
+   "info": [
+    "Pengaturan",
+    "Aplikasi",
+    "Manajemen aplikasi",
+    "APRO BC"
+   ],
+   "where": "Tekan <b>⋮</b> kanan atas, pilih <b>Izinkan pengaturan terbatas</b>. Di sebagian versi tombolnya langsung ada di daftar menu (gulir ke bawah).",
+   "a11y": [
+    "Pengaturan",
+    "Pengaturan tambahan",
+    "Aksesibilitas",
+    "Aplikasi yang diunduh",
+    "APRO BC"
+   ],
+   "note": "ColorOS 14 ke atas: menu Aksesibilitas bisa langsung di <b>Pengaturan › Aksesibilitas</b>. Atur <b>Penggunaan baterai</b> APRO BC ke \"Izinkan aktivitas latar belakang\"."
+  },
+  {
+   "name": "realme",
+   "os": "realme UI 4 / 5 / 6",
+   "color": "#f2d33d",
+   "info": [
+    "Pengaturan",
+    "Aplikasi",
+    "Manajemen aplikasi",
+    "APRO BC"
+   ],
+   "where": "Tekan <b>⋮</b> kanan atas, pilih <b>Izinkan pengaturan terbatas</b>, konfirmasi.",
+   "a11y": [
+    "Pengaturan",
+    "Pengaturan tambahan",
+    "Aksesibilitas",
+    "Aplikasi yang diunduh",
+    "APRO BC"
+   ],
+   "note": "Menunya mirip OPPO. Bila tidak ketemu, pakai kolom <b>Cari</b> di atas halaman Pengaturan, ketik <b>aksesibilitas</b>."
+  },
+  {
+   "name": "vivo · iQOO",
+   "os": "Funtouch OS 13 / 14 / 15, OriginOS",
+   "color": "#4fb0ff",
+   "info": [
+    "Pengaturan",
+    "Aplikasi",
+    "Manajemen aplikasi",
+    "APRO BC"
+   ],
+   "where": "Tekan <b>⋮</b> kanan atas, pilih <b>Izinkan pengaturan terbatas</b>. Nama menu bisa juga \"Aplikasi terinstal\".",
+   "a11y": [
+    "Pengaturan",
+    "Pintasan &amp; aksesibilitas",
+    "Aksesibilitas",
+    "Aplikasi terunduh",
+    "APRO BC"
+   ],
+   "note": "vivo sering <b>mematikan Aksesibilitas otomatis</b>. Atur <b>Baterai › Konsumsi daya latar belakang tinggi</b> = izinkan APRO BC, dan kunci APRO BC di daftar aplikasi terbaru (tekan lama › ikon gembok)."
+  },
+  {
+   "name": "Infinix · Tecno · itel",
+   "os": "XOS / HiOS / itel OS (Android 13 ke atas)",
+   "color": "#c27bff",
+   "info": [
+    "Pengaturan",
+    "Aplikasi",
+    "Lihat semua aplikasi",
+    "APRO BC"
+   ],
+   "where": "Tekan <b>⋮</b> kanan atas, pilih <b>Izinkan pengaturan terbatas</b>.",
+   "a11y": [
+    "Pengaturan",
+    "Aksesibilitas",
+    "Aplikasi yang diunduh",
+    "APRO BC"
+   ],
+   "note": "Di sebagian HP titik tiga <b>tidak muncul</b>. Coba: nyalakan Aksesibilitas sekali sampai ditolak, tutup APRO BC dari aplikasi terbaru, lalu <b>tekan lama ikon APRO BC › Info aplikasi</b>. Biasanya titik tiga muncul."
+  },
+  {
+   "name": "Google Pixel · Motorola · Nokia · ASUS · Sony · lainnya",
+   "os": "Android 13 / 14 / 15 / 16 bawaan",
+   "color": "#9fe8dc",
+   "info": [
+    "Setelan",
+    "Aplikasi",
+    "Lihat semua aplikasi",
+    "APRO BC"
+   ],
+   "where": "Tekan <b>⋮</b> kanan atas, pilih <b>Izinkan setelan terbatas</b>, konfirmasi PIN / sidik jari.",
+   "a11y": [
+    "Setelan",
+    "Aksesibilitas",
+    "Aplikasi terdownload",
+    "APRO BC (otomatis kirim)"
+   ],
+   "note": "Bahasa Inggris: <b>Allow restricted settings</b>. Kalau menu masih bahasa Inggris, cari kata <b>restricted</b>."
+  }
+ ],
+ "s5_h": "Masalah yang sering ditanyakan",
+ "faq": [
+  [
+   "Titik tiga / menu \"Izinkan\" tidak muncul",
+   "Pastikan langkah 1 sudah dilakukan (Aksesibilitas pernah ditolak). Lalu tutup APRO BC dari daftar aplikasi terbaru, <b>tekan lama ikon APRO BC › Info aplikasi</b>, cek lagi pojok kanan atas dan <b>gulir sampai bawah</b>. Masih tidak ada? Restart HP lalu ulangi."
+  ],
+  [
+   "Sudah diizinkan tapi tombol masih abu-abu",
+   "Keluar dari menu Aksesibilitas sepenuhnya, buka lagi. Bila tetap abu-abu: matikan dulu <b>Perlindungan Lanjutan / Advanced Protection</b> Google (bila menyala), lalu ulangi langkah 3."
+  ],
+  [
+   "Aksesibilitas mati sendiri setelah beberapa saat",
+   "Biasanya karena penghemat baterai. Di APRO BC: <b>Pengaturan › Penghemat baterai</b> pilih <b>Tanpa batasan</b>. Xiaomi: nyalakan <b>Mulai otomatis</b>. vivo/OPPO: izinkan aktivitas latar belakang. Kunci APRO BC di aplikasi terbaru (ikon gembok)."
+  ],
+  [
+   "Muncul hitung mundur saat menyalakan",
+   "Normal di Xiaomi / HyperOS. Tunggu hitungan selesai, lalu tekan <b>Izinkan / OK</b>."
+  ],
+  [
+   "Play Protect memperingatkan saat memasang APK",
+   "Tekan <b>Detail lainnya › Tetap instal</b> (tulisan bisa sedikit beda). Pasang hanya APK dari link resmi admin APRO BC."
+  ],
+  [
+   "Aplikasi bank (Livin, BCA, SeaBank, dll.) tidak mau dibuka",
+   "Bank menolak dibuka selama Aksesibilitas aplikasi lain menyala. Di APRO BC menu WhatsApp tekan <b>Matikan</b> (atau nyalakan <b>Matikan otomatis</b>), pakai aplikasi bank, lalu nyalakan Aksesibilitas lagi sebelum START."
+  ],
+  [
+   "Setelah update APK, apakah harus diulang?",
+   "Update biasa (tanpa hapus aplikasi) <b>tidak perlu</b>. Kalau aplikasi dihapus lalu dipasang ulang, ulangi panduan ini dari langkah 1."
+  ]
+ ],
+ "s6_h": "Jawaban cepat (untuk admin)",
+ "s6_desc": "Teks singkat siap salin untuk menjawab blaster di chat.",
+ "quick": [
+  [
+   "Semua HP (rumus)",
+   "1) Buka Aksesibilitas, tekan APRO BC sampai ditolak, tekan OK. 2) Tekan lama ikon APRO BC › Info aplikasi. 3) Titik tiga kanan atas › Izinkan setelan terbatas (konfirmasi PIN). 4) Kembali ke Aksesibilitas › APRO BC › nyalakan."
+  ],
+  [
+   "Samsung",
+   "Pengaturan › Aplikasi › APRO BC › titik tiga kanan atas › Izinkan pengaturan terbatas › PIN. Lalu Pengaturan › Aksesibilitas › Aplikasi terinstal › APRO BC › nyalakan."
+  ],
+  [
+   "Xiaomi / Redmi / POCO",
+   "Setelan › Aplikasi › Kelola aplikasi › APRO BC › tekan banner \"Hapus pembatasan\" di atas (atau titik tiga › Izinkan setelan terbatas) › Hapus. Lalu Setelan › Setelan tambahan › Aksesibilitas › Aplikasi terunduh › APRO BC › nyalakan, tunggu hitung mundur, Izinkan."
+  ],
+  [
+   "OPPO / realme",
+   "Pengaturan › Aplikasi › Manajemen aplikasi › APRO BC › titik tiga › Izinkan pengaturan terbatas. Lalu Pengaturan › Pengaturan tambahan › Aksesibilitas › Aplikasi yang diunduh › APRO BC › nyalakan."
+  ],
+  [
+   "vivo / iQOO",
+   "Pengaturan › Aplikasi › Manajemen aplikasi › APRO BC › titik tiga › Izinkan pengaturan terbatas. Lalu Pengaturan › Pintasan & aksesibilitas › Aksesibilitas › Aplikasi terunduh › APRO BC › nyalakan."
+  ],
+  [
+   "Infinix / Tecno / itel",
+   "Pengaturan › Aplikasi › Lihat semua aplikasi › APRO BC › titik tiga › Izinkan pengaturan terbatas. Titik tiga tidak ada? Tekan lama ikon APRO BC › Info aplikasi, cek lagi."
+  ]
+ ],
+ "source": "Disusun dari panduan resmi Google tentang \"Izinkan setelan terbatas\" dan panduan publik per merek. Letak menu bisa berubah setelah update sistem HP; bila beda, pakai kolom Cari di Setelan HP dengan kata \"terbatas\" atau \"aksesibilitas\"."
+}

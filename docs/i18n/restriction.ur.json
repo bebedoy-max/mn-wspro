@@ -1,0 +1,327 @@
+{
+ "doc": "Remove Restriction گائیڈ",
+ "page_of": "صفحہ {n} / {t}",
+ "part": "حصہ",
+ "cover_tag": "خصوصی گائیڈ",
+ "cover_h1": "Remove Restriction",
+ "cover_small": "Restricted settings کی اجازت",
+ "cover_p": "پابندی ہٹانے کا طریقہ تاکہ <b>APRO BC کی Accessibility</b> آن ہو سکے، ہر فون برانڈ کے لیے: Samsung، Xiaomi / Redmi / POCO، OPPO، realme، vivo / iQOO، Infinix / Tecno / itel، Pixel اور دیگر۔",
+ "who_h": "کسے یہ کرنا ہے؟",
+ "who": [
+  "<b>Android 13 یا نئے</b> فون جن میں APRO BC، APK فائل سے انسٹال کی گئی (Play Store سے نہیں)۔",
+  "علامات: Accessibility مینو میں APRO BC کا سوئچ <b>دھندلا / دبتا نہیں</b>، یا <b>\"Restricted setting\"</b> / <b>\"App was denied access\"</b> / <b>\"Controlled by restricted setting\"</b> نظر آتا ہے۔",
+  "Android 12 یا پرانے میں یہ مرحلہ <b>ضروری نہیں</b>؛ سیدھا Accessibility آن کریں۔"
+ ],
+ "why_h": "پابندی کیوں ہے؟",
+ "why": "یہ APK سے انسٹال ہر ایپ کے لیے Android کا حفاظتی فیچر ہے، APRO BC کے خطرناک ہونے کی وجہ سے نہیں۔ صرف <b>ایک بار</b> اجازت دیں؛ بعد میں دوبارہ ضرورت نہیں، جب تک ایپ ان انسٹال کر کے دوبارہ انسٹال نہ کریں۔",
+ "s1_h": "4 مراحل کا فارمولا (تمام برانڈز)",
+ "s1_desc": "ترتیب اہم ہے۔ \"Allow\" مینو عموماً فون کے ایک بار انکار کرنے کے بعد ہی نظر آتا ہے۔",
+ "s1_steps": [
+  [
+   "پہلے آن کرنے کی کوشش کریں",
+   "Accessibility مینو کھولیں، <b>APRO BC</b> دبائیں، پھر سوئچ دبائیں۔ فون <b>انکار کرے گا</b> (\"Restricted setting\")۔ <b>OK / Close</b> دبائیں۔ یہ معمول اور ضروری ہے۔"
+  ],
+  [
+   "APRO BC کی App info کھولیں",
+   "سب سے آسان: ہوم اسکرین پر <b>APRO BC آئیکن کو دیر تک دبائیں</b> › <b>ⓘ App info</b>۔ یا APRO BC ایپ میں: <b>Pengaturan › Info aplikasi</b>۔"
+  ],
+  [
+   "Allow restricted settings",
+   "اوپر دائیں کونے میں <b>⋮</b> (تین نقطے) › <b>Allow restricted settings</b> دبائیں۔ Xiaomi میں سب سے اوپر <b>\"Remove restriction\"</b> بینر ہو سکتا ہے۔ PIN / فنگر پرنٹ سے تصدیق کریں۔"
+  ],
+  [
+   "Accessibility دوبارہ آن کریں",
+   "Accessibility › <b>APRO BC (otomatis kirim)</b> پر واپس جائیں › آن کریں › <b>Allow</b>۔ اب سوئچ کام کرے گا۔ مکمل!"
+  ]
+ ],
+ "shortcut_h": "APRO BC ایپ سے شارٹ کٹ",
+ "shortcut": [
+  "مینو <b>WhatsApp › Izin HP › Aksesibilitas</b> کا <b>Aktifkan</b> بٹن = سیدھا Accessibility مینو کھولتا ہے (مراحل 1 اور 4)۔",
+  "مینو <b>Pengaturan › Info aplikasi</b> = سیدھا APRO BC کی App info کھولتا ہے (مراحل 2 اور 3)۔"
+ ],
+ "names_h": "مینو کے نام مختلف ہیں؟",
+ "names": "یہ معمول ہے۔ ہر برانڈ اور Android ورژن مختلف الفاظ استعمال کرتا ہے۔ <b>restricted</b> یا <b>restriction</b> والا آپشن تلاش کریں:",
+ "chips": [
+  "Allow restricted settings",
+  "Remove restriction",
+  "Restricted setting",
+  "App info",
+  "Accessibility"
+ ],
+ "ver_h": "Android ورژن دیکھیں",
+ "ver": [
+  [
+   "زیادہ تر فون",
+   [
+    "Settings",
+    "About phone",
+    "Android version"
+   ]
+  ],
+  [
+   "Samsung",
+   [
+    "Settings",
+    "About phone",
+    "Software information"
+   ]
+  ]
+ ],
+ "s2_h": "\"Allow\" بٹن کیسا نظر آتا ہے؟",
+ "s2_desc": "یہ 2 سب سے عام لے آؤٹ ہیں۔ نیچے کی تصاویر مثال ہیں؛ آپ کے فون میں رنگ اور جگہ تھوڑی مختلف ہو سکتی ہے۔",
+ "a_h": "A. تین نقطوں والا مینو ⋮",
+ "a_brands": "Samsung، OPPO، realme، vivo، Infinix، Tecno، Pixel وغیرہ",
+ "a_steps": [
+  "اوپر دائیں کونے میں <b>⋮</b> دبائیں۔",
+  "<b>Allow restricted settings</b> منتخب کریں۔",
+  "PIN / فنگر پرنٹ سے تصدیق کریں۔"
+ ],
+ "b_h": "B. صفحے کے اوپر بینر",
+ "b_brands": "Xiaomi / Redmi / POCO (HyperOS)",
+ "b_steps": [
+  "<b>This app has been restricted</b> بینر دبائیں۔",
+  "\"Remove restriction?\" ظاہر ہوگا۔",
+  "<b>Remove</b> دبائیں۔"
+ ],
+ "mock": {
+  "app_info": "App info",
+  "allow": "Allow restricted settings",
+  "allow_q": "Allow restricted settings?",
+  "uninstall_all": "Uninstall for all users",
+  "version": "Version 1.9.1",
+  "notif": "Notifications",
+  "perms": "Permissions",
+  "storage": "Storage",
+  "confirm": "Confirm with PIN / pattern / fingerprint if asked",
+  "banner": "This app has been restricted",
+  "banner_link": "Remove restriction ›",
+  "uninstall": "Uninstall",
+  "force_stop": "Force stop",
+  "remove_q": "Remove restriction?",
+  "remove_tap": "Tap <u>Remove</u> / <u>Allow</u>"
+ },
+ "s3_h": "Xiaomi فون (HyperOS) پر اصل مثال",
+ "s3_desc": "اصلی فون کے اسکرین شاٹس، انگریزی مینو۔ دوسرے برانڈز میں ترتیب یہی ہے۔",
+ "figs": [
+  [
+   "1",
+   "دھندلا سوئچ، ایک بار دبائیں"
+  ],
+  [
+   "1",
+   "پہلے انکار، Close دبائیں"
+  ],
+  [
+   "3",
+   "App info › Remove restriction"
+  ],
+  [
+   "4",
+   "دوبارہ آن کریں، اب کام کرے گا"
+  ]
+ ],
+ "s4_h": "ہر فون برانڈ کے مراحل",
+ "s4_cont": "(جاری)",
+ "s4_desc": "پہلے مرحلہ 1 کریں (انکار ہونے تک آن کرنے کی کوشش)، پھر اپنے فون برانڈ کا کارڈ دیکھیں۔",
+ "b_open": "App info کھولیں",
+ "b_allow": "اجازت دیں",
+ "b_enable": "Accessibility آن کریں",
+ "brands": [
+  {
+   "name": "Samsung",
+   "color": "#5aa3ff",
+   "os": "One UI 5 / 6 / 7 / 8 (Android 13+)",
+   "info": [
+    "Settings",
+    "Apps",
+    "APRO BC"
+   ],
+   "a11y": [
+    "Settings",
+    "Accessibility",
+    "Installed apps",
+    "APRO BC (otomatis kirim)"
+   ],
+   "where": "اوپر دائیں کونے میں <b>⋮</b> (تین نقطے) دبائیں، <b>Allow restricted settings</b> منتخب کریں، پھر PIN / پیٹرن / فنگر پرنٹ درج کریں۔",
+   "note": "اگر Accessibility سوئچ بغیر \"restricted setting\" پیغام کے دھندلا رہے تو دیکھیں کہ Google کی <b>Advanced Protection</b> آن تو نہیں، اور اسے بند کریں۔"
+  },
+  {
+   "name": "Xiaomi · Redmi · POCO",
+   "color": "#ff8a3d",
+   "os": "MIUI 14 / HyperOS 1, 2, 3",
+   "info": [
+    "Settings",
+    "Apps",
+    "Manage apps",
+    "APRO BC"
+   ],
+   "a11y": [
+    "Settings",
+    "Additional settings",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC"
+   ],
+   "where": "دو صورتیں: <b>سب سے اوپر بینر</b> \"App restricted · Remove restriction?\" (دبائیں، پھر <b>Remove</b>)، یا اوپر دائیں <b>⋮</b> &gt; <b>Allow restricted settings</b>۔ کچھ ورژنز میں بٹن صفحے کے <b>نیچے</b> ہوتا ہے (نیچے اسکرول کریں)۔",
+   "note": "Accessibility آن کرتے وقت <b>5–10 سیکنڈ کی الٹی گنتی</b> والی وارننگ آتی ہے۔ <b>Allow / OK</b> بٹن دبانے کے قابل ہونے تک انتظار کریں۔ ساتھ میں <b>Autostart</b> = آن اور <b>Battery saver</b> = No restrictions کریں۔"
+  },
+  {
+   "name": "OPPO",
+   "color": "#3ddc97",
+   "os": "ColorOS 13 / 14 / 15",
+   "info": [
+    "Settings",
+    "Apps",
+    "App management",
+    "APRO BC"
+   ],
+   "a11y": [
+    "Settings",
+    "Additional settings",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC"
+   ],
+   "where": "اوپر دائیں <b>⋮</b> دبائیں، <b>Allow restricted settings</b> منتخب کریں۔ کچھ ورژنز میں بٹن سیدھا مینو کی فہرست میں ہوتا ہے (نیچے اسکرول کریں)۔",
+   "note": "ColorOS 14 اور نئے: Accessibility سیدھا <b>Settings › Accessibility</b> میں ہو سکتی ہے۔ APRO BC کی <b>Battery usage</b> کو \"Allow background activity\" کریں۔"
+  },
+  {
+   "name": "realme",
+   "color": "#f2d33d",
+   "os": "realme UI 4 / 5 / 6",
+   "info": [
+    "Settings",
+    "Apps",
+    "App management",
+    "APRO BC"
+   ],
+   "a11y": [
+    "Settings",
+    "Additional settings",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC"
+   ],
+   "where": "اوپر دائیں <b>⋮</b> دبائیں، <b>Allow restricted settings</b> منتخب کریں، تصدیق کریں۔",
+   "note": "مینو OPPO جیسے ہیں۔ نہیں مل رہا؟ Settings میں اوپر <b>Search</b> باکس میں <b>accessibility</b> لکھیں۔"
+  },
+  {
+   "name": "vivo · iQOO",
+   "color": "#4fb0ff",
+   "os": "Funtouch OS 13 / 14 / 15, OriginOS",
+   "info": [
+    "Settings",
+    "Apps",
+    "App management",
+    "APRO BC"
+   ],
+   "a11y": [
+    "Settings",
+    "Shortcuts &amp; accessibility",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC"
+   ],
+   "where": "اوپر دائیں <b>⋮</b> دبائیں، <b>Allow restricted settings</b> منتخب کریں۔ مینو کا نام \"Installed apps\" بھی ہو سکتا ہے۔",
+   "note": "vivo اکثر <b>Accessibility خود بند</b> کر دیتا ہے۔ <b>Battery › High background power consumption</b> میں APRO BC کو اجازت دیں، اور recent apps میں APRO BC لاک کریں (دیر تک دبائیں › تالا آئیکن)۔"
+  },
+  {
+   "name": "Infinix · Tecno · itel",
+   "color": "#c27bff",
+   "os": "XOS / HiOS / itel OS (Android 13+)",
+   "info": [
+    "Settings",
+    "Apps",
+    "See all apps",
+    "APRO BC"
+   ],
+   "a11y": [
+    "Settings",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC"
+   ],
+   "where": "اوپر دائیں <b>⋮</b> دبائیں، <b>Allow restricted settings</b> منتخب کریں۔",
+   "note": "کچھ فونز میں تین نقطے <b>نظر نہیں آتے</b>۔ کوشش کریں: ایک بار انکار ہونے تک Accessibility آن کریں، recent apps سے APRO BC بند کریں، پھر <b>APRO BC آئیکن دیر تک دبائیں › App info</b>۔ عموماً تین نقطے نظر آ جاتے ہیں۔"
+  },
+  {
+   "name": "Google Pixel · Motorola · Nokia · ASUS · Sony · دیگر",
+   "color": "#9fe8dc",
+   "os": "Stock Android 13 / 14 / 15 / 16",
+   "info": [
+    "Settings",
+    "Apps",
+    "See all apps",
+    "APRO BC"
+   ],
+   "a11y": [
+    "Settings",
+    "Accessibility",
+    "Downloaded apps",
+    "APRO BC (otomatis kirim)"
+   ],
+   "where": "اوپر دائیں <b>⋮</b> دبائیں، <b>Allow restricted settings</b> منتخب کریں، PIN / فنگر پرنٹ سے تصدیق کریں۔",
+   "note": "اگر فون اردو میں ہے تو \"محدود ترتیبات کی اجازت دیں\" جیسا آپشن تلاش کریں، یا Settings کا Search باکس استعمال کریں۔"
+  }
+ ],
+ "s5_h": "اکثر پوچھے جانے والے سوالات",
+ "faq": [
+  [
+   "تین نقطے / \"Allow\" مینو نظر نہیں آتا",
+   "یقینی بنائیں کہ مرحلہ 1 ہو گیا (Accessibility نے ایک بار انکار کیا)۔ پھر recent apps سے APRO BC بند کریں، <b>APRO BC آئیکن دیر تک دبائیں › App info</b>، اوپر دائیں کونا دوبارہ دیکھیں اور <b>نیچے تک اسکرول کریں</b>۔ پھر بھی نہیں؟ فون ری اسٹارٹ کر کے دوبارہ کریں۔"
+  ],
+  [
+   "اجازت دے دی، مگر سوئچ ابھی بھی دھندلا ہے",
+   "Accessibility مینو سے مکمل باہر نکلیں اور دوبارہ کھولیں۔ اب بھی دھندلا: Google کی <b>Advanced Protection</b> بند کریں (اگر آن ہے)، پھر مرحلہ 3 دہرائیں۔"
+  ],
+  [
+   "Accessibility کچھ دیر بعد خود بند ہو جاتی ہے",
+   "عموماً بیٹری سیور کی وجہ سے۔ APRO BC میں: <b>Pengaturan › Penghemat baterai</b> میں <b>Unrestricted</b> منتخب کریں۔ Xiaomi: <b>Autostart</b> آن کریں۔ vivo/OPPO: بیک گراؤنڈ سرگرمی کی اجازت دیں۔ recent apps میں APRO BC لاک کریں۔"
+  ],
+  [
+   "آن کرتے وقت الٹی گنتی آتی ہے",
+   "Xiaomi / HyperOS پر معمول ہے۔ گنتی ختم ہونے تک انتظار کریں، پھر <b>Allow / OK</b> دبائیں۔"
+  ],
+  [
+   "APK انسٹال کرتے وقت Play Protect وارننگ دیتا ہے",
+   "<b>More details › Install anyway</b> دبائیں (الفاظ تھوڑے مختلف ہو سکتے ہیں)۔ APK صرف APRO BC ایڈمن کے سرکاری لنک سے انسٹال کریں۔"
+  ],
+  [
+   "بینک ایپس (Livin، BCA، SeaBank وغیرہ) نہیں کھلتیں",
+   "کسی دوسری ایپ کی Accessibility آن ہو تو بینک ایپس نہیں کھلتیں۔ APRO BC کے WhatsApp مینو میں <b>Matikan</b> (بند کریں) دبائیں (یا <b>خودکار بند</b> آن کریں)، بینک ایپ استعمال کریں، پھر START سے پہلے Accessibility آن کریں۔"
+  ],
+  [
+   "APK اپ ڈیٹ کے بعد کیا دوبارہ کرنا ہوگا؟",
+   "عام اپ ڈیٹ (ان انسٹال کیے بغیر) میں <b>ضرورت نہیں</b>۔ اگر ایپ ان انسٹال کر کے دوبارہ انسٹال کی تو یہ گائیڈ مرحلہ 1 سے دہرائیں۔"
+  ]
+ ],
+ "s6_h": "فوری جوابات (ایڈمن کے لیے)",
+ "s6_desc": "چیٹ میں ورکرز کو جواب دینے کے لیے کاپی کرنے کے قابل مختصر متن۔",
+ "quick": [
+  [
+   "تمام فون (فارمولا)",
+   "1) Accessibility کھولیں، انکار ہونے تک APRO BC دبائیں، OK دبائیں۔ 2) APRO BC آئیکن دیر تک دبائیں › App info۔ 3) اوپر دائیں تین نقطے › Allow restricted settings (PIN تصدیق)۔ 4) Accessibility › APRO BC پر واپس جا کر آن کریں۔"
+  ],
+  [
+   "Samsung",
+   "Settings › Apps › APRO BC › اوپر دائیں تین نقطے › Allow restricted settings › PIN۔ پھر Settings › Accessibility › Installed apps › APRO BC › آن کریں۔"
+  ],
+  [
+   "Xiaomi / Redmi / POCO",
+   "Settings › Apps › Manage apps › APRO BC › اوپر \"Remove restriction\" بینر دبائیں (یا تین نقطے › Allow restricted settings) › Remove۔ پھر Settings › Additional settings › Accessibility › Downloaded apps › APRO BC › آن کریں، گنتی ختم ہونے دیں، Allow۔"
+  ],
+  [
+   "OPPO / realme",
+   "Settings › Apps › App management › APRO BC › تین نقطے › Allow restricted settings۔ پھر Settings › Additional settings › Accessibility › Downloaded apps › APRO BC › آن کریں۔"
+  ],
+  [
+   "vivo / iQOO",
+   "Settings › Apps › App management › APRO BC › تین نقطے › Allow restricted settings۔ پھر Settings › Shortcuts & accessibility › Accessibility › Downloaded apps › APRO BC › آن کریں۔"
+  ],
+  [
+   "Infinix / Tecno / itel",
+   "Settings › Apps › See all apps › APRO BC › تین نقطے › Allow restricted settings۔ تین نقطے نہیں؟ APRO BC آئیکن دیر تک دبائیں › App info، دوبارہ دیکھیں۔"
+  ]
+ ],
+ "source": "Google کی سرکاری \"Allow restricted settings\" مدد اور ہر برانڈ کی عوامی گائیڈز پر مبنی۔ سسٹم اپ ڈیٹ کے بعد مینو کی جگہ بدل سکتی ہے؛ مختلف ہو تو Settings کے Search باکس میں \"restricted\" یا \"accessibility\" لکھیں۔"
+}
