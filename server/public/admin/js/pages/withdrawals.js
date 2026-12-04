@@ -13,20 +13,20 @@ const explorer = (w) => {
 };
 
 export default async function withdrawals(el) {
-  const state = { status: 'pending', q: '', page: 1, data: null, period: 'all', from: '', to: '' };
+  const state = { status: 'pending', q: '', page: 1, data: null, period: 'today', from: '', to: '' };
   // Tanggal WIB (YYYY-MM-DD), n hari ke belakang.
   const wib = (n = 0) => new Date(Date.now() + 7 * 3600_000 - n * 86400_000).toISOString().slice(0, 10);
-  const PERIODS = [['all', 'Semua'], ['today', 'Hari ini'], ['yesterday', 'Kemarin'], ['7', '7 hari'], ['30', '30 hari'], ['custom', 'Custom']];
+  const PERIODS = [['today', 'Hari ini'], ['yesterday', 'Kemarin'], ['7', '7 hari'], ['30', '30 hari'], ['custom', 'Custom']];
   const setPeriod = (k) => {
     state.period = k;
-    if (k === 'all') { state.from = ''; state.to = ''; }
-    else if (k === 'today') { state.from = wib(); state.to = wib(); }
+    if (k === 'today') { state.from = wib(); state.to = wib(); }
     else if (k === 'yesterday') { state.from = wib(1); state.to = wib(1); }
     else if (k === '7' || k === '30') { state.from = wib(Number(k) - 1); state.to = wib(); }
     else { state.from = state.from || wib(6); state.to = state.to || wib(); }
   };
-  const periodLabel = () => (state.period === 'all' ? 'semua waktu'
+  const periodLabel = () => (state.period === 'today' ? 'hari ini' : state.period === 'yesterday' ? 'kemarin'
     : state.from === state.to ? state.from : `${state.from} s/d ${state.to}`);
+  setPeriod('today');
   let searchTimer = null;
 
   el.innerHTML = pageHead('Manajemen Penarikan', 'Tinjau dan proses pengajuan pencairan saldo blaster.', `
@@ -68,9 +68,9 @@ export default async function withdrawals(el) {
   function render() {
     const { items, total, page, size, summary: s } = state.data;
     $('#wStats').innerHTML = [
-      stat({ label: 'Menunggu diproses', value: rp(s.pending_amount), iconName: 'clock', tone: 'warning', hint: `${num(s.pending_count)} pengajuan${state.period === 'all' ? '' : ` · ${periodLabel()}`}` }),
-      stat({ label: 'Sudah dibayar', value: rp(s.paid_amount), iconName: 'check', tone: 'success', hint: state.period === 'all' ? `${rp(s.paid_today)} hari ini · ${num(s.paid_count)} pengajuan` : `${num(s.paid_count)} pengajuan · ${periodLabel()}` }),
-      stat({ label: 'Ditolak', value: rp(s.rejected_amount), iconName: 'x', tone: 'danger', hint: `${num(s.rejected_count)} pengajuan${state.period === 'all' ? '' : ` · ${periodLabel()}`}` }),
+      stat({ label: 'Menunggu diproses', value: rp(s.pending_amount), iconName: 'clock', tone: 'warning', hint: `${num(s.pending_count)} pengajuan · semua tanggal` }),
+      stat({ label: 'Sudah dibayar', value: rp(s.paid_amount), iconName: 'check', tone: 'success', hint: `${num(s.paid_count)} pengajuan · ${periodLabel()}` }),
+      stat({ label: 'Ditolak', value: rp(s.rejected_amount), iconName: 'x', tone: 'danger', hint: `${num(s.rejected_count)} pengajuan · ${periodLabel()}` }),
     ].join('');
     const pending = state.status === 'pending';
     const rows = items.map((w) => `<tr data-id="${w.id}">
@@ -98,7 +98,7 @@ export default async function withdrawals(el) {
     const TABS = [['pending', 'Menunggu', s.pending_count], ['approved', 'Selesai'], ['rejected', 'Ditolak'], ['all', 'Semua'], ...(isSuper() ? [['recap', 'Rekap admin']] : [])];
     if (state.status === 'recap' && state.recap) { renderRecap(TABS); return; }
     $('#wPanel').innerHTML = panel({
-      title: 'Pengajuan penarikan', desc: `${num(total)} pengajuan · ${periodLabel()}${pending ? ' · terlama di atas' : ''} · diperbarui otomatis tiap 10 detik`,
+      title: 'Pengajuan penarikan', desc: `${num(total)} pengajuan · ${pending ? 'semua tanggal · terlama di atas' : periodLabel()} · diperbarui otomatis tiap 10 detik`,
       actions: tabs(TABS, state.status, 'data-wtab'),
       body: `<div class="toolbar"><label class="search">${icon('search')}<input id="wSearch" placeholder="Cari username atau nomor rekening..." value="${esc(state.q)}"></label></div>`
         + table(['Blaster', 'Jumlah', 'Tujuan pencairan', 'Diajukan', 'Status', ''], rows, pending ? 'Tidak ada pengajuan yang menunggu' : 'Tidak ada pengajuan', `m-rows ${pending ? 'm-wd-pending' : 'm-wd-done'}`)
@@ -234,8 +234,8 @@ export default async function withdrawals(el) {
 
   $('#wReload').addEventListener('click', () => load().then(() => toast('Data diperbarui')));
   $('#wExport').addEventListener('click', (e) => {
-    // Unduh sesuai periode yang dipilih (Semua = sejak awal sampai hari ini).
-    download({ type: 'withdrawals', from: state.from || '2020-01-01', to: state.to || wib() }, e.currentTarget);
+    // Unduh sesuai periode yang dipilih.
+    download({ type: 'withdrawals', from: state.from, to: state.to }, e.currentTarget);
   });
 
   await load();

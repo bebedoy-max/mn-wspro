@@ -245,7 +245,7 @@ monitorRouter.get('/withdrawals', wrap(async (req, res) => {
   const where = [];
   if (status && status !== 'all') { vals.push(status); where.push(`w.status = $${vals.length}`); }
   if (q) { vals.push(`%${q}%`); where.push(`(lower(u.username) like $${vals.length} or lower(w.account) like $${vals.length})`); }
-  // Periode (tanggal WIB, YYYY-MM-DD): menunggu = tanggal diajukan, selesai/ditolak = tanggal diproses.
+  // Periode (tanggal WIB, YYYY-MM-DD) untuk selesai/ditolak = tanggal diproses.
   const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
   const from = day(req.query.from);
   const to = day(req.query.to);
@@ -255,9 +255,10 @@ monitorRouter.get('/withdrawals', wrap(async (req, res) => {
     if (to) { list.push(to); out.push(`${col} < (($${list.length}::date + 1)::timestamp at time zone 'Asia/Jakarta')`); }
     return out.join(' and ') || 'true';
   };
-  if (from || to) where.push(range("case when w.status = 'pending' then w.created_at else coalesce(w.processed_at, w.created_at) end", vals));
+  // Pengajuan yang masih menunggu selalu tampil semua (agar yang dari hari sebelumnya tidak terlewat).
+  if (from || to) where.push(`(w.status = 'pending' or ${range('coalesce(w.processed_at, w.created_at)', vals)})`);
   const sv = [];
-  const pendR = range('created_at', sv);
+  const pendR = 'true';
   const doneR = range('coalesce(processed_at, created_at)', sv);
   const wh = where.length ? `where ${where.join(' and ')}` : '';
   const [list, count, summary] = await Promise.all([
