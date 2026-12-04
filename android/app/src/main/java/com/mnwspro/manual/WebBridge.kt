@@ -9,6 +9,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.webkit.JavascriptInterface
 import androidx.fragment.app.FragmentActivity
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -140,6 +141,21 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
     fun share(text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         open(Intent.createChooser(send, "Bagikan kode referal"))
+    }
+
+    // ---------- Bahasa & notifikasi bersuara ----------
+
+    /** Bahasa aplikasi dari halaman (en, id, zh, hi, ur): teks notifikasi & status blast. */
+    @JavascriptInterface
+    fun setLanguage(lang: String) {
+        if (lang in setOf("en", "id", "zh", "hi", "ur")) prefs.lang = lang
+    }
+
+    /** Cek penarikan diproses / kampanye baru sekarang (dipanggil halaman tiap ~30 detik). */
+    @JavascriptInterface
+    fun checkEvents() {
+        val ctx = activity.applicationContext
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { Events.check(ctx) }
     }
 
     // ---------- Sidik jari (verifikasi penarikan / ganti sandi / ganti Telegram) ----------

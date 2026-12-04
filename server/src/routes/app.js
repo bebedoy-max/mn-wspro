@@ -9,6 +9,7 @@ import {
 } from '../auth.js';
 import { effectiveSpeed, getSettings, publicSettings, SPEEDS, speedOf } from '../settings.js';
 import { deleteAccount, listAccounts, listProviders, MAX_ACCOUNTS, saveAccount } from '../payout.js';
+import { eventsFor } from '../events.js';
 import { enrollBioKey, finishChallenge, requireVerified, sendOtp, startChallenge } from '../verify.js';
 import { latestRelease, publicRelease } from '../releases.js';
 import {
@@ -243,6 +244,11 @@ appRouter.get('/withdrawals/quote', wrap(async (req, res) => {
 appRouter.post('/me/blast-start', wrap(async (req, res) => {
   await resetAutoSlow(req.user.id);
   res.json({ ok: true });
+}));
+
+// Notifikasi bersuara di APK: penarikan diproses & kampanye baru (dicek berkala oleh aplikasi).
+appRouter.get('/events', wrap(async (req, res) => {
+  res.json(await eventsFor(req.user.id, req.query.since, String(req.query.lang || '')));
 }));
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {

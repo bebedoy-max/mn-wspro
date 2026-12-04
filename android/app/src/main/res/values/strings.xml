@@ -64,6 +64,7 @@
     <string name="wd_submit">Ajukan</string>
     <string name="wd_sent">Penarikan diajukan. Admin akan memproses.</string>
     <string name="update_channel">Update aplikasi</string>
+    <string name="events_channel">Penarikan &amp; kampanye baru</string>
     <string name="update_notif_title">Update APRO BC tersedia</string>
     <string name="update_notif_text">Versi %1$s siap dipasang. Ketuk untuk update.</string>
     <string name="update_now">Update sekarang</string>

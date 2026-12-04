@@ -22,6 +22,8 @@ val releaseKeystore: File? = System.getenv("MNW_KEYSTORE_B64")?.takeIf { it.isNo
 
 android {
     namespace = "com.mnwspro.manual"
+    // Terjemahan hanya untuk teks yang tampil di luar halaman (Setelan HP & notifikasi).
+    lint { disable += "MissingTranslation" }
     compileSdk = 35
 
     defaultConfig {
@@ -29,7 +31,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "1.9.1"
+        versionName = "1.10.0"
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"$serverUrl\"")
     }
 

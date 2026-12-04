@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teks yang tampil di luar halaman aplikasi (Setelan HP, notifikasi), mengikuti bahasa HP. -->
+<resources>
+    <string name="a11y_label">APRO BC (auto send)</string>
+    <string name="a11y_desc">Used to open WhatsApp chats, press the Send button and read the ticks of messages sent by this app. It does not read other chats and does not store screen content.</string>
+    <string name="events_channel">Withdrawals &amp; new campaigns</string>
+    <string name="update_channel">App updates</string>
+    <string name="update_notif_title">APRO BC update available</string>
+    <string name="update_notif_text">Version %1$s is ready to install. Tap to update.</string>
+    <string name="update_now">Update now</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teks yang tampil di luar halaman aplikasi (Setelan HP, notifikasi), mengikuti bahasa HP. -->
+<resources>
+    <string name="a11y_label">APRO BC（自动发送）</string>
+    <string name="a11y_desc">用于打开 WhatsApp 聊天、点击发送按钮并读取本应用所发消息的对勾。不会读取其他聊天，也不会保存屏幕内容。</string>
+    <string name="events_channel">提现与新活动</string>
+    <string name="update_channel">应用更新</string>
+    <string name="update_notif_title">APRO BC 有新版本</string>
+    <string name="update_notif_text">版本 %1$s 可以安装了，点击更新。</string>
+    <string name="update_now">立即更新</string>
+</resources>

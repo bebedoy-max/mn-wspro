@@ -46,4 +46,6 @@ export const bridge = {
   bioSign: (nonce, title) => bioCall('bioSign', nonce, title),
   bioEnroll: (nonce, title) => bioCall('bioEnroll', nonce, title),
   bioReset: () => call('bioReset'),
+  /** Notifikasi bersuara: cek penarikan diproses / kampanye baru (APK 1.10+). */
+  checkEvents: () => call('checkEvents'),
 };

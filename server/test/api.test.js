@@ -1005,3 +1005,30 @@ test('tanpa centang ikut dicek ulang dan bisa naik ke centang 1 (dapat reward)',
   assert.equal(Number(r.rewarded), 700);
   await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'paused' }, T);
 });
+
+test('kejadian notifikasi: kampanye baru dijalankan & penarikan diproses', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const reg = (await call('POST', '/api/auth/register', { username: 'notif1', password: 'rahasia1' })).body;
+  const tok = reg.token;
+  const first = (await call('GET', '/api/events', null, tok)).body;
+  assert.deepEqual(first.events, []);
+  const since = first.now;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'Notif baru', message: 'Halo', targets: '081299900001' }, T)).body.campaign;
+  await new Promise((r) => setTimeout(r, 20));
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  let ev = (await call('GET', `/api/events?since=${encodeURIComponent(since)}&lang=zh`, null, tok)).body;
+  assert.equal(ev.events.length, 1);
+  assert.equal(ev.events[0].type, 'campaign');
+  assert.match(ev.events[0].title, /新活动/);
+  // Dari titik berikutnya: tidak berulang.
+  assert.deepEqual((await call('GET', `/api/events?since=${encodeURIComponent(ev.now)}`, null, tok)).body.events, []);
+  // Penarikan disetujui.
+  const since2 = ev.now;
+  await pool.query(`insert into withdrawals (user_id, amount, method, account, fee, status, processed_at)
+    values ($1, 50000, 'DANA', '0812 a.n. X', 1000, 'approved', now())`, [reg.user.id]);
+  ev = (await call('GET', `/api/events?since=${encodeURIComponent(since2)}&lang=id`, null, tok)).body;
+  assert.equal(ev.events[0].type, 'withdraw');
+  assert.match(ev.events[0].body, /Rp49\.000 ke DANA/);
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'paused' }, T);
+});

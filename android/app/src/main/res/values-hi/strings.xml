@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teks yang tampil di luar halaman aplikasi (Setelan HP, notifikasi), mengikuti bahasa HP. -->
+<resources>
+    <string name="a11y_label">APRO BC (ऑटो भेजें)</string>
+    <string name="a11y_desc">WhatsApp चैट खोलने, Send बटन दबाने और इस ऐप से भेजे मैसेज के टिक पढ़ने के लिए। दूसरी चैट नहीं पढ़ता और स्क्रीन की जानकारी सेव नहीं करता।</string>
+    <string name="events_channel">निकासी और नए कैंपेन</string>
+    <string name="update_channel">ऐप अपडेट</string>
+    <string name="update_notif_title">APRO BC अपडेट उपलब्ध</string>
+    <string name="update_notif_text">वर्ज़न %1$s इंस्टॉल के लिए तैयार। अपडेट के लिए दबाएँ।</string>
+    <string name="update_now">अभी अपडेट करें</string>
+</resources>

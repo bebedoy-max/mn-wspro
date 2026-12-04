@@ -62,6 +62,9 @@ data class Me(
     val appRelease: AppRelease?,
 )
 
+data class AppEvent(val id: String, val title: String, val body: String)
+data class EventsResult(val now: String, val events: List<AppEvent>)
+
 /** APK terbaru yang diunggah admin. */
 data class AppRelease(
     val versionCode: Int,
@@ -181,6 +184,20 @@ class Api(private val prefs: Prefs) {
     )
 
     /** Versi APK terbaru (tanpa login) untuk pemeriksa latar belakang. */
+    /** Kejadian baru untuk notifikasi (penarikan diproses, kampanye baru) sejak [since]. */
+    suspend fun events(since: String?, lang: String): EventsResult {
+        val q = buildString {
+            append("/events?lang=").append(java.net.URLEncoder.encode(lang, "UTF-8"))
+            if (!since.isNullOrBlank()) append("&since=").append(java.net.URLEncoder.encode(since, "UTF-8"))
+        }
+        val r = request("GET", q)
+        val arr = r.optJSONArray("events")
+        val list = (0 until (arr?.length() ?: 0)).map { i ->
+            arr!!.getJSONObject(i).let { AppEvent(it.optString("id"), it.optString("title"), it.optString("body")) }
+        }
+        return EventsResult(r.optString("now"), list)
+    }
+
     suspend fun latestRelease(): AppRelease? =
         request("GET", "/app/version").optJSONObject("release")?.let(::parseRelease)
 

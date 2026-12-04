@@ -179,6 +179,12 @@ document.addEventListener('click', (e) => {
 });
 window.addEventListener('hashchange', () => { if (store.me) route(); });
 
+// Notifikasi bersuara (penarikan diproses / kampanye baru): dicek APK tiap 30 detik selama aplikasi terbuka.
+if (inApp) {
+  setTimeout(() => bridge.checkEvents(), 3000);
+  setInterval(() => { if (session.token) bridge.checkEvents(); }, 30000);
+}
+
 // Pantau status mesin blast (APK) untuk tombol tengah & halaman WhatsApp.
 if (inApp) {
   let last = '';

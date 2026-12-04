@@ -124,7 +124,7 @@ class BlastAccessibilityService : AccessibilityService() {
         Engine.update { it.copy(running = true, sent = 0, delivered = 0, failed = 0, reward = 0.0) }
         Engine.status("Blast dimulai")
         acquireWakeLock()
-        notify("Blast berjalan")
+        notify(tl("Blast berjalan", "Blast running", "群发中", "ब्लास्ट चल रहा है", "بلاسٹ جاری ہے"))
         var unconfirmedStreak = 0
         var failedStreak = 0
         val streaks = Streaks()
@@ -309,7 +309,7 @@ class BlastAccessibilityService : AccessibilityService() {
         val pkg = prefs.waPackage
         val screen = WaScreen(pkg)
         Engine.status("[${task.campaignName}] membuka chat ${task.phone}")
-        notify("Mengirim ke ${task.phone}")
+        notify(tl("Mengirim ke", "Sending to", "正在发送给", "भेज रहे हैं:", "بھیج رہے ہیں:") + " " + task.phone)
 
         // Kampanye bergambar: unduh gambar sekali (disimpan di cache aplikasi, dipakai ulang).
         var image: File? = null
@@ -587,7 +587,7 @@ class BlastAccessibilityService : AccessibilityService() {
         }
         batchOpen.addAll(tasks.map { it.id })
         val releaseRest = suspend { batchOpen.toList().forEach { runCatching { api.release(it) } }; batchOpen.clear() }
-        notify("Batch ${tasks.size} nomor")
+        notify("Batch · ${tasks.size} " + tl("nomor", "numbers", "个号码", "नंबर", "نمبر"))
 
         // 1) Draft
         val drafted = mutableListOf<Task>()
@@ -666,7 +666,7 @@ class BlastAccessibilityService : AccessibilityService() {
         // 4) Istirahat antar batch (sekalian cek ulang centang 2 pesan lama)
         val restEnd = SystemClock.elapsedRealtime() + Random.nextLong(45_000, 90_001)
         Engine.status("[Batch] selesai ${tasks.size} nomor. Istirahat sebelum batch berikutnya")
-        notify("Istirahat batch")
+        notify(tl("Istirahat batch", "Batch rest", "批次休息", "बैच आराम", "بیچ وقفہ"))
         while (SystemClock.elapsedRealtime() < restEnd - 1000) recheckOld(pkg, screen, restEnd)
         Engine.update { it.copy(countdown = 0) }
         return true
@@ -934,9 +934,13 @@ class BlastAccessibilityService : AccessibilityService() {
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Status blast", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, tl("Status blast", "Blast status", "群发状态", "ब्लास्ट स्थिति", "بلاسٹ کی صورتحال"), NotificationManager.IMPORTANCE_LOW),
         )
     }
+
+    /** Teks notifikasi sesuai bahasa aplikasi (dipilih di halaman, disimpan lewat WebBridge.setLanguage). */
+    private fun tl(id: String, en: String, zh: String, hi: String, ur: String) =
+        when (prefs.lang) { "en" -> en; "zh" -> zh; "hi" -> hi; "ur" -> ur; else -> id }
 
     private fun notify(text: String) {
         val stop = PendingIntent.getBroadcast(

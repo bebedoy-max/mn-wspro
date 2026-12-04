@@ -201,7 +201,9 @@ adminRouter.post('/campaigns/:id/status', wrap(async (req, res) => {
   const status = req.body?.status;
   if (!['running', 'paused'].includes(status)) throw new HttpError(400, 'Status harus running atau paused');
   const { rows } = await pool.query(
-    `update campaigns set status = $2, updated_at = now() where id = $1 returning *`, [id, status],
+    `update campaigns set status = $2, updated_at = now(),
+       started_at = case when $2 = 'running' and status <> 'running' then now() else started_at end
+     where id = $1 returning *`, [id, status],
   );
   if (!rows[0]) throw new HttpError(404, 'Kampanye tidak ditemukan');
   if (status === 'running') {

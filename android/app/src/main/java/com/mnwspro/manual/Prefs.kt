@@ -39,6 +39,16 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_SENDER, "") ?: ""
         set(value) = sp.edit().putString(KEY_SENDER, value.filter { it.isDigit() }).apply()
 
+    /** Bahasa aplikasi (en, id, zh, hi, ur) dari halaman; dipakai untuk teks notifikasi. */
+    var lang: String
+        get() = sp.getString(KEY_LANG, "id") ?: "id"
+        set(value) = sp.edit().putString(KEY_LANG, value).apply()
+
+    /** Waktu server terakhir saat kejadian (penarikan / kampanye baru) dicek. */
+    var eventsSince: String?
+        get() = sp.getString(KEY_EVENTS, null)
+        set(value) = sp.edit().putString(KEY_EVENTS, value).apply()
+
     fun clearSession() {
         sp.edit().remove(KEY_TOKEN).remove(KEY_USER).apply()
     }
@@ -53,5 +63,7 @@ class Prefs(context: Context) {
         private const val KEY_NOTIFIED = "notified_version"
         private const val KEY_AUTO_OFF = "auto_a11y_off"
         private const val KEY_SENDER = "sender_phone"
+        private const val KEY_LANG = "lang"
+        private const val KEY_EVENTS = "events_since"
     }
 }
