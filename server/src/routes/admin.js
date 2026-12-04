@@ -8,6 +8,7 @@ import {
 import { parseTargets, renderMessage, unknownPlaceholders } from '../message.js';
 import { decodeImage } from '../media.js';
 import { roundCandidate, roundStatsSql } from '../tasks.js';
+import { onCampaignStarted, onDataAdded, queuePush } from '../events.js';
 import { getSettings, normalizeSettings, saveSettings } from '../settings.js';
 import { botUsername, callTelegram, postPayout } from '../telegram.js';
 import { reportsRouter } from './reports.js';
@@ -191,8 +192,10 @@ adminRouter.post('/campaigns/:id/targets', wrap(async (req, res) => {
     if (rows[0].status === 'completed' && imported.added > 0) {
       await c.query(`update campaigns set status = 'paused', updated_at = now() where id = $1`, [id]);
     }
-    return imported;
+    return { ...imported, running: rows[0].status === 'running' };
   });
+  if (result.running && result.added > 0) await onDataAdded().catch((e) => console.error('[push]', e.message));
+  delete result.running;
   res.json(result);
 }));
 
@@ -201,11 +204,13 @@ adminRouter.post('/campaigns/:id/status', wrap(async (req, res) => {
   const status = req.body?.status;
   if (!['running', 'paused'].includes(status)) throw new HttpError(400, 'Status harus running atau paused');
   const { rows } = await pool.query(
-    `update campaigns set status = $2, updated_at = now(),
+    `with prev as (select status from campaigns where id = $1)
+     update campaigns set status = $2, updated_at = now(),
        started_at = case when $2 = 'running' and status <> 'running' then now() else started_at end
-     where id = $1 returning *`, [id, status],
+     where id = $1 returning *, (select status from prev) as prev_status`, [id, status],
   );
   if (!rows[0]) throw new HttpError(404, 'Kampanye tidak ditemukan');
+  if (status === 'running' && rows[0].prev_status !== 'running') await onCampaignStarted().catch((e) => console.error('[push]', e.message));
   if (status === 'running') {
     // Kampanye tanpa sisa antrean langsung selesai.
     await pool.query(
@@ -376,6 +381,42 @@ adminRouter.patch('/users/:id', requireSuperAdmin, wrap(async (req, res) => {
     const { password } = validateCredentials('placeholder', body.password);
     await pool.query('update users set password_hash = $2 where id = $1', [target.id, await hashPassword(password)]);
   }
+  res.json({ ok: true });
+}));
+
+// ---------- Notifikasi ke aplikasi blaster (khusus super admin) ----------
+adminRouter.get('/push', requireSuperAdmin, wrap(async (_req, res) => {
+  const { rows } = await pool.query(`
+    select p.*, u.username, c.username as created_by_name, p.send_at > now() as scheduled
+    from push_notifications p left join users u on u.id = p.user_id left join users c on c.id = p.created_by
+    order by p.send_at desc limit 60`);
+  const { rows: rc } = await pool.query(`select count(*)::int as n from users where role = 'blaster' and active`);
+  res.json({ items: rows, recipients: rc[0].n });
+}));
+adminRouter.post('/push', requireSuperAdmin, wrap(async (req, res) => {
+  const title = String(req.body?.title ?? '').replace(/\s+/g, ' ').trim();
+  const body = String(req.body?.body ?? '').trim();
+  if (!title || title.length > 80) throw new HttpError(400, 'Judul wajib (maks 80 karakter)');
+  if (!body || body.length > 300) throw new HttpError(400, 'Pesan wajib (maks 300 karakter)');
+  let userId = null;
+  const uname = String(req.body?.username ?? '').trim();
+  if (uname) {
+    const { rows } = await pool.query(`select id from users where lower(username) = lower($1) and role = 'blaster'`, [uname]);
+    if (!rows[0]) throw new HttpError(404, `Blaster "${uname}" tidak ditemukan`);
+    userId = rows[0].id;
+  }
+  let sendAt = null;
+  if (req.body?.send_at) {
+    sendAt = new Date(req.body.send_at);
+    if (Number.isNaN(sendAt.getTime())) throw new HttpError(400, 'Waktu kirim tidak valid');
+    if (sendAt.getTime() > Date.now() + 90 * 86400_000) throw new HttpError(400, 'Jadwal maksimal 90 hari ke depan');
+    if (sendAt.getTime() < Date.now()) sendAt = null;
+  }
+  res.status(201).json({ item: await queuePush({ title, body, userId, sendAt, source: 'manual', createdBy: req.user.id }) });
+}));
+adminRouter.delete('/push/:id', requireSuperAdmin, wrap(async (req, res) => {
+  const r = await pool.query('delete from push_notifications where id = $1 and send_at > now()', [idParam(req)]);
+  if (!r.rowCount) throw new HttpError(409, 'Hanya notifikasi terjadwal yang belum terkirim yang bisa dibatalkan');
   res.json({ ok: true });
 }));
 

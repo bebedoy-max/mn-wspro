@@ -59,6 +59,15 @@ export const DEFAULTS = {
   // Telegram
   support_telegram: '', // username akun official untuk bantuan (tanpa @)
   landing_variant: 4, // tampilan landing page di halaman utama (1-5); dipilih: Phone Mockup
+  // Notifikasi bersuara otomatis ke aplikasi blaster (teks kosong = teks bawaan sesuai bahasa aplikasi).
+  notif_campaign: true,
+  notif_campaign_title: '',
+  notif_campaign_body: '',
+  notif_data: true,
+  notif_data_title: '',
+  notif_data_body: '',
+  notif_wd: true,
+  notif_schedules: [], // [{ id, time: 'HH:MM' (WIB), title, body, enabled }]
   telegram_bot_token: '',
   payout_channel_enabled: false, // posting bukti penarikan ke channel
   payout_channel_chat_id: '',
@@ -76,6 +85,7 @@ const num = (v, d, lo, hi) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
 };
+const text = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const bool = (v, d) => (v === true || v === 'true' ? true : v === false || v === 'false' ? false : d);
 
 const int = (v, d) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : d);
@@ -123,6 +133,22 @@ export function normalizeSettings(raw) {
     usdt_verify_required: bool(s.usdt_verify_required, true),
     tronscan_api_key: String(s.tronscan_api_key ?? '').trim().slice(0, 100),
     landing_variant: clamp(int(s.landing_variant, 4), 1, 5),
+    notif_campaign: bool(s.notif_campaign, true),
+    notif_campaign_title: text(s.notif_campaign_title, 80),
+    notif_campaign_body: text(s.notif_campaign_body, 300),
+    notif_data: bool(s.notif_data, true),
+    notif_data_title: text(s.notif_data_title, 80),
+    notif_data_body: text(s.notif_data_body, 300),
+    notif_wd: bool(s.notif_wd, true),
+    notif_schedules: (Array.isArray(s.notif_schedules) ? s.notif_schedules : []).slice(0, 10)
+      .map((x, i) => ({
+        id: typeof x?.id === 'string' && /^[a-z0-9]{4,16}$/.test(x.id) ? x.id : `s${i}${Date.now().toString(36)}`,
+        time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x?.time)) ? String(x.time) : '09:00',
+        title: text(x?.title, 80),
+        body: text(x?.body, 300),
+        enabled: x?.enabled !== false,
+      }))
+      .filter((x) => x.title && x.body),
     support_telegram: String(s.support_telegram ?? '').trim().replace(/^(https?:\/\/)?(t\.me\/|telegram\.me\/)/i, '').replace(/^@/, '').slice(0, 64),
     telegram_bot_token: String(s.telegram_bot_token ?? '').trim().slice(0, 100),
     payout_channel_enabled: s.payout_channel_enabled === true || s.payout_channel_enabled === 'true',

@@ -1051,3 +1051,43 @@ test('penarikan admin: filter periode (hari ini / rentang)', { skip }, async () 
   const day = Number(today.summary.paid_amount);
   assert.ok(all >= day + 22222);
 });
+
+test('pusat notifikasi: manual, terjadwal, data baru, jadwal harian', { skip }, async () => {
+  const { runSchedules } = await import('../src/events.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const a = (await call('POST', '/api/auth/register', { username: 'push_a', password: 'rahasia1' })).body;
+  const b = (await call('POST', '/api/auth/register', { username: 'push_b', password: 'rahasia1' })).body;
+  const since = (await call('GET', '/api/events', null, a.token)).body.now;
+  const ev = async (tok, s = since) => (await call('GET', `/api/events?since=${encodeURIComponent(s)}&lang=id`, null, tok)).body.events;
+  await new Promise((r) => setTimeout(r, 20));
+  // Manual ke semua & ke satu blaster.
+  assert.equal((await call('POST', '/api/admin/push', { title: '', body: 'x' }, T)).status, 400);
+  assert.equal((await call('POST', '/api/admin/push', { title: 'Halo', body: 'x', username: 'tidakada' }, T)).status, 404);
+  await call('POST', '/api/admin/push', { title: 'Bonus malam ini', body: 'Reward naik!' }, T);
+  await call('POST', '/api/admin/push', { title: 'Khusus A', body: 'Hai A', username: 'push_a' }, T);
+  const evA = await ev(a.token);
+  assert.deepEqual(evA.map((e) => e.title).sort(), ['Bonus malam ini', 'Khusus A']);
+  assert.deepEqual((await ev(b.token)).map((e) => e.title), ['Bonus malam ini']);
+  // Terjadwal: belum terkirim, bisa dibatalkan.
+  const sch = (await call('POST', '/api/admin/push', { title: 'Nanti', body: 'y', send_at: new Date(Date.now() + 3600_000).toISOString() }, T)).body.item;
+  assert.ok(!(await ev(b.token)).some((e) => e.title === 'Nanti'));
+  assert.equal((await call('DELETE', `/api/admin/push/${sch.id}`, null, T)).status, 200);
+  const list = (await call('GET', '/api/admin/push', null, T)).body;
+  assert.ok(list.items.some((x) => x.title === 'Khusus A' && x.username === 'push_a'));
+  // Data baru masuk ke kampanye berjalan (teks bawaan sesuai bahasa).
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'Push data', message: 'Halo', targets: '081255500001' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  await call('POST', `/api/admin/campaigns/${c.id}/targets`, { targets: '081255500002' }, T);
+  const evB = await ev(b.token);
+  assert.ok(evB.some((e) => e.type === 'campaign'));
+  assert.ok(evB.some((e) => e.type === 'data' && /Data baru/.test(e.title)));
+  // Pemicu bisa dimatikan; jadwal harian terkirim sekali per hari.
+  await call('PUT', '/api/admin/settings', { notif_data: false, notif_schedules: [{ id: 'pagi1', time: '07:30', title: 'Selamat pagi', body: 'Ayo blast' }] }, T);
+  const nowPagi = Date.UTC(2030, 0, 1, 0, 31); // 07:31 WIB
+  assert.equal(await runSchedules(nowPagi), 1);
+  assert.equal(await runSchedules(nowPagi + 60_000), 0);
+  assert.equal(await runSchedules(Date.UTC(2030, 0, 1, 2, 0)), 0); // 09:00 WIB: lewat jendela
+  await call('PUT', '/api/admin/settings', { notif_data: true, notif_schedules: [] }, T);
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'paused' }, T);
+});

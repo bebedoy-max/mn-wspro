@@ -581,3 +581,17 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
 .period-custom { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .period-custom input[type="date"] { width: auto; min-width: 150px; height: 38px; }
 @media (max-width: 720px) { .period-bar .period-tabs { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .period-bar .period-tabs button { min-width: 0; padding-left: 6px; padding-right: 6px; } .period-custom { width: 100%; } .period-custom input[type="date"] { flex: 1 1 0; min-width: 0; } }
+
+/* Pusat notifikasi */
+.notif-grid { align-items: start; }
+.notif-preview { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; padding: 12px; border-radius: 16px; background: #f4f6f5; color: #1d2b29; margin: 6px 0 10px; }
+.notif-preview .np-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #0f4c47; color: #f2b33d; }
+.notif-preview b { display: block; font-size: 14px; }
+.notif-preview span { font-size: 13px; color: #43524f; overflow-wrap: anywhere; }
+.notif-preview small { align-self: start; font-size: 11px; color: #6b7a77; }
+.auto-row { padding: 10px 0; border-bottom: 1px dashed var(--line-soft); }
+.auto-row .hint { margin: 2px 0 6px 26px; }
+.auto-custom { display: grid; gap: 6px; margin-left: 26px; }
+.sched-list { display: grid; gap: 8px; margin-bottom: 12px; }
+.sched-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) minmax(0, 2fr) auto auto; gap: 8px; align-items: center; }
+@media (max-width: 720px) { .sched-row { grid-template-columns: 1fr auto auto; } .sched-row [data-f="title"], .sched-row [data-f="body"] { grid-column: 1 / -1; } }
