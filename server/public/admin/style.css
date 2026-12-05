@@ -620,3 +620,4 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
   .recap-detail > td { display: block !important; padding: 8px 0 !important; background: none; }
   .recap-detail > td::before { display: none !important; }
 }
+.tcount { display: block; margin-bottom: 4px; color: var(--text); } .tcount b { color: var(--brand); font-size: 15px; }

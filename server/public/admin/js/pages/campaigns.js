@@ -190,21 +190,44 @@ async function prepareImage(file) {
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 /** Pemilih negara + contoh hasil nomor pertama (agar kode negara tidak salah). */
-function attachCountry(root, ta) {
+/** Hitung nomor dari teks daftar (aturan sama dengan server: judul CSV, kolom nomor, duplikat, tidak valid). */
+function countTargets(text, dial) {
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const split = (l) => l.split(/[,;\t|]/).map((x) => x.trim().replace(/^"|"$/g, ''));
+  let col = 0;
+  if (lines.length && split(lines[0]).length > 1 && !/\d{6,}/.test(split(lines[0])[0])) {
+    const h = split(lines.shift()).map((x) => x.toLowerCase());
+    col = Math.max(0, h.findIndex((x) => /^(phone|nomor|no|hp|wa|number|telepon)$/.test(x)));
+  }
+  const seen = new Set();
+  let dup = 0;
+  let invalid = 0;
+  for (const l of lines) {
+    const n = normalizeLike(split(l)[col], dial);
+    if (!n) invalid++;
+    else if (seen.has(n)) dup++;
+    else seen.add(n);
+  }
+  return { valid: seen.size, dup, invalid };
+}
+
+/** Pemilih negara + contoh hasil nomor pertama + jumlah nomor yang akan ditambahkan. */
+function attachCountry(root, ta, onCount) {
   const ex = $('[data-cexample]', root);
   const show = () => {
     const first = ta.value.split(/\r?\n/).map((l) => l.split(/[,;\t|]/)[0].trim()).find((v) => /\d{6,}/.test(v) && !/[a-z]{3,}/i.test(v));
     const n = first ? normalizeLike(first, picker.dial) : null;
-    ex.innerHTML = first ? (n ? `Contoh hasil: <b class="mono">${esc(first)}</b> → <b class="mono">+${n}</b>` : `<span class="warn">Nomor "${esc(first)}" tidak valid</span>`)
-      : 'Nomor diawali 0 atau tanpa kode negara akan memakai kode negara di atas. Nomor diawali + tetap apa adanya.';
+    const c = countTargets(ta.value, picker.dial);
+    const count = ta.value.trim() ? `<span class="tcount"><b>${num(c.valid)}</b> nomor akan ditambahkan${c.dup ? ` · ${num(c.dup)} duplikat dilewati` : ''}${c.invalid ? ` · <span class="warn">${num(c.invalid)} tidak valid</span>` : ''}</span>` : '';
+    ex.innerHTML = count + (first ? (n ? `Contoh hasil: <b class="mono">${esc(first)}</b> → <b class="mono">+${n}</b>` : `<span class="warn">Nomor "${esc(first)}" tidak valid</span>`)
+      : 'Nomor diawali 0 atau tanpa kode negara akan memakai kode negara di atas. Nomor diawali + tetap apa adanya.');
+    onCount?.(c);
   };
   const picker = countryPicker($('[data-country]', root), show);
   ta.addEventListener('input', show);
   show();
   return picker;
 }
-
-
 
 // ---------- Variasi teks & gambar (rotasi agar WhatsApp tidak cepat mendeteksi pola) ----------
 const MAX_TEMPLATES = 10;
@@ -543,12 +566,16 @@ async function editDialog(c, onDone) {
 function addTargetsDialog(c, onDone) {
   const d = modal(`${modalHead(`Tambah nomor: ${esc(c.name)}`)}
     <div class="modal-body"><div class="cpick-row"><span>Kode negara nomor target</span><div data-country></div></div>
-      <label>Nomor (satu per baris, boleh "nomor,nama" atau CSV dengan judul)
+      <label>Nomor (satu per baris, boleh "nomor,nama" atau CSV dengan judul). Nomor yang sudah ada di kampanye otomatis dilewati.
       <textarea rows="8" data-t></textarea></label><p class="hint" data-cexample></p>
       <label class="file">atau unggah CSV/TXT <input type="file" accept=".csv,.txt" data-file></label><p class="error" data-err></p></div>
     <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="button" data-save>Tambahkan</button></div>`);
   readFileInto($('[data-file]', d), $('[data-t]', d));
-  const picker = attachCountry(d, $('[data-t]', d));
+  const picker = attachCountry(d, $('[data-t]', d), (cnt) => {
+    const b = $('[data-save]', d);
+    b.textContent = cnt.valid ? `Tambahkan ${num(cnt.valid)} nomor` : 'Tambahkan';
+    b.disabled = !cnt.valid;
+  });
   $('[data-save]', d).addEventListener('click', async () => {
     try {
       const r = await api('POST', `/admin/campaigns/${c.id}/targets`, { targets: $('[data-t]', d).value, country: picker.dial });
