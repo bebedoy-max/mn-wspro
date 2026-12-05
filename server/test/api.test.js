@@ -402,6 +402,16 @@ test('dasbor monitoring, daftar pengguna, dan penarikan admin', { skip }, async 
   assert.ok(staff.every((u) => u.role !== 'blaster'));
   const found = (await call('GET', '/api/admin/users?q=bud', null, T)).body.items;
   assert.deepEqual(found.map((u) => u.username), ['budi']);
+  // Urut klik judul kolom: 2 arah, angka & teks; kolom tak dikenal = urutan bawaan.
+  for (const [sort, key, isNum] of [['username', 'username'], ['balance', 'balance', true], ['sent', 'sent', true]]) {
+    for (const dir of ['asc', 'desc']) {
+      const vals = (await call('GET', `/api/admin/users?sort=${sort}&dir=${dir}`, null, T)).body.items.map((u) => (isNum ? Number(u[key]) : u[key].toLowerCase()));
+      const want = [...vals].sort((a, b) => (isNum ? a - b : a.localeCompare(b, 'en')));
+      if (dir === 'desc') want.reverse();
+      assert.deepEqual(vals, want, `${sort} ${dir}`);
+    }
+  }
+  assert.equal((await call('GET', '/api/admin/users?sort=1;drop&dir=x', null, T)).status, 200);
   const detail = (await call('GET', `/api/admin/users/${found[0].id}`, null, T)).body;
   assert.equal(detail.user.username, 'budi');
   assert.equal(detail.payout_account.provider, 'DANA');

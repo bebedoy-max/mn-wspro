@@ -160,6 +160,16 @@ const USER_JOINS = `
     where a.user_id = u.id order by a.id limit 1) pa on true
   left join payout_providers p on p.id = pa.provider_id`;
 
+// Kolom yang bisa diurutkan (nilai tetap, bukan dari input pengguna).
+const USER_SORTS = {
+  username: 'lower(u.username)',
+  balance: 'coalesce(e.earned, 0) - coalesce(w.withdrawn, 0)',
+  sent: 'coalesce(st.sent, 0)',
+  payout: 'lower(p.name)',
+  role: 'u.role',
+  status: '(not u.active)', // A-Z: Aktif dulu, lalu Blacklist
+};
+
 monitorRouter.get('/users', wrap(async (req, res) => {
   const tab = String(req.query.tab || 'all');
   const q = String(req.query.q || '').trim().toLowerCase();
@@ -182,9 +192,15 @@ monitorRouter.get('/users', wrap(async (req, res) => {
       and (tl.chat_id::text = ${exact} or lower(tl.username) = ${exact} or lower(tl.username) like ${like})))`);
   }
   const w = where.length ? `where ${where.join(' and ')}` : '';
+  // Urutan dari klik judul kolom (2 arah); tanpa sort = urutan bawaan.
+  const sortExpr = USER_SORTS[String(req.query.sort || '')];
+  const dir = String(req.query.dir) === 'desc' ? 'desc' : 'asc';
+  const order = sortExpr
+    ? `${sortExpr} ${dir} nulls last, u.id ${dir}`
+    : `(u.role = 'blaster') asc, coalesce(u.last_seen_at, u.created_at) desc`;
   const [list, count, stats] = await Promise.all([
     pool.query(`select ${USER_COLUMNS} ${USER_JOINS} ${w}
-      order by (u.role = 'blaster') asc, coalesce(u.last_seen_at, u.created_at) desc
+      order by ${order}
       limit ${size} offset ${(page - 1) * size}`, vals),
     pool.query(`select count(*) as n from users u ${w}`, vals),
     pool.query(`

@@ -621,3 +621,13 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
   .recap-detail > td::before { display: none !important; }
 }
 .tcount { display: block; margin-bottom: 4px; color: var(--text); } .tcount b { color: var(--brand); font-size: 15px; }
+/* Judul kolom yang bisa diklik untuk mengurutkan (2 arah). */
+.th-sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; }
+.th-sort i { font-style: normal; font-size: 10px; opacity: .45; }
+.th-sort:hover { color: var(--text); }
+.th-sort:hover i { opacity: .8; }
+.th-sort.on { color: var(--brand); }
+.th-sort.on i { opacity: 1; }
+.th-sort:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
+.u-msort { display: none; }
+@media (max-width: 640px) { .u-msort { display: block; flex: 1 1 100%; } }

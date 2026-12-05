@@ -7,8 +7,16 @@ import {
 const ROLE_LABEL = { superadmin: 'Super Admin', admin: 'Admin', blaster: 'Blaster' };
 
 export default async function users(el) {
-  const state = { tab: 'all', q: '', page: 1, data: null };
+  const state = { tab: 'all', q: '', page: 1, data: null, sort: '', dir: 'asc' };
   let searchTimer = null;
+  // Kolom angka: klik pertama besar→kecil; kolom teks: A→Z. Klik lagi membalik arah.
+  const SORT_COLS = [['username', 'Pengguna', 'text'], ['balance', 'Saldo', 'num'], ['sent', 'Terkirim', 'num'],
+    ['payout', 'Rekening', 'text'], ['role', 'Peran', 'text'], ['status', 'Status', 'text']];
+  const sortHead = ([key, label]) => {
+    const on = state.sort === key;
+    const arrow = on ? (state.dir === 'asc' ? '▲' : '▼') : '⇅';
+    return `<button type="button" class="th-sort${on ? ' on' : ''}" data-usort="${key}">${label}<i>${arrow}</i></button>`;
+  };
 
   el.innerHTML = pageHead('Manajemen Pengguna', 'Daftar blaster & admin beserta saldo, pengiriman, dan rekening penarikan.', `
     <button class="ghost" id="uExport">${icon('download')} Unduh Excel</button>
@@ -16,6 +24,7 @@ export default async function users(el) {
 
   async function load() {
     const p = new URLSearchParams({ tab: state.tab, q: state.q, page: state.page });
+    if (state.sort) { p.set('sort', state.sort); p.set('dir', state.dir); }
     state.data = await api('GET', `/admin/users?${p}`);
     render();
   }
@@ -42,8 +51,13 @@ export default async function users(el) {
       title: 'Daftar pengguna',
       desc: `${num(total)} akun${state.q ? ` cocok dengan "${esc(state.q)}"` : ''} · klik baris untuk detail`,
       actions: tabs([['all', 'Semua'], ['active', 'Aktif'], ['blacklist', 'Diblacklist', s.blacklisted], ['staff', 'Admin', s.staff]], state.tab, 'data-utab'),
-      body: `<div class="toolbar"><label class="search">${icon('search')}<input id="uSearch" placeholder="Cari username atau ID / @username Telegram..." value="${esc(state.q)}"></label></div>`
-        + table(['Pengguna', 'Saldo', 'Terkirim', 'Rekening', 'Peran', 'Status', ''], rows, state.q ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna', 'm-rows m-users')
+      body: `<div class="toolbar"><label class="search">${icon('search')}<input id="uSearch" placeholder="Cari username atau ID / @username Telegram..." value="${esc(state.q)}"></label>
+          <select id="uSort" class="u-msort" aria-label="Urutkan">
+            <option value="">Urutan bawaan</option>
+            ${SORT_COLS.flatMap(([k, l, t]) => [[`${k}:${t === 'num' ? 'desc' : 'asc'}`, `${l} ${t === 'num' ? '↓ besar–kecil' : 'A–Z'}`], [`${k}:${t === 'num' ? 'asc' : 'desc'}`, `${l} ${t === 'num' ? '↑ kecil–besar' : 'Z–A'}`]])
+              .map(([v, l]) => `<option value="${v}"${v === `${state.sort}:${state.dir}` ? ' selected' : ''}>${l}</option>`).join('')}
+          </select></div>`
+        + table([...SORT_COLS.map(sortHead), ''], rows, state.q ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna', 'm-rows m-users')
         + pager(page, size, total, 'data-upage'),
     });
     const input = $('#uSearch');
@@ -51,13 +65,22 @@ export default async function users(el) {
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => { state.q = input.value.trim(); state.page = 1; load(); }, 350);
     });
+    $('#uSort').addEventListener('change', (e) => {
+      const [k, d] = e.target.value.split(':');
+      state.sort = k || ''; state.dir = d || 'asc'; state.page = 1; load();
+    });
     if (state.q) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
   }
 
   el.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-utab],[data-upage],tr[data-id]');
+    const t = e.target.closest('[data-usort],[data-utab],[data-upage],tr[data-id]');
     if (!t) return;
-    if (t.dataset.utab) { state.tab = t.dataset.utab; state.page = 1; load(); }
+    if (t.dataset.usort) {
+      const key = t.dataset.usort;
+      if (state.sort === key) state.dir = state.dir === 'asc' ? 'desc' : 'asc';
+      else { state.sort = key; state.dir = SORT_COLS.find((c) => c[0] === key)[2] === 'num' ? 'desc' : 'asc'; }
+      state.page = 1; load();
+    } else if (t.dataset.utab) { state.tab = t.dataset.utab; state.page = 1; load(); }
     else if (t.dataset.upage) { state.page = Number(t.dataset.upage); load(); }
     else openUser(Number(t.dataset.id), load);
   });
