@@ -1151,4 +1151,5 @@ test('kampanye selesai terkunci: tidak bisa diubah / tambah nomor / gambar', { s
   const png = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.from([9])]).toString('base64');
   assert.equal((await call('POST', `/api/admin/campaigns/${c.id}/images`, { data: png }, T)).status, 409);
   assert.equal((await call('GET', `/api/admin/campaigns/${c.id}/targets`, null, T)).status, 200); // tetap bisa dilihat
+  assert.equal((await call('DELETE', `/api/admin/campaigns/${c.id}`, null, T)).status, 409);
 });

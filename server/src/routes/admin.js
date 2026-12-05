@@ -310,6 +310,8 @@ adminRouter.delete('/campaigns/:id/images/:imageId', wrap(async (req, res) => {
 
 adminRouter.delete('/campaigns/:id', wrap(async (req, res) => {
   const id = idParam(req);
+  const { rows: st } = await pool.query('select status from campaigns where id = $1', [id]);
+  if (st[0]?.status === 'completed') throw new HttpError(409, 'Kampanye yang sudah selesai tidak bisa dihapus (riwayat & laporan tetap tersimpan).');
   const { rows } = await pool.query(
     `select exists (select 1 from reward_ledger r join targets t on t.id = r.target_id where t.campaign_id = $1) as paid`,
     [id],
