@@ -176,8 +176,18 @@ adminRouter.post('/campaigns', wrap(async (req, res) => {
   res.status(201).json(result);
 }));
 
+/** Kampanye yang sudah selesai dikunci: tidak bisa diubah, ditambah nomor, atau diganti gambarnya. */
+async function assertEditable(id, db = pool) {
+  const { rows } = await db.query('select status from campaigns where id = $1', [id]);
+  if (!rows[0]) throw new HttpError(404, 'Kampanye tidak ditemukan');
+  if (rows[0].status === 'completed') {
+    throw new HttpError(409, 'Kampanye sudah selesai dan tidak bisa diubah. Pakai "Duplikat kampanye" untuk membuat kampanye baru dengan isi yang sama.');
+  }
+}
+
 adminRouter.patch('/campaigns/:id', wrap(async (req, res) => {
   const id = idParam(req);
+  await assertEditable(id);
   const input = campaignInput(req.body ?? {}, true);
   const sets = [];
   const vals = [id];
@@ -198,10 +208,8 @@ adminRouter.post('/campaigns/:id/targets', wrap(async (req, res) => {
   const result = await tx(async (c) => {
     const { rows } = await c.query('select id, status from campaigns where id = $1 for update', [id]);
     if (!rows[0]) throw new HttpError(404, 'Kampanye tidak ditemukan');
+    await assertEditable(id, c);
     const imported = await insertTargets(c, id, req.body?.targets, req.body?.country);
-    if (rows[0].status === 'completed' && imported.added > 0) {
-      await c.query(`update campaigns set status = 'paused', updated_at = now() where id = $1`, [id]);
-    }
     return { ...imported, running: rows[0].status === 'running' };
   });
   if (result.running && result.added > 0) await onDataAdded().catch((e) => console.error('[push]', e.message));
@@ -249,6 +257,7 @@ adminRouter.post('/campaigns/:id/requeue', wrap(async (req, res) => {
 // Gambar kampanye (opsional). Body: { data: base64 atau data URL, mime }.
 adminRouter.put('/campaigns/:id/image', wrap(async (req, res) => {
   const id = idParam(req);
+  await assertEditable(id);
   const img = decodeImage(req.body?.data, req.body?.mime);
   const { rowCount } = await pool.query('select 1 from campaigns where id = $1', [id]);
   if (!rowCount) throw new HttpError(404, 'Kampanye tidak ditemukan');
@@ -266,6 +275,7 @@ adminRouter.put('/campaigns/:id/image', wrap(async (req, res) => {
 
 adminRouter.delete('/campaigns/:id/image', wrap(async (req, res) => {
   const id = idParam(req);
+  await assertEditable(id);
   await pool.query('delete from campaign_images where campaign_id = $1', [id]);
   res.json({ ok: true });
 }));
@@ -273,6 +283,7 @@ adminRouter.delete('/campaigns/:id/image', wrap(async (req, res) => {
 // Beberapa gambar per kampanye (maks 5); tiap pesan memakai salah satu secara acak.
 adminRouter.post('/campaigns/:id/images', wrap(async (req, res) => {
   const id = idParam(req);
+  await assertEditable(id);
   const img = decodeImage(req.body?.data, req.body?.mime);
   const out = await tx(async (c) => {
     const { rowCount } = await c.query('select 1 from campaigns where id = $1 for update', [id]);
@@ -292,6 +303,7 @@ adminRouter.post('/campaigns/:id/images', wrap(async (req, res) => {
 
 adminRouter.delete('/campaigns/:id/images/:imageId', wrap(async (req, res) => {
   const id = idParam(req);
+  await assertEditable(id);
   await pool.query('delete from campaign_images where campaign_id = $1 and id = $2', [id, Number(req.params.imageId)]);
   res.json({ ok: true });
 }));

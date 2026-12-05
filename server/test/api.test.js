@@ -1137,3 +1137,18 @@ test('duplikat kampanye: teks & gambar disalin, nomor tidak', { skip }, async ()
   // Kampanye asal tidak berubah.
   assert.equal((await call('GET', '/api/admin/campaigns', null, T)).body.items.find((x) => x.id === src.id).images.length, 2);
 });
+
+test('kampanye selesai terkunci: tidak bisa diubah / tambah nomor / gambar', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'Kunci selesai', message: 'Halo' }, T)).body.campaign;
+  // Tanpa nomor: dijalankan -> langsung selesai.
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  assert.equal((await call('GET', '/api/admin/campaigns', null, T)).body.items.find((x) => x.id === c.id).status, 'completed');
+  const add = await call('POST', `/api/admin/campaigns/${c.id}/targets`, { targets: '081233300001' }, T);
+  assert.equal(add.status, 409);
+  assert.match(add.body.error, /Duplikat kampanye/);
+  assert.equal((await call('PATCH', `/api/admin/campaigns/${c.id}`, { messages: ['Baru'] }, T)).status, 409);
+  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.from([9])]).toString('base64');
+  assert.equal((await call('POST', `/api/admin/campaigns/${c.id}/images`, { data: png }, T)).status, 409);
+  assert.equal((await call('GET', `/api/admin/campaigns/${c.id}/targets`, null, T)).status, 200); // tetap bisa dilihat
+});
