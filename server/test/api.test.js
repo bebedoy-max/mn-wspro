@@ -1153,3 +1153,14 @@ test('kampanye selesai terkunci: tidak bisa diubah / tambah nomor / gambar', { s
   assert.equal((await call('GET', `/api/admin/campaigns/${c.id}/targets`, null, T)).status, 200); // tetap bisa dilihat
   assert.equal((await call('DELETE', `/api/admin/campaigns/${c.id}`, null, T)).status, 409);
 });
+
+test('cari pengguna lewat ID / username Telegram', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const u = (await call('POST', '/api/auth/register', { username: 'carites1', password: 'rahasia1' })).body.user;
+  await pool.query(`insert into telegram_links (user_id, chat_id, username, connected_at) values ($1, 7712345678, 'BudiTele', now())`, [u.id]);
+  const find = async (q) => (await call('GET', `/api/admin/users?q=${encodeURIComponent(q)}`, null, T)).body.items.map((x) => x.username);
+  assert.deepEqual(await find('7712345678'), ['carites1']);
+  assert.deepEqual(await find('@buditele'), ['carites1']);
+  assert.ok((await find('carites')).includes('carites1'));
+  assert.deepEqual(await find('7712345'), []); // ID harus persis
+});

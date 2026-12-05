@@ -42,7 +42,7 @@ export default async function users(el) {
       title: 'Daftar pengguna',
       desc: `${num(total)} akun${state.q ? ` cocok dengan "${esc(state.q)}"` : ''} · klik baris untuk detail`,
       actions: tabs([['all', 'Semua'], ['active', 'Aktif'], ['blacklist', 'Diblacklist', s.blacklisted], ['staff', 'Admin', s.staff]], state.tab, 'data-utab'),
-      body: `<div class="toolbar"><label class="search">${icon('search')}<input id="uSearch" placeholder="Cari username..." value="${esc(state.q)}"></label></div>`
+      body: `<div class="toolbar"><label class="search">${icon('search')}<input id="uSearch" placeholder="Cari username atau ID / @username Telegram..." value="${esc(state.q)}"></label></div>`
         + table(['Pengguna', 'Saldo', 'Terkirim', 'Rekening', 'Peran', 'Status', ''], rows, state.q ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna', 'm-rows m-users')
         + pager(page, size, total, 'data-upage'),
     });
@@ -140,7 +140,7 @@ export async function openUser(id, onChange) {
           <div class="kv"><span>Nomor</span><b class="mono">${esc(acc.account_number)} ${copyBtn(acc.account_number, 'Nomor disalin')}</b></div>
           ${acc.account_name && acc.account_name !== '-' ? `<div class="kv"><span>Atas nama</span><b>${esc(acc.account_name)}</b></div>` : ''}`).join('')
           : '<div class="kv"><span>Rekening</span><b><span class="muted">Belum diisi</span></b></div>'}
-          ${u.role === 'blaster' ? `<div class="kv"><span>Telegram</span><b>${d.telegram ? `${d.telegram.username ? `@${esc(d.telegram.username)}` : esc(d.telegram.first_name || 'Terhubung')} ${badge('delivered', 'Terhubung')}` : '<span class="muted">Belum terhubung</span>'}</b></div>
+          ${u.role === 'blaster' ? `<div class="kv"><span>Telegram</span><b>${d.telegram ? `${d.telegram.username ? `@${esc(d.telegram.username)}` : esc(d.telegram.first_name || 'Terhubung')} ${badge('delivered', 'Terhubung')}<span class="sub mono">ID ${esc(d.telegram.chat_id)} ${copyBtn(String(d.telegram.chat_id), 'ID Telegram disalin')}</span>` : '<span class="muted">Belum terhubung</span>'}</b></div>
           <div class="kv"><span>Sidik jari</span><b>${d.bio_enrolled_at ? `${badge('delivered', 'Aktif')} <span class="muted small">${date(d.bio_enrolled_at)}</span>` : '<span class="muted">Belum aktif</span>'}</b></div>` : ''}
           <div class="kv"><span>Tanpa centang</span><b>${num(s.unconfirmed)}</b></div>
           <div class="kv"><span>Gagal / tidak terdaftar</span><b>${num(s.failed)} / ${num(s.invalid)}</b></div>

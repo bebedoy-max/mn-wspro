@@ -172,7 +172,15 @@ monitorRouter.get('/users', wrap(async (req, res) => {
   if (tab === 'staff') where.push(`u.role in ('admin', 'superadmin')`);
   if (tab === 'active') where.push('u.active');
   if (role) { vals.push(role); where.push(`u.role = $${vals.length}`); }
-  if (q) { vals.push(`%${q}%`); where.push(`lower(u.username) like $${vals.length}`); }
+  // Cari username APRO BC, atau akun Telegram tertaut: ID Telegram (angka) / @username Telegram.
+  if (q) {
+    vals.push(`%${q}%`);
+    const like = `$${vals.length}`;
+    vals.push(q.replace(/^@/, ''));
+    const exact = `$${vals.length}`;
+    where.push(`(lower(u.username) like ${like} or exists (select 1 from telegram_links tl where tl.user_id = u.id
+      and (tl.chat_id::text = ${exact} or lower(tl.username) = ${exact} or lower(tl.username) like ${like})))`);
+  }
   const w = where.length ? `where ${where.join(' and ')}` : '';
   const [list, count, stats] = await Promise.all([
     pool.query(`select ${USER_COLUMNS} ${USER_JOINS} ${w}
@@ -218,7 +226,7 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
     getBalance(id),
   ]);
   const { rows: tg } = await pool.query(
-    `select t.username, t.first_name, t.connected_at
+    `select t.chat_id, t.username, t.first_name, t.connected_at
      from telegram_links t where t.user_id = $1 and t.chat_id is not null`, [id],
   );
   const { rows: bio } = await pool.query('select created_at from bio_keys where user_id = $1', [id]);
