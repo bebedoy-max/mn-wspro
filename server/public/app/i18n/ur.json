@@ -305,6 +305,22 @@
 "Pakai akun Telegram yang sama": "وہی Telegram اکاؤنٹ استعمال کریں",
 "Buka channel": "چینل کھولیں",
 "Sudah, tarik lagi": "ہو گیا، دوبارہ نکالیں",
+"Hubungkan Telegram": "Telegram منسلک کریں",
+"Ikuti 3 langkah ini": "یہ 3 مراحل کریں",
+"Buka bot APRO BC di Telegram": "Telegram میں APRO BC بوٹ کھولیں",
+"Tekan tombol di bawah, aplikasi Telegram akan terbuka.": "نیچے والا بٹن دبائیں، Telegram ایپ کھل جائے گی۔",
+"Buka Telegram": "Telegram کھولیں",
+"Tekan START di bot": "بوٹ میں START دبائیں",
+"Kembali ke aplikasi APRO BC": "APRO BC ایپ میں واپس آئیں",
+"Status terhubung dicek otomatis.": "منسلک ہونے کی صورتحال خودکار جانچی جاتی ہے۔",
+"Telegram tidak terbuka?": "Telegram نہیں کھلا؟",
+"Buka aplikasi Telegram sendiri, cari": "خود Telegram ایپ کھولیں، تلاش کریں",
+", lalu kirim pesan ini ke bot:": "، پھر بوٹ کو یہ میسج بھیجیں:",
+"Kode berlaku 15 menit.": "کوڈ 15 منٹ تک درست ہے۔",
+"Menunggu kamu menekan START di bot...": "بوٹ میں START دبانے کا انتظار...",
+"Saya sudah tekan START": "میں نے START دبا دیا",
+"Telegram tidak bisa dibuka otomatis. Pakai cara di kotak \"Telegram tidak terbuka?\".": "Telegram خود نہیں کھلا۔ \"Telegram نہیں کھلا؟\" والے خانے کا طریقہ استعمال کریں۔",
+"Telegram terhubung": "Telegram منسلک ہو گیا",
 "Konfirmasi penarikan": "نکاسی کی تصدیق",
 "Konfirmasi ganti kata sandi": "پاس ورڈ تبدیلی کی تصدیق",
 "Konfirmasi ganti akun Telegram": "Telegram اکاؤنٹ تبدیلی کی تصدیق",
@@ -396,6 +412,10 @@
 "نمبر {p} اس فون پر لاگ ان WhatsApp اکاؤنٹ نہیں۔ اپنا WhatsApp نمبر لکھیں۔"
 ],
 [
+"Belum terhubung. Pastikan sudah menekan START di bot @{u}, lalu coba lagi.",
+"ابھی منسلک نہیں۔ یقینی بنائیں کہ @{u} بوٹ میں START دبایا، پھر کوشش کریں۔"
+],
+[
 "Level 1 = diajak langsung oleh kamu, level 2-{n} = diajak oleh tim kamu.",
 "لیول 1 = آپ نے براہِ راست مدعو کیا، لیول 2-{n} = آپ کی ٹیم نے مدعو کیا۔"
 ],
@@ -442,6 +462,10 @@
 [
 "Jumlah harus lebih besar dari biaya penarikan {x}",
 "رقم نکاسی فیس {x} سے زیادہ ہو"
+],
+[
+"Tombol START ada di bagian bawah chat bot @{u}.",
+"START بٹن @{u} بوٹ چیٹ میں سب سے نیچے ہے۔"
 ],
 [
 "Sesi ini: {a} centang · {b} centang 2 · {c} gagal · {d}",
@@ -562,6 +586,10 @@
 [
 "{p}: Centang tidak terbaca",
 "{p}: ٹک نہیں پڑھا جا سکا"
+],
+[
+"Telegram terhubung · @{u}",
+"Telegram منسلک ہو گیا · @{u}"
 ],
 [
 "{p}: gagal mengetik pesan",

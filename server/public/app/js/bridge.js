@@ -38,7 +38,8 @@ export const bridge = {
   setSession: (token, username) => call('setSession', token, username),
   clearSession: () => call('clearSession'),
   nativeToken: () => call('getToken') || '',
-  openUrl: (url) => (inApp ? call('openUrl', url) : window.open(url, '_blank')),
+  /** true = terbuka; false = gagal (APK baru); null = APK lama (tidak diketahui). */
+  openUrl: (url) => (inApp ? call('openUrl', url) : (window.open(url, '_blank'), true)),
   share: (text) => (inApp ? call('share', text) : navigator.share?.({ text }).catch(() => {})),
   version: () => json(call('getVersion'), null),
   /** Sidik jari: {available, keyId}; null di browser / APK lama. */

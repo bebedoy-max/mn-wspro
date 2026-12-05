@@ -242,3 +242,7 @@ html.lang-hi body { font-family: LGC, "Noto Sans Devanagari", system-ui, sans-se
 html.lang-zh body { font-family: LGC, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif; }
 .log-box .lt { opacity: .6; font-variant-numeric: tabular-nums; }
 .log-box > div { unicode-bidi: plaintext; text-align: start; }
+.tg-fallback { margin-top: 12px; padding: 12px; border-radius: 14px; border: 1px dashed var(--line); display: grid; gap: 6px; font-size: 13px; }
+.tg-fallback > span { color: var(--muted); }
+.tg-cmd { display: flex; align-items: center; gap: 8px; justify-content: space-between; background: var(--card2); border-radius: 10px; padding: 8px 10px; }
+.tg-cmd code { font-size: 15px; font-weight: 700; color: var(--brand); overflow-wrap: anywhere; }

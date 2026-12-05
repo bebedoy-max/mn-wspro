@@ -1,5 +1,5 @@
 // Pengaturan worker: akun, kata sandi, aplikasi & update, izin HP, keluar.
-import { connectTelegram } from '../telegram.js';
+import { connectTelegram, showLinkDialog } from '../telegram.js';
 import { enrollFromSettings, withVerify } from '../verify.js';
 import { LANGS, lang, langPicker } from '../i18n.js';
 import { $, api, confirmBox, date, esc, icon, modal, modalHead, toast } from '/admin/js/lib.js';
@@ -47,7 +47,7 @@ export default async function settings(el) {
   }).catch(() => { $('#tgState').textContent = 'Belum tersedia'; });
   $('#tgBtn').addEventListener('click', async () => {
     if (!tg?.bot_username) { toast('Fitur Telegram belum diaktifkan admin.', 'bad'); return; }
-    if (!tg.connected) { connectTelegram(); return; }
+    if (!tg.connected) { connectTelegram(() => settings(el)); return; }
     const d = modal(`${modalHead(`${icon('send')} Akun Telegram`, `Terhubung${tg.username ? ` sebagai @${esc(tg.username)}` : ''}`)}
       <div class="modal-body list">
         ${tg.join_url ? `<button class="row-item" data-join>${icon('send')}<div><b>Buka channel pembayaran</b><span>Wajib join sebelum menarik saldo</span></div>${icon('chevron')}</button>` : ''}
@@ -60,8 +60,7 @@ export default async function settings(el) {
       try {
         const r = await withVerify('telegram', (verifyId) => api('POST', '/telegram/link', { verify_id: verifyId || undefined }));
         if (!r) return;
-        bridge.openUrl(r.url);
-        toast('Buka bot dengan akun Telegram baru lalu tekan START.');
+        showLinkDialog(r, () => settings(el));
       } catch (ex) { toast(ex.message, 'bad'); }
     });
   });

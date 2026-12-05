@@ -133,8 +133,38 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
     fun openBatterySettings() = openAppInfo()
 
     @JavascriptInterface
-    fun openUrl(url: String) {
-        if (url.startsWith("http://") || url.startsWith("https://")) open(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    fun openUrl(url: String): Boolean {
+        val uri = Uri.parse(url)
+        val scheme = uri.scheme?.lowercase()
+        if (scheme !in setOf("http", "https", "tg")) return false
+        val host = uri.host?.lowercase().orEmpty()
+        val isTelegram = scheme == "tg" || host == "t.me" || host == "telegram.me" || host == "www.t.me"
+        if (!isTelegram) { open(Intent(Intent.ACTION_VIEW, uri)); return true }
+        // Link Telegram: buka langsung aplikasi Telegram (bila terpasang), baru browser sebagai cadangan.
+        val tg = if (scheme == "tg") uri else telegramDeepLink(uri)
+        val tries = buildList {
+            for (pkg in TELEGRAM_APPS) {
+                add(Intent(Intent.ACTION_VIEW, tg).setPackage(pkg))
+                if (scheme != "tg") add(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg))
+            }
+            add(Intent(Intent.ACTION_VIEW, tg))
+            if (scheme != "tg") add(Intent(Intent.ACTION_VIEW, uri))
+        }
+        for (i in tries) {
+            val ok = try {
+                activity.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+            } catch (e: Exception) { false }
+            if (ok) return true
+        }
+        return false
+    }
+
+    /** https://t.me/<bot>?start=<kode> -> tg://resolve?domain=<bot>&start=<kode> */
+    private fun telegramDeepLink(uri: Uri): Uri {
+        val name = uri.pathSegments.firstOrNull().orEmpty()
+        val b = Uri.Builder().scheme("tg").authority("resolve").appendQueryParameter("domain", name)
+        uri.getQueryParameter("start")?.let { b.appendQueryParameter("start", it) }
+        return b.build()
     }
 
     @JavascriptInterface
@@ -189,6 +219,10 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
             val js = "window.__aproBio && window.__aproBio(${JSONObject.quote(cbId)}, ${result})"
             (activity as? MainActivity)?.runJs(js)
         }
+    }
+
+    private companion object {
+        val TELEGRAM_APPS = listOf("org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus", "org.thunderdog.challegram")
     }
 
     private fun open(intent: Intent) {

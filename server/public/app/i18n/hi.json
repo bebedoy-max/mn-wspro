@@ -305,6 +305,22 @@
 "Pakai akun Telegram yang sama": "वही Telegram अकाउंट इस्तेमाल करें",
 "Buka channel": "चैनल खोलें",
 "Sudah, tarik lagi": "हो गया, फिर निकालें",
+"Hubungkan Telegram": "Telegram जोड़ें",
+"Ikuti 3 langkah ini": "ये 3 स्टेप करें",
+"Buka bot APRO BC di Telegram": "Telegram में APRO BC बॉट खोलें",
+"Tekan tombol di bawah, aplikasi Telegram akan terbuka.": "नीचे का बटन दबाएँ, Telegram ऐप खुल जाएगा।",
+"Buka Telegram": "Telegram खोलें",
+"Tekan START di bot": "बॉट में START दबाएँ",
+"Kembali ke aplikasi APRO BC": "APRO BC ऐप में लौटें",
+"Status terhubung dicek otomatis.": "जुड़ने की स्थिति अपने-आप जाँची जाती है।",
+"Telegram tidak terbuka?": "Telegram नहीं खुला?",
+"Buka aplikasi Telegram sendiri, cari": "खुद Telegram ऐप खोलें, खोजें",
+", lalu kirim pesan ini ke bot:": ", फिर बॉट को यह मैसेज भेजें:",
+"Kode berlaku 15 menit.": "कोड 15 मिनट तक मान्य है।",
+"Menunggu kamu menekan START di bot...": "बॉट में START दबाने का इंतज़ार...",
+"Saya sudah tekan START": "मैंने START दबा दिया",
+"Telegram tidak bisa dibuka otomatis. Pakai cara di kotak \"Telegram tidak terbuka?\".": "Telegram अपने-आप नहीं खुला। \"Telegram नहीं खुला?\" बॉक्स वाला तरीका अपनाएँ।",
+"Telegram terhubung": "Telegram जुड़ गया",
 "Konfirmasi penarikan": "निकासी कन्फ़र्म करें",
 "Konfirmasi ganti kata sandi": "पासवर्ड बदलना कन्फ़र्म करें",
 "Konfirmasi ganti akun Telegram": "Telegram अकाउंट बदलना कन्फ़र्म करें",
@@ -396,6 +412,10 @@
 "नंबर {p} इस फ़ोन पर लॉगिन WhatsApp अकाउंट नहीं है। अपना WhatsApp नंबर डालें।"
 ],
 [
+"Belum terhubung. Pastikan sudah menekan START di bot @{u}, lalu coba lagi.",
+"अभी नहीं जुड़ा। पक्का करें कि @{u} बॉट में START दबाया, फिर कोशिश करें।"
+],
+[
 "Level 1 = diajak langsung oleh kamu, level 2-{n} = diajak oleh tim kamu.",
 "लेवल 1 = आपने सीधे बुलाया, लेवल 2-{n} = आपकी टीम ने बुलाया।"
 ],
@@ -442,6 +462,10 @@
 [
 "Jumlah harus lebih besar dari biaya penarikan {x}",
 "रकम निकासी फ़ीस {x} से ज़्यादा हो"
+],
+[
+"Tombol START ada di bagian bawah chat bot @{u}.",
+"START बटन @{u} बॉट चैट में सबसे नीचे है।"
 ],
 [
 "Sesi ini: {a} centang · {b} centang 2 · {c} gagal · {d}",
@@ -562,6 +586,10 @@
 [
 "{p}: Centang tidak terbaca",
 "{p}: टिक नहीं पढ़ा जा सका"
+],
+[
+"Telegram terhubung · @{u}",
+"Telegram जुड़ गया · @{u}"
 ],
 [
 "{p}: gagal mengetik pesan",

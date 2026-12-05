@@ -305,6 +305,22 @@
 "Pakai akun Telegram yang sama": "使用同一个 Telegram 账号",
 "Buka channel": "打开频道",
 "Sudah, tarik lagi": "已完成，再次提现",
+"Hubungkan Telegram": "绑定 Telegram",
+"Ikuti 3 langkah ini": "按照以下 3 个步骤操作",
+"Buka bot APRO BC di Telegram": "在 Telegram 中打开 APRO BC 机器人",
+"Tekan tombol di bawah, aplikasi Telegram akan terbuka.": "点击下方按钮，将打开 Telegram 应用。",
+"Buka Telegram": "打开 Telegram",
+"Tekan START di bot": "在机器人中点击 START",
+"Kembali ke aplikasi APRO BC": "返回 APRO BC 应用",
+"Status terhubung dicek otomatis.": "会自动检查绑定状态。",
+"Telegram tidak terbuka?": "Telegram 没有打开？",
+"Buka aplikasi Telegram sendiri, cari": "自己打开 Telegram 应用，搜索",
+", lalu kirim pesan ini ke bot:": "，然后向机器人发送以下消息：",
+"Kode berlaku 15 menit.": "验证码 15 分钟内有效。",
+"Menunggu kamu menekan START di bot...": "等待你在机器人中点击 START...",
+"Saya sudah tekan START": "我已点击 START",
+"Telegram tidak bisa dibuka otomatis. Pakai cara di kotak \"Telegram tidak terbuka?\".": "无法自动打开 Telegram，请使用“Telegram 没有打开？”框中的方法。",
+"Telegram terhubung": "Telegram 已绑定",
 "Konfirmasi penarikan": "确认提现",
 "Konfirmasi ganti kata sandi": "确认修改密码",
 "Konfirmasi ganti akun Telegram": "确认更换 Telegram 账号",
@@ -396,6 +412,10 @@
 "号码 {p} 不是本机登录的 WhatsApp 账号。请输入你自己的 WhatsApp 号码。"
 ],
 [
+"Belum terhubung. Pastikan sudah menekan START di bot @{u}, lalu coba lagi.",
+"尚未绑定。请确认已在 @{u} 机器人中点击 START，然后重试。"
+],
+[
 "Level 1 = diajak langsung oleh kamu, level 2-{n} = diajak oleh tim kamu.",
 "一级 = 你直接邀请，二至 {n} 级 = 你的团队邀请。"
 ],
@@ -442,6 +462,10 @@
 [
 "Jumlah harus lebih besar dari biaya penarikan {x}",
 "金额须大于提现手续费 {x}"
+],
+[
+"Tombol START ada di bagian bawah chat bot @{u}.",
+"START 按钮在 @{u} 机器人聊天的底部。"
 ],
 [
 "Sesi ini: {a} centang · {b} centang 2 · {c} gagal · {d}",
@@ -562,6 +586,10 @@
 [
 "{p}: Centang tidak terbaca",
 "{p}：无法读取对勾"
+],
+[
+"Telegram terhubung · @{u}",
+"Telegram 已绑定 · @{u}"
 ],
 [
 "{p}: gagal mengetik pesan",

@@ -305,6 +305,22 @@
 "Pakai akun Telegram yang sama": "Use the same Telegram account",
 "Buka channel": "Open channel",
 "Sudah, tarik lagi": "Done, withdraw again",
+"Hubungkan Telegram": "Connect Telegram",
+"Ikuti 3 langkah ini": "Follow these 3 steps",
+"Buka bot APRO BC di Telegram": "Open the APRO BC bot in Telegram",
+"Tekan tombol di bawah, aplikasi Telegram akan terbuka.": "Tap the button below; the Telegram app will open.",
+"Buka Telegram": "Open Telegram",
+"Tekan START di bot": "Tap START in the bot",
+"Kembali ke aplikasi APRO BC": "Come back to the APRO BC app",
+"Status terhubung dicek otomatis.": "The connection is checked automatically.",
+"Telegram tidak terbuka?": "Telegram didn't open?",
+"Buka aplikasi Telegram sendiri, cari": "Open the Telegram app yourself, search for",
+", lalu kirim pesan ini ke bot:": ", then send this message to the bot:",
+"Kode berlaku 15 menit.": "The code is valid for 15 minutes.",
+"Menunggu kamu menekan START di bot...": "Waiting for you to tap START in the bot...",
+"Saya sudah tekan START": "I've tapped START",
+"Telegram tidak bisa dibuka otomatis. Pakai cara di kotak \"Telegram tidak terbuka?\".": "Telegram couldn't be opened automatically. Use the steps in the \"Telegram didn't open?\" box.",
+"Telegram terhubung": "Telegram connected",
 "Konfirmasi penarikan": "Confirm withdrawal",
 "Konfirmasi ganti kata sandi": "Confirm password change",
 "Konfirmasi ganti akun Telegram": "Confirm Telegram account change",
@@ -396,6 +412,10 @@
 "Number {p} is not the WhatsApp account logged in on this phone. Enter your own WhatsApp number."
 ],
 [
+"Belum terhubung. Pastikan sudah menekan START di bot @{u}, lalu coba lagi.",
+"Not connected yet. Make sure you tapped START in the @{u} bot, then try again."
+],
+[
 "Level 1 = diajak langsung oleh kamu, level 2-{n} = diajak oleh tim kamu.",
 "Level 1 = invited directly by you, level 2-{n} = invited by your team."
 ],
@@ -442,6 +462,10 @@
 [
 "Jumlah harus lebih besar dari biaya penarikan {x}",
 "Amount must be greater than the withdrawal fee {x}"
+],
+[
+"Tombol START ada di bagian bawah chat bot @{u}.",
+"The START button is at the bottom of the @{u} bot chat."
 ],
 [
 "Sesi ini: {a} centang · {b} centang 2 · {c} gagal · {d}",
@@ -562,6 +586,10 @@
 [
 "{p}: Centang tidak terbaca",
 "{p}: tick could not be read"
+],
+[
+"Telegram terhubung · @{u}",
+"Telegram connected · @{u}"
 ],
 [
 "{p}: gagal mengetik pesan",

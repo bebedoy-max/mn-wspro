@@ -89,7 +89,7 @@ export async function startLink(userId, s) {
      on conflict (user_id) do update set link_code = excluded.link_code, code_expires_at = excluded.code_expires_at`,
     [userId, code],
   );
-  return { url: `https://t.me/${bot}?start=${code}`, bot_username: bot };
+  return { url: `https://t.me/${bot}?start=${code}`, tg_url: `tg://resolve?domain=${bot}&start=${code}`, bot_username: bot, code };
 }
 
 const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
