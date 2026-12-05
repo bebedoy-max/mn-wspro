@@ -1116,3 +1116,24 @@ test('rekap penarikan per admin: khusus super admin, per periode', { skip }, asy
   assert.equal(all.admins.find((a) => a.admin_name === 'rekapadm').approved_count, 3);
   assert.ok(all.totals.approved_amount >= 120000);
 });
+
+test('duplikat kampanye: teks & gambar disalin, nomor tidak', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const src = (await call('POST', '/api/admin/campaigns', { name: 'Asal klon', messages: ['A {nama}', 'B {nama}'], targets: '081266611111' }, T)).body.campaign;
+  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.from([7, 7])]).toString('base64');
+  const png2 = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.from([8])]).toString('base64');
+  await call('POST', `/api/admin/campaigns/${src.id}/images`, { data: png }, T);
+  await call('POST', `/api/admin/campaigns/${src.id}/images`, { data: png2 }, T);
+  const srcRow = (await call('GET', '/api/admin/campaigns', null, T)).body.items.find((x) => x.id === src.id);
+  const r = (await call('POST', '/api/admin/campaigns', {
+    name: 'Asal klon (salinan)', messages: [srcRow.message, ...srcRow.message_variants],
+    copy_from: src.id, copy_image_ids: [srcRow.images[0].id], targets: '081266622222',
+  }, T)).body;
+  const copy = (await call('GET', '/api/admin/campaigns', null, T)).body.items.find((x) => x.id === r.campaign.id);
+  assert.deepEqual([copy.message, ...copy.message_variants], ['A {nama}', 'B {nama}']);
+  assert.equal(copy.images.length, 1);
+  assert.equal(copy.images[0].sha, srcRow.images[0].sha);
+  assert.equal(Number(copy.total), 1);
+  // Kampanye asal tidak berubah.
+  assert.equal((await call('GET', '/api/admin/campaigns', null, T)).body.items.find((x) => x.id === src.id).images.length, 2);
+});

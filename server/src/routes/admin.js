@@ -161,6 +161,16 @@ adminRouter.post('/campaigns', wrap(async (req, res) => {
       [input.name, input.message, input.reward, input.message_variants ?? []],
     ).catch(uniqueName);
     const imported = req.body?.targets ? await insertTargets(c, rows[0].id, req.body.targets, req.body.country) : { added: 0 };
+    // Duplikat kampanye: salin gambar terpilih dari kampanye asal (di server, tanpa unggah ulang).
+    const ids = (Array.isArray(req.body?.copy_image_ids) ? req.body.copy_image_ids : []).map(Number).filter(Number.isInteger).slice(0, MAX_IMAGES);
+    if (ids.length && Number.isInteger(Number(req.body?.copy_from))) {
+      await c.query(
+        `insert into campaign_images (campaign_id, mime, data, size, sha256)
+         select $1, mime, data, size, sha256 from campaign_images where campaign_id = $2 and id = any($3::bigint[]) order by id
+         on conflict (campaign_id, sha256) do nothing`,
+        [rows[0].id, Number(req.body.copy_from), ids],
+      );
+    }
     return { campaign: rows[0], imported };
   });
   res.status(201).json(result);

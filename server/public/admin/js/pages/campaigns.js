@@ -292,6 +292,15 @@ function imagesEditor(host, existing, onChange) {
   return {
     firstUrl: () => (kept()[0] ? `/api/media/${kept()[0].sha}` : added[0]?.url || ''),
     dirty: () => removed.size > 0 || added.length > 0,
+    keptIds: () => kept().map((im) => im.id),
+    /** Kampanye baru dari duplikat: gambar asal disalin server, di sini hanya unggah gambar tambahan. */
+    async uploadAdded(campaignId) {
+      const errors = [];
+      for (const a of added) {
+        try { await api('POST', `/admin/campaigns/${campaignId}/images`, { data: await prepareImage(a.file) }); } catch (ex) { errors.push(ex.message); }
+      }
+      return errors;
+    },
     async apply(campaignId) {
       for (const id of removed) await api('DELETE', `/admin/campaigns/${campaignId}/images/${id}`);
       const errors = [];
@@ -382,6 +391,7 @@ export default async function campaigns(el) {
           <button class="sm ghost" data-act="edit">Ubah</button>
           <div class="dropdown"><button class="icon-btn" data-act="menu" title="Lainnya">${icon('more')}</button>
             <div class="menu hidden">
+              <button data-act="clone">${icon('copy')} Duplikat kampanye</button>
               <button data-act="targets">${icon('list')} Lihat nomor</button>
               <button data-act="add">${icon('plus')} Tambah nomor</button>
               ${(c.images?.length || 0) < MAX_IMAGES ? `<button data-act="image">${icon('image')} Tambah gambar</button>` : ''}
@@ -427,6 +437,14 @@ export default async function campaigns(el) {
         case 'run': await api('POST', `/admin/campaigns/${id}/status`, { status: 'running' }); toast(`${c.name} berjalan`); break;
         case 'pause': await api('POST', `/admin/campaigns/${id}/status`, { status: 'paused' }); toast(`${c.name} dijeda`); break;
         case 'edit': editDialog(c, load); return;
+        case 'clone': {
+          // Nama unik: "X (salinan)", "X (salinan 2)", ...
+          const names = new Set(state.items.map((x) => x.name.toLowerCase()));
+          let name = `${c.name} (salinan)`;
+          for (let i = 2; names.has(name.toLowerCase()); i++) name = `${c.name} (salinan ${i})`;
+          newDialog(load, { id: c.id, source: c.name, name: name.slice(0, 100), messages: [c.message, ...(c.message_variants || [])], images: c.images || [] });
+          return;
+        }
         case 'targets': targetsDialog(c); return;
         case 'add': addTargetsDialog(c, load); return;
         case 'report': download({ type: 'campaign', campaign_id: id }, null); return;
@@ -466,8 +484,9 @@ export default async function campaigns(el) {
   return () => document.removeEventListener('click', closeMenus);
 }
 
-function newDialog(onDone) {
-  const d = modal(`${modalHead('Kampanye baru', 'Disimpan sebagai draft; jalankan dari daftar kampanye.')}
+/** Kampanye baru; preset (dari Duplikat) mengisi nama, variasi teks & gambar kampanye asal. */
+function newDialog(onDone, preset = null) {
+  const d = modal(`${modalHead(preset ? `Duplikat: ${esc(preset.source)}` : 'Kampanye baru', preset ? 'Teks & gambar disalin dari kampanye asal. Nomor target diisi baru; disimpan sebagai draft.' : 'Disimpan sebagai draft; jalankan dari daftar kampanye.')}
     <form class="modal-body with-preview" id="newForm"><div class="form-col">
       <label>Nama kampanye <input name="name" maxlength="100" required></label>
       <label>Pesan</label>
@@ -491,8 +510,9 @@ function newDialog(onDone) {
   const ctx = () => ({ targets: f.targets.value, vars: varsFromTargets(f.targets.value) });
   const tools = messageTools(f, f.message, ctx);
   let preview = { update: () => {} };
-  const tpl = templateTabs(f, f.message, [''], () => preview.update());
-  const imgs = imagesEditor($('[data-imgs]', f), [], () => preview.update());
+  const tpl = templateTabs(f, f.message, preset ? preset.messages : [''], () => preview.update());
+  const imgs = imagesEditor($('[data-imgs]', f), preset ? preset.images : [], () => preview.update());
+  if (preset) f.name.value = preset.name;
   preview = waPreview(f, () => ({ message: f.message.value, vars: firstTargetVars(f.targets.value), image: imgs.firstUrl() }));
   f.message.addEventListener('input', preview.update);
   f.targets.addEventListener('input', () => { tools.refresh(); preview.update(); });
@@ -507,9 +527,13 @@ function newDialog(onDone) {
       if (!(await confirmMessage(messages.join('\n'), ctx()))) return;
       const r = await api('POST', '/admin/campaigns', {
         name: f.name.value, messages, targets: f.targets.value, country: picker.dial,
+        ...(preset ? { copy_from: preset.id, copy_image_ids: imgs.keptIds() } : {}),
       });
       let note = '';
-      if (imgs.dirty()) {
+      if (preset) {
+        const errs = await imgs.uploadAdded(r.campaign.id);
+        if (errs.length) note = ` Sebagian gambar gagal diunggah: ${errs[0]}`;
+      } else if (imgs.dirty()) {
         const errs = await imgs.apply(r.campaign.id);
         note = errs.length ? ` Sebagian gambar gagal diunggah: ${errs[0]}` : ' Gambar tersimpan.';
       }
