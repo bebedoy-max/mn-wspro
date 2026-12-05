@@ -181,16 +181,35 @@ class WaScreen(private val pkg: String) {
             "is not a valid phone number", "no es un número de teléfono válido", "não é um número de telefone válido",
         )
 
-        // Urutan penting: periksa "dibaca" sebelum "terkirim", dst.
-        private val READ_WORDS = listOf("read", "dibaca", "leído", "lida", "lu", "gelesen", "पढ़ा")
-        private val DELIVERED_WORDS = listOf("delivered", "diterima", "entregado", "entregue", "distribué", "zugestellt", "डिलीवर")
-        private val SENT_WORDS = listOf("sent", "terkirim", "enviado", "envoyé", "gesendet", "भेजा")
-        private val PENDING_WORDS = listOf("pending", "tertunda", "menunggu", "pendiente", "pendente", "en attente")
+        // Label centang mengikuti bahasa WhatsApp di HP blaster. Urutan penting: "dibaca" dulu, lalu "sampai", "terkirim".
+        // Kata tunggal latin dicocokkan per kata; frasa / huruf non-latin dicocokkan sebagai bagian teks.
+        private val READ_WORDS = listOf(
+            "read", "dibaca", "leído", "leido", "lida", "lido", "letto", "letta", "lu", "gelesen", "gelezen", "okundu",
+            "odczytano", "nabasa", "прочитано", "прочитане", "已读", "已讀", "đã xem", "อ่านแล้ว", "पढ़ा", "پڑھ لیا",
+            "تمت القراءة", "مقروءة", "خوانده شد",
+        )
+        private val DELIVERED_WORDS = listOf(
+            "delivered", "diterima", "entregado", "entregue", "consegnato", "consegnata", "distribué", "distribue",
+            "zugestellt", "afgeleverd", "iletildi", "dostarczono", "naihatid", "доставлено", "доставлене", "已送达", "已送達",
+            "đã nhận", "ส่งถึงแล้ว", "डिलीवर", "ڈیلیور", "تم التسليم", "تحویل داده شد",
+        )
+        private val SENT_WORDS = listOf(
+            "sent", "terkirim", "dihantar", "enviado", "enviada", "inviato", "inviata", "envoyé", "envoye", "gesendet",
+            "verzonden", "gönderildi", "wysłano", "naipadala", "отправлено", "надіслано", "已发送", "已傳送", "已發送",
+            "đã gửi", "ส่งแล้ว", "भेजा", "بھیج دیا", "تم الإرسال", "ارسال شد",
+        )
+        private val PENDING_WORDS = listOf(
+            "pending", "tertunda", "menunggu", "pendiente", "pendente", "en attente", "in attesa", "ausstehend",
+            "beklemede", "oczekuje", "ожидание", "等待中", "đang chờ", "รอส่ง", "قيد الانتظار",
+        )
 
         fun tickFromDescription(desc: String?): Tick? {
             val d = desc?.trim()?.lowercase() ?: return null
             if (d.isEmpty()) return null
-            fun has(words: List<String>) = words.any { w -> d == w || d.split(' ', ',', '.').contains(w) }
+            val tokens = d.split(' ', ',', '.', ':', ';', '·', '(', ')', '\n').filter { it.isNotEmpty() }
+            fun has(words: List<String>) = words.any { w ->
+                if (w.contains(' ') || w.any { it.code > 0x2FF }) d.contains(w) else d == w || tokens.contains(w)
+            }
             return when {
                 has(READ_WORDS) -> Tick.READ
                 has(DELIVERED_WORDS) -> Tick.DELIVERED
