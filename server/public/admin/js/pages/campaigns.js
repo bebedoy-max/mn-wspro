@@ -329,13 +329,30 @@ const importText = (i) => {
   return s;
 };
 
+/** Unggah satu atau banyak file CSV/TXT sekaligus; isinya digabung ke kotak nomor. */
 function readFileInto(input, ta) {
+  input.multiple = true;
+  const note = document.createElement('p');
+  note.className = 'hint file-note';
+  input.closest('label').after(note);
   input.addEventListener('change', async () => {
-    const file = input.files[0];
-    if (!file) return;
-    const text = await file.text();
-    ta.value = ta.value.trim() ? `${ta.value.trim()}\n${text}` : text;
+    const files = [...input.files];
+    if (!files.length) return;
+    const parts = [];
+    for (const f of files) {
+      let text = (await f.text()).replace(/^\uFEFF/, '').trim();
+      // Judul CSV di file ke-2 dst. dibuang agar tidak dihitung sebagai nomor tidak valid.
+      if (parts.length || ta.value.trim()) {
+        const lines = text.split(/\r?\n/);
+        if (lines.length && lines[0].includes(',') && !/\d{6,}/.test(lines[0])) lines.shift();
+        text = lines.join('\n');
+      }
+      if (text) parts.push(text);
+    }
+    const add = parts.join('\n');
+    ta.value = ta.value.trim() ? `${ta.value.trim()}\n${add}` : add;
     ta.dispatchEvent(new Event('input', { bubbles: true }));
+    note.textContent = `${files.length} file dimuat: ${files.map((f) => f.name).join(', ')}`;
     input.value = '';
   });
 }
@@ -501,7 +518,7 @@ function newDialog(onDone, preset = null) {
       <label>Nomor target
         <textarea name="targets" rows="5" placeholder="081234567890,Budi&#10;6281298765432,Sari&#10;atau CSV dengan judul: nomor,nama,kota"></textarea></label>
       <p class="hint" data-cexample></p>
-      <label class="file">atau unggah CSV/TXT <input type="file" accept=".csv,.txt" data-file></label>
+      <label class="file">atau unggah file CSV/TXT (bisa pilih banyak file sekaligus) <input type="file" accept=".csv,.txt,text/plain,text/csv" multiple data-file></label>
       <p class="error" data-err></p></div>
       <aside class="wa-preview"></aside>
       <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="submit">Simpan draft</button></div>
@@ -592,7 +609,7 @@ function addTargetsDialog(c, onDone) {
     <div class="modal-body"><div class="cpick-row"><span>Kode negara nomor target</span><div data-country></div></div>
       <label>Nomor (satu per baris, boleh "nomor,nama" atau CSV dengan judul). Nomor yang sudah ada di kampanye otomatis dilewati.
       <textarea rows="8" data-t></textarea></label><p class="hint" data-cexample></p>
-      <label class="file">atau unggah CSV/TXT <input type="file" accept=".csv,.txt" data-file></label><p class="error" data-err></p></div>
+      <label class="file">atau unggah file CSV/TXT (bisa pilih banyak file sekaligus) <input type="file" accept=".csv,.txt,text/plain,text/csv" multiple data-file></label><p class="error" data-err></p></div>
     <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="button" data-save>Tambahkan</button></div>`);
   readFileInto($('[data-file]', d), $('[data-t]', d));
   const picker = attachCountry(d, $('[data-t]', d), (cnt) => {
