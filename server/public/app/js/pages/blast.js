@@ -33,7 +33,7 @@ export default async function blast(el) {
     const me = store.me;
     const u = me.user;
     const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone, u.send_image,
-      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, u.send_speed, u.typing_effect, u.rest_enabled, u.send_mode, u.batch_size, u.max_messages]);
+      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, st.otherProfile, u.send_speed, u.typing_effect, u.rest_enabled, u.send_mode, u.batch_size, u.max_messages]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -111,6 +111,8 @@ export default async function blast(el) {
         <section class="panel">
           <div class="panel-head"><div><h2>Izin HP</h2><p>Wajib aktif agar aplikasi bisa menekan tombol Kirim.</p></div></div>
           <div class="panel-body">
+            ${st.otherProfile && !st.a11y ? `<div class="profile-warn">${icon('alert')}<div><b>APRO BC sedang berjalan di Island / profil kerja / aplikasi kloning</b>
+              <span>Android tidak mengizinkan Aksesibilitas untuk aplikasi di profil seperti ini, jadi blast tidak bisa berjalan di sini walaupun di Pengaturan terlihat ON (itu milik APRO BC di profil utama). Pakai APRO BC di profil utama. Butuh akun WhatsApp kedua? Pakai WhatsApp Business di profil utama.</span></div></div>` : ''}
             <div class="perm ${st.a11y ? 'ok' : 'bad'}">${icon(st.a11y ? 'check' : 'alert')}
               <div><b>Aksesibilitas ${st.a11y ? 'aktif' : 'belum aktif'}</b><span>${st.a11y ? 'Siap blast.' : 'Ketuk Aktifkan, pilih APRO BC, lalu nyalakan.'}</span></div>
               ${st.a11y ? '' : '<button class="sm" data-act="a11y">Aktifkan</button>'}</div>

@@ -246,3 +246,7 @@ html.lang-zh body { font-family: LGC, "PingFang SC", "Noto Sans SC", "Noto Sans 
 .tg-fallback > span { color: var(--muted); }
 .tg-cmd { display: flex; align-items: center; gap: 8px; justify-content: space-between; background: var(--card2); border-radius: 10px; padding: 8px 10px; }
 .tg-cmd code { font-size: 15px; font-weight: 700; color: var(--brand); overflow-wrap: anywhere; }
+.profile-warn { display: flex; gap: 10px; align-items: flex-start; padding: 12px; margin-bottom: 10px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.profile-warn > .ic { color: var(--warn); flex: 0 0 auto; margin-top: 2px; }
+.profile-warn b { display: block; margin-bottom: 4px; }
+.profile-warn span { font-size: 13px; color: var(--muted); }

@@ -44,6 +44,8 @@
 "Semua": "全部",
 "Berjalan": "运行中",
 "Dijeda": "已暂停",
+"APRO BC sedang berjalan di Island / profil kerja / aplikasi kloning": "APRO BC 正在 Island / 工作资料 / 应用分身中运行",
+"Android tidak mengizinkan Aksesibilitas untuk aplikasi di profil seperti ini, jadi blast tidak bisa berjalan di sini walaupun di Pengaturan terlihat ON (itu milik APRO BC di profil utama). Pakai APRO BC di profil utama. Butuh akun WhatsApp kedua? Pakai WhatsApp Business di profil utama.": "Android 不允许此类资料中的应用使用无障碍，因此即使设置中显示已开启（那是主资料中的 APRO BC），这里也无法群发。请使用主资料中的 APRO BC。需要第二个 WhatsApp 账号？请在主资料中使用 WhatsApp Business。",
 "Blast otomatis dari WhatsApp asli di HP kamu": "用你手机上的正版 WhatsApp 自动群发",
 "Masuk": "登录",
 "Daftar": "注册",

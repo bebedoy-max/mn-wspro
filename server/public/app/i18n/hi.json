@@ -44,6 +44,8 @@
 "Semua": "सभी",
 "Berjalan": "चल रहा है",
 "Dijeda": "रुका हुआ",
+"APRO BC sedang berjalan di Island / profil kerja / aplikasi kloning": "APRO BC, Island / वर्क प्रोफ़ाइल / क्लोन ऐप में चल रहा है",
+"Android tidak mengizinkan Aksesibilitas untuk aplikasi di profil seperti ini, jadi blast tidak bisa berjalan di sini walaupun di Pengaturan terlihat ON (itu milik APRO BC di profil utama). Pakai APRO BC di profil utama. Butuh akun WhatsApp kedua? Pakai WhatsApp Business di profil utama.": "Android ऐसी प्रोफ़ाइल के ऐप को Accessibility की अनुमति नहीं देता, इसलिए Settings में ON दिखने पर भी (वह मुख्य प्रोफ़ाइल वाले APRO BC का है) यहाँ ब्लास्ट नहीं चलेगा। मुख्य प्रोफ़ाइल वाला APRO BC इस्तेमाल करें। दूसरा WhatsApp अकाउंट चाहिए? मुख्य प्रोफ़ाइल में WhatsApp Business इस्तेमाल करें।",
 "Blast otomatis dari WhatsApp asli di HP kamu": "आपके फ़ोन के असली WhatsApp से ऑटोमैटिक ब्लास्ट",
 "Masuk": "लॉगिन",
 "Daftar": "रजिस्टर",

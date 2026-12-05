@@ -44,6 +44,8 @@
 "Semua": "All",
 "Berjalan": "Running",
 "Dijeda": "Paused",
+"APRO BC sedang berjalan di Island / profil kerja / aplikasi kloning": "APRO BC is running in Island / a work profile / a cloned app",
+"Android tidak mengizinkan Aksesibilitas untuk aplikasi di profil seperti ini, jadi blast tidak bisa berjalan di sini walaupun di Pengaturan terlihat ON (itu milik APRO BC di profil utama). Pakai APRO BC di profil utama. Butuh akun WhatsApp kedua? Pakai WhatsApp Business di profil utama.": "Android doesn't allow Accessibility for apps in such profiles, so blasting can't run here even if Settings shows ON (that belongs to APRO BC in the main profile). Use APRO BC in the main profile. Need a second WhatsApp account? Use WhatsApp Business in the main profile.",
 "Blast otomatis dari WhatsApp asli di HP kamu": "Automatic blasting from the real WhatsApp on your phone",
 "Masuk": "Log in",
 "Daftar": "Register",

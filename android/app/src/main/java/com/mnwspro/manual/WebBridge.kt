@@ -45,6 +45,9 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
             .put("noticeId", s.noticeId)
             .put("verify", JSONObject().put("status", s.verifyStatus).put("phone", s.verifyPhone).put("message", s.verifyMessage))
             .put("senderPhone", prefs.senderPhone)
+            // Island / profil kerja / Dual Apps / Second Space: pengguna Android selain utama (id 0).
+            // Android tidak menjalankan layanan Aksesibilitas dari profil seperti itu.
+            .put("otherProfile", android.os.Process.myUserHandle().hashCode() != 0)
             .put("waInstalled", JSONObject().put("normal", installed(Prefs.WA_PACKAGE)).put("business", installed(Prefs.WA_BUSINESS)))
             .toString()
     }
