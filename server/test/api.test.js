@@ -74,12 +74,14 @@ test('alur admin -> blaster -> reward', { skip }, async () => {
   assert.equal(c1.task.phone, '6281111111111');
   assert.match(c1.task.message, /^(Halo|Hai) Andi$/);
 
-  // Klaim ulang sebelum lapor -> tugas yang sama dilanjutkan.
+  // Klaim ulang sebelum lapor (aplikasi berhenti setelah Kirim) -> TIDAK dikirim ulang ke nomor yang sama:
+  // nomor itu jadi "tanpa centang" (cek ulang centang menaikkannya nanti), bukan diberikan lagi.
   const again = (await call('POST', '/api/tasks/claim', null, budi)).body;
-  assert.equal(again.task.id, c1.task.id);
-  assert.equal(again.resumed, true);
+  assert.ok(!again.task || again.task.id !== c1.task.id, JSON.stringify(again));
+  assert.equal((await pool.query('select status from targets where id = $1', [c1.task.id])).rows[0].status, 'unconfirmed');
+  assert.equal(c1.task.attempts, 1);
 
-  // Centang 1 -> reward (reward_on bawaan = sent), centang 2 tidak memberi reward ganda.
+  // Centang 1 (mis. dari cek ulang) -> reward (reward_on bawaan = sent), centang 2 tidak memberi reward ganda.
   const r1 = (await call('POST', `/api/tasks/${c1.task.id}/report`, { status: 'sent' }, budi)).body;
   assert.deepEqual(r1, { status: 'sent', rewarded: 100 });
   const r2 = (await call('POST', `/api/tasks/${c1.task.id}/report`, { status: 'delivered' }, budi)).body;
@@ -302,7 +304,9 @@ test('kampanye bergambar', { skip }, async () => {
 
   // Hapus gambar -> tugas teks biasa.
   await call('DELETE', `/api/admin/campaigns/${c.id}/image`, null, T);
-  const again = (await call('POST', '/api/tasks/claim', null, tok)).body.task; // tugas yang sama dilanjutkan
+  await call('POST', `/api/tasks/${task.id}/report`, { status: 'failed', reason: 'Chat tidak terbuka' }, tok);
+  await pool.query(`update users set last_claim_at = null`);
+  const again = (await call('POST', '/api/tasks/claim', null, tok)).body.task; // dicoba ulang, kini tanpa gambar
   assert.equal(again.image_sha, null);
 });
 
@@ -761,7 +765,7 @@ test('nomor WhatsApp worker dengan pemilih kode negara (Laos +856)', { skip }, a
   assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '0812 3456 7890', country: '62' }, tok)).body.wa_phone, '6281234567890');
 });
 
-test('mode Batch: ambil N nomor sekaligus (teks), tugas terbuka dilanjutkan', { skip }, async () => {
+test('mode Batch: ambil N nomor sekaligus (teks), tugas terbuka tidak dikirim ulang', { skip }, async () => {
   const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
   await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
   const nums = Array.from({ length: 25 }, (_, i) => `0812777${String(i).padStart(5, '0')}`).join('\n');
@@ -775,14 +779,16 @@ test('mode Batch: ambil N nomor sekaligus (teks), tugas terbuka dilanjutkan', { 
   const b1 = (await call('POST', '/api/tasks/claim-batch', { n: 20 }, tok)).body;
   assert.equal(b1.tasks.length, 20);
   assert.equal(b1.tasks[0].image_sha, null);
-  // Belum dilaporkan: batch berikutnya melanjutkan tugas yang sama (tidak menunggu jeda).
-  const again = (await call('POST', '/api/tasks/claim-batch', { n: 20 }, tok)).body;
-  assert.deepEqual(again.tasks.map((t) => t.id), b1.tasks.map((t) => t.id));
-  for (const t of b1.tasks) await call('POST', `/api/tasks/${t.id}/report`, { status: 'sent' }, tok);
-  // Jeda minimal antar batch.
+  // Belum dilaporkan (aplikasi berhenti di tengah batch): tidak diberikan lagi -> jadi tanpa centang,
+  // laporan centang (cek ulang) tetap diterima dan memberi reward.
   assert.ok((await call('POST', '/api/tasks/claim-batch', { n: 20 }, tok)).body.wait > 0);
+  const st = (await pool.query('select distinct status from targets where id = any($1)', [b1.tasks.map((t) => t.id)])).rows;
+  assert.deepEqual(st.map((r) => r.status), ['unconfirmed']);
+  for (const t of b1.tasks) assert.equal((await call('POST', `/api/tasks/${t.id}/report`, { status: 'sent' }, tok)).body.status, 'sent');
   await pool.query('update users set last_claim_at = null');
-  assert.equal((await call('POST', '/api/tasks/claim-batch', { n: 20 }, tok)).body.tasks.length, 5);
+  const b2 = (await call('POST', '/api/tasks/claim-batch', { n: 20 }, tok)).body.tasks;
+  assert.equal(b2.length, 5);
+  assert.ok(b2.every((t) => !b1.tasks.some((x) => x.id === t.id)));
 });
 
 test('landing page di halaman utama, variasi dipilih admin', { skip }, async () => {
@@ -1173,4 +1179,20 @@ test('cari pengguna lewat ID / username Telegram', { skip }, async () => {
   assert.deepEqual(await find('@buditele'), ['carites1']);
   assert.ok((await find('carites')).includes('carites1'));
   assert.deepEqual(await find('7712345'), []); // ID harus persis
+});
+
+test('percobaan ulang setelah gagal memakai teks yang sama (aplikasi bisa mengenali pesan yang sudah terkirim)', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  const c = (await call('POST', '/api/admin/campaigns', { name: 'Ulang', message: '{Halo|Hai|Pagi|Siang|Sore|Malam} kak', targets: '081299990001' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${c.id}/status`, { status: 'running' }, T);
+  const tok = (await call('POST', '/api/auth/register', { username: 'ulang1', password: 'rahasia1' })).body.token;
+  const t1 = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+  assert.equal(t1.attempts, 1);
+  await call('POST', `/api/tasks/${t1.id}/report`, { status: 'failed', reason: 'Tombol kirim tidak ditemukan' }, tok);
+  await pool.query('update users set last_claim_at = null');
+  const t2 = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+  assert.equal(t2.id, t1.id);
+  assert.equal(t2.attempts, 2);
+  assert.equal(t2.message, t1.message);
 });

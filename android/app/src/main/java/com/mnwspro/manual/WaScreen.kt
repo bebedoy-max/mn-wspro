@@ -112,7 +112,23 @@ class WaScreen(private val pkg: String) {
         return tickFromDescription(last.contentDescription?.toString())
     }
 
+    /**
+     * Pesan [message] sudah ada sebagai gelembung chat di layar (bukan di kolom ketik)? Dipakai sebelum
+     * mengirim ulang, agar penerima tidak dapat pesan yang sama dua kali. Dicocokkan dengan awal pesan
+     * (WhatsApp memotong pesan panjang dan menghapus tanda format *_~).
+     */
+    fun hasBubbleText(root: AccessibilityNodeInfo, message: String): Boolean {
+        val want = normText(message).take(40)
+        if (want.length < 6) return false
+        return findFirst(root) { n ->
+            if (n.className?.toString() == "android.widget.EditText" || n.isEditable) return@findFirst false
+            val t = n.text?.toString() ?: return@findFirst false
+            t.length >= 6 && normText(t).startsWith(want)
+        } != null
+    }
+
     fun click(node: AccessibilityNodeInfo): Boolean {
+        lastClickAt = android.os.SystemClock.elapsedRealtime()
         var n: AccessibilityNodeInfo? = node
         var depth = 0
         while (n != null && depth < 6) {
@@ -153,6 +169,11 @@ class WaScreen(private val pkg: String) {
     }
 
     companion object {
+        /** Waktu klik terakhir oleh aplikasi ini (klik lain di WhatsApp = disentuh blaster). */
+        @Volatile var lastClickAt = 0L
+
+        private fun normText(s: String) = s.lowercase().replace(Regex("[*_~`]"), "").replace(Regex("\\s+"), " ").trim()
+
         private val SEND_WORDS = setOf("send", "kirim", "enviar", "envoyer", "senden", "भेजें")
         private val OK_WORDS = setOf("ok", "oke", "baik", "aceptar")
         private val SELF_ISSUE_WORDS = listOf(

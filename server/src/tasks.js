@@ -11,7 +11,7 @@ export const REPORT_STATUSES = ['sent', 'delivered', 'read', 'unconfirmed', 'fai
 // image_sha/image_mime terisi bila kampanye bergambar; aplikasi mengunduhnya dari /api/media/<sha>.
 // Gambar hanya dikirim bila tugas diklaim dengan pilihan "pakai gambar" (t.with_image).
 // Kampanye bisa punya beberapa gambar: t.image_sha = gambar acak yang dipilih saat klaim.
-const TASK_COLUMNS = `t.id, t.phone, t.message, c.id as campaign_id, c.name as campaign_name, t.with_image,
+const TASK_COLUMNS = `t.id, t.phone, t.message, t.attempts, c.id as campaign_id, c.name as campaign_name, t.with_image,
   case when t.with_image then img.sha256 end as image_sha,
   case when t.with_image then img.mime end as image_mime`;
 const TASK_FROM = `targets t join campaigns c on c.id = t.campaign_id
@@ -50,17 +50,12 @@ export async function claimTask(userId) {
         + 'Kalau kamu memakai WhatsApp Business, pilih "WA Business" di menu WhatsApp, lalu START lagi.');
     }
 
-    // Tugas yang belum dilaporkan (misal aplikasi tertutup) dilanjutkan, bukan diganti baru.
     // Harga per pesan global (Pengaturan > Reward & Penarikan).
     const withReward = ({ with_image: img, ...task }) => ({ ...task, reward: rewardFor(s, img) });
-    const open = await c.query(
-      `select ${TASK_COLUMNS} from ${TASK_FROM}
-       where t.claimed_by = $1 and t.status = 'claimed' and c.status = 'running'
-         and t.claimed_at > now() - make_interval(secs => $2::int)
-       order by t.claimed_at desc limit 1`,
-      [userId, s.claim_timeout_sec],
-    );
-    if (open.rows[0]) return { task: withReward(open.rows[0]), resumed: true };
+    // Tugas yang belum dilaporkan (aplikasi dihentikan / ditutup setelah tombol Kirim mungkin sudah ditekan)
+    // TIDAK dikirim ulang (penerima bisa dapat pesan dobel). Ditandai tanpa centang: cek ulang centang
+    // nanti menaikkannya ke centang 1/2 bila pesannya memang terkirim; bila tidak, masuk ronde berikutnya.
+    await settleOpenClaims(c, userId);
 
     const minGap = speedOf(effectiveSpeed(u)).min;
     if (u.since !== null && u.since < minGap) {
@@ -87,12 +82,15 @@ export async function claimTask(userId) {
     if (!pick) return { none: true };
 
     const message = renderMessage(pickTemplate(pick), pick.vars);
+    // Percobaan ulang (setelah gagal) memakai teks & gambar yang sama, agar aplikasi bisa mengenali pesan
+    // yang ternyata sudah terkirim di chat itu dan tidak mengirimnya dua kali.
     await c.query(
       `update targets set status = 'claimed', claimed_by = $1, claimed_at = now(),
-         attempts = attempts + 1, message = $2, fail_reason = null,
+         attempts = attempts + 1, message = case when attempts > 0 and message is not null then message else $2 end,
+         fail_reason = null,
          with_image = $4 and exists (select 1 from campaign_images where campaign_id = targets.campaign_id),
-         image_sha = case when $4 then (select sha256 from campaign_images where campaign_id = targets.campaign_id
-           order by random() limit 1) end,
+         image_sha = case when $4 then coalesce(case when attempts > 0 then image_sha end,
+           (select sha256 from campaign_images where campaign_id = targets.campaign_id order by random() limit 1)) end,
          sender_phone = (select case when wa_active = 'business' then wa_business_phone else wa_phone end from users where id = $1)
        where id = $3`,
       [userId, message, pick.id, u.send_image],
@@ -133,15 +131,9 @@ export async function claimBatch(userId, requested) {
       throw new HttpError(403, 'WhatsApp di HP kamu belum terdaftar / belum login di aplikasi yang dipilih. '
         + 'Kalau kamu memakai WhatsApp Business, pilih "WA Business" di menu WhatsApp, lalu START lagi.');
     }
-    const cols = `${TASK_COLUMNS.replace(/t\.with_image,[\s\S]*$/, 't.with_image')}`;
-    const open = await c.query(
-      `select ${cols} from targets t join campaigns c on c.id = t.campaign_id
-       where t.claimed_by = $1 and t.status = 'claimed' and c.status = 'running'
-         and t.claimed_at > now() - make_interval(secs => $2::int)
-       order by t.id limit $3`,
-      [userId, s.claim_timeout_sec, n],
-    );
-    if (!open.rows.length && u.since !== null && u.since < BATCH_MIN_GAP_SEC) {
+    // Batch yang belum dilaporkan tidak dikirim ulang (lihat settleOpenClaims).
+    await settleOpenClaims(c, userId);
+    if (u.since !== null && u.since < BATCH_MIN_GAP_SEC) {
       return { wait: Math.ceil(BATCH_MIN_GAP_SEC - u.since) };
     }
     await c.query(
@@ -149,8 +141,8 @@ export async function claimBatch(userId, requested) {
        where status = 'claimed' and claimed_at < now() - make_interval(secs => $1::int)`,
       [s.claim_timeout_sec],
     );
-    const ids = open.rows.map((r) => r.id);
-    const need = n - ids.length;
+    const ids = [];
+    const need = n;
     if (need > 0) {
       const { rows: picks } = await c.query(
         `select t.id, t.vars, c.message as template, c.message_variants as variants
@@ -163,7 +155,8 @@ export async function claimBatch(userId, requested) {
       );
       for (const pick of picks) {
         await c.query(
-          `update targets set status = 'claimed', claimed_by = $1, attempts = attempts + 1, message = $2,
+          `update targets set status = 'claimed', claimed_by = $1, attempts = attempts + 1,
+             message = case when attempts > 0 and message is not null then message else $2 end,
              fail_reason = null, with_image = false,
              sender_phone = (select case when wa_active = 'business' then wa_business_phone else wa_phone end from users where id = $1)
            where id = $3`,
@@ -176,7 +169,7 @@ export async function claimBatch(userId, requested) {
     await c.query(`update targets set claimed_at = now() + make_interval(secs => $2::int) where id = any($1)`, [ids, lease]);
     await c.query('update users set last_claim_at = now() where id = $1', [userId]);
     const { rows } = await c.query(
-      `select t.id, t.phone, t.message, c.id as campaign_id, c.name as campaign_name
+      `select t.id, t.phone, t.message, t.attempts, c.id as campaign_id, c.name as campaign_name
        from targets t join campaigns c on c.id = t.campaign_id where t.id = any($1) order by t.id`,
       [ids],
     );
@@ -194,6 +187,22 @@ export function roundCandidate(a, s) {
   return `${a}.round < ${Number(s.max_rounds)}
     and (${a}.status in ('unconfirmed', 'failed') or ${a}.status in (${notEnough}))
     and not exists (select 1 from reward_ledger rl where rl.target_id = ${a}.id and rl.kind = 'message')`;
+}
+
+/**
+ * Nomor yang masih diklaim blaster ini tapi belum dilaporkan, saat ia meminta tugas baru: aplikasi berhenti /
+ * ditutup / gagal melapor setelah tombol Kirim mungkin sudah ditekan. Jangan dikirim ulang (penerima dapat
+ * pesan dobel): tandai tanpa centang. Cek ulang centang menaikkannya bila memang terkirim; bila tidak,
+ * nomor itu diulang di ronde berikutnya oleh blaster lain. Nomor yang belum dikirim dilepas aplikasi lewat
+ * /release saat STOP, jadi tidak ikut ke sini.
+ */
+async function settleOpenClaims(c, userId) {
+  await c.query(
+    `update targets set status = 'unconfirmed',
+       fail_reason = 'Aplikasi berhenti sebelum centang terbaca'
+     where claimed_by = $1 and status = 'claimed'`,
+    [userId],
+  );
 }
 
 /** Kembalikan klaim kedaluwarsa (aplikasi tertutup / mati tanpa melapor) ke antrean. */

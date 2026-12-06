@@ -21,6 +21,8 @@ data class Task(
     /** Hash gambar kampanye (null = pesan teks biasa). */
     val imageSha: String? = null,
     val imageMime: String? = null,
+    /** Percobaan ke-berapa (>1 = dicoba ulang setelah gagal: periksa dulu apakah pesan ternyata sudah terkirim). */
+    val attempts: Int = 1,
 )
 
 sealed class BatchClaim {
@@ -236,6 +238,7 @@ class Api(private val prefs: Prefs) {
         reward = t.optDouble("reward", 0.0),
         imageSha = if (t.isNull("image_sha")) null else t.optString("image_sha").ifBlank { null },
         imageMime = if (t.isNull("image_mime")) null else t.optString("image_mime").ifBlank { null },
+        attempts = t.optInt("attempts", 1),
     )
 
     /** Mode Batch: ambil hingga [n] nomor sekaligus (hanya teks). */

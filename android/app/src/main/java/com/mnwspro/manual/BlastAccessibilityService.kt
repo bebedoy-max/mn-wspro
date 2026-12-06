@@ -54,6 +54,14 @@ class BlastAccessibilityService : AccessibilityService() {
     /** Tugas yang sedang dikerjakan; dilepas ke antrean bila STOP sebelum tombol Kirim ditekan. */
     @Volatile private var currentTaskId: Long? = null
     @Volatile private var currentClicked = false
+    /** Status centang tugas saat ini sudah dilaporkan ke server. */
+    @Volatile private var currentReported = false
+
+    /** Blaster menyentuh WhatsApp saat blast berjalan (mis. ganti akun): nomor diperiksa ulang sebelum pesan berikutnya. */
+    @Volatile private var touchedWa = false
+
+    /** Mode Batch: nomor yang tombol Kirim-nya sudah ditekan tapi centangnya belum dilaporkan. */
+    private val batchClicked = java.util.Collections.synchronizedSet(LinkedHashSet<Long>())
 
     /** Mode Batch: nomor batch yang belum dilaporkan (dilepas ke antrean bila STOP). */
     private val batchOpen = java.util.Collections.synchronizedSet(LinkedHashSet<Long>())
@@ -79,7 +87,14 @@ class BlastAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Layar dibaca dengan polling di dalam siklus, jadi event tidak perlu diproses.
+        // Layar dibaca dengan polling di dalam siklus. Event klik hanya dipakai untuk mengenali sentuhan
+        // blaster di WhatsApp selama blast (klik oleh aplikasi ini sendiri diabaikan).
+        val e = event ?: return
+        if (job?.isActive != true) return
+        if (e.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED && e.eventType != AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) return
+        if (e.packageName?.toString() != prefs.waPackage) return
+        if (SystemClock.elapsedRealtime() - WaScreen.lastClickAt < 2_500) return
+        touchedWa = true
     }
 
     override fun onInterrupt() {}
@@ -145,9 +160,13 @@ class BlastAccessibilityService : AccessibilityService() {
                 Engine.notice(err)
                 return
             }
+            touchedWa = false
             while (coroutineContext.isActive) {
-                // Cek ulang berkala: mendeteksi akun WhatsApp yang diganti di tengah sesi.
-                if (tasksSinceVerify >= REVERIFY_EVERY) {
+                // Cek ulang berkala & setiap kali WhatsApp disentuh blaster: mendeteksi akun WhatsApp
+                // yang diganti di tengah sesi (pesan harus terkirim dari nomor yang terverifikasi).
+                if (tasksSinceVerify >= REVERIFY_EVERY || touchedWa) {
+                    if (touchedWa) Engine.status("WhatsApp disentuh saat blast: memeriksa ulang nomor pengirim")
+                    touchedWa = false
                     verifySelf(prefs.waPackage, expected)?.let { err ->
                         Engine.notice(err)
                         return
@@ -263,18 +282,17 @@ class BlastAccessibilityService : AccessibilityService() {
                 }
             }
         } catch (e: CancellationException) {
-            val openBatch = synchronized(batchOpen) { batchOpen.toList().also { batchOpen.clear() } }
-            if (openBatch.isNotEmpty()) {
-                withContext(NonCancellable) {
-                    openBatch.forEach { id -> runCatching { api.release(id) } }
-                    Engine.status("${openBatch.size} nomor batch yang belum terkirim dikembalikan ke antrean")
-                }
-            }
+            withContext(NonCancellable) { settleBatch() }
             val pending = currentTaskId
             if (pending != null && !currentClicked) {
                 withContext(NonCancellable) {
                     runCatching { api.release(pending) }
                     Engine.status("Nomor yang belum terkirim dikembalikan ke antrean")
+                }
+            } else if (pending != null && !currentReported) {
+                // Kirim sudah ditekan tapi centang belum terbaca: jangan dikirim ulang. Cek ulang centang nanti.
+                withContext(NonCancellable) {
+                    runCatching { api.report(pending, "unconfirmed", "Dihentikan sebelum centang terbaca") }
                 }
             }
             Engine.status("Blast dihentikan")
@@ -299,6 +317,7 @@ class BlastAccessibilityService : AccessibilityService() {
     private suspend fun sendOne(task: Task, me: Me): Outcome {
         currentTaskId = task.id
         currentClicked = false
+        currentReported = false
         // Tidak memakai finally: saat STOP (pembatalan), id tugas masih dibutuhkan runLoop untuk melepasnya.
         val outcome = sendOneInner(task, me)
         currentTaskId = null
@@ -322,6 +341,13 @@ class BlastAccessibilityService : AccessibilityService() {
                 report(task, "failed", "Gagal mengunduh gambar")
                 return Outcome.FAILED
             }
+        }
+
+        // Percobaan ulang: periksa dulu apakah pesan ini ternyata sudah terkirim (mis. Kirim sudah ditekan
+        // tapi tidak terbaca). Bila sudah ada di chat, cukup laporkan centangnya, jangan kirim lagi.
+        if (task.attempts > 1) {
+            val already = try { findSentBefore(pkg, screen, task) } catch (e: ActivityNotFoundException) { null }
+            if (already != null) return finishAlreadySent(task, already)
         }
 
         try {
@@ -428,6 +454,12 @@ class BlastAccessibilityService : AccessibilityService() {
             return Outcome.FAILED
         }
         if (!clicked) {
+            // Tombol Kirim tidak ada: mungkin pesannya sudah terkirim (ditekan blaster / klik tidak terbaca).
+            val already = waRoot(pkg)?.takeIf { screen.hasBubbleText(it, task.message) }?.let { screen.lastOutgoingTick(it) ?: Tick.PENDING }
+            if (already != null) {
+                currentClicked = true
+                return finishAlreadySent(task, already)
+            }
             Engine.status("${task.phone}: tombol Kirim tidak ditemukan")
             Engine.update { it.copy(failed = it.failed + 1) }
             report(task, "failed", "Tombol kirim tidak ditemukan")
@@ -475,6 +507,16 @@ class BlastAccessibilityService : AccessibilityService() {
             delay(1000)
         }
         Engine.update { it.copy(countdown = 0) }
+
+        // Centang belum terbaca (mis. blaster membuka aplikasi lain selama jeda): buka lagi chatnya sebentar.
+        if (best == null || best.rank < Tick.SENT.rank) {
+            val again = try { openChatTo(pkg, task.phone, null); readTick(pkg, screen, 5_000) } catch (e: ActivityNotFoundException) { null }
+            if (again != null && again.rank >= Tick.SENT.rank) {
+                best = again
+                val r = report(task, again.apiStatus!!)
+                Engine.update { it.copy(sent = it.sent + 1, delivered = it.delivered + if (again.rank >= Tick.DELIVERED.rank) 1 else 0, reward = it.reward + (r?.rewarded ?: 0.0)) }
+            }
+        }
 
         return if (best != null && best.rank >= Tick.SENT.rank) {
             Engine.status("${task.phone}: ${tickLabel(best)}")
@@ -536,6 +578,41 @@ class BlastAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Buka chat [task] tanpa mengetik apa pun; centang pesan itu bila ternyata sudah pernah terkirim, atau null. */
+    private suspend fun findSentBefore(pkg: String, screen: WaScreen, task: Task): Tick? {
+        Engine.status("${task.phone}: memeriksa apakah pesan sudah pernah terkirim")
+        openChatTo(pkg, task.phone, null)
+        val deadline = SystemClock.elapsedRealtime() + 8_000
+        var entrySeen = 0L
+        while (SystemClock.elapsedRealtime() < deadline) {
+            delay(600)
+            val root = waRoot(pkg) ?: continue
+            if (screen.findEntry(root) == null) continue
+            if (entrySeen == 0L) entrySeen = SystemClock.elapsedRealtime()
+            if (screen.hasBubbleText(root, task.message)) {
+                delay(800)
+                return waRoot(pkg)?.let { screen.lastOutgoingTick(it) } ?: Tick.PENDING
+            }
+            if (SystemClock.elapsedRealtime() - entrySeen > 1_800) break
+        }
+        return null
+    }
+
+    /** Pesan ternyata sudah ada di chat: laporkan centangnya tanpa mengirim lagi. */
+    private suspend fun finishAlreadySent(task: Task, tick: Tick): Outcome {
+        currentClicked = true
+        Engine.status("${task.phone}: pesan sudah terkirim sebelumnya, tidak dikirim ulang (${tickLabel(tick)})")
+        if (tick.rank >= Tick.SENT.rank) {
+            val r = report(task, tick.apiStatus!!)
+            Engine.update { it.copy(sent = it.sent + 1, delivered = it.delivered + if (tick.rank >= Tick.DELIVERED.rank) 1 else 0, reward = it.reward + (r?.rewarded ?: 0.0)) }
+            delay(Random.nextLong(1500, 3000))
+            return Outcome.SENT
+        }
+        report(task, "unconfirmed", "Masih ikon jam (tertunda)")
+        Engine.update { it.copy(failed = it.failed + 1) }
+        return Outcome.UNCONFIRMED
+    }
+
     private fun tickLabel(t: Tick) = when (t) {
         Tick.READ -> "dibaca (centang biru)"
         Tick.DELIVERED -> "centang 2"
@@ -586,7 +663,7 @@ class BlastAccessibilityService : AccessibilityService() {
             is BatchClaim.Got -> c.tasks
         }
         batchOpen.addAll(tasks.map { it.id })
-        val releaseRest = suspend { batchOpen.toList().forEach { runCatching { api.release(it) } }; batchOpen.clear() }
+        val releaseRest = suspend { settleBatch() }
         notify("Batch · ${tasks.size} " + tl("nomor", "numbers", "个号码", "नंबर", "نمبر"))
 
         // 1) Draft
@@ -674,6 +751,21 @@ class BlastAccessibilityService : AccessibilityService() {
 
     private fun batchDone(t: Task) { batchOpen.remove(t.id) }
 
+    /**
+     * Akhiri batch yang terputus: nomor yang belum dikirim dikembalikan ke antrean; nomor yang tombol
+     * Kirim-nya sudah ditekan dilaporkan tanpa centang (dicek ulang nanti), TIDAK dikirim ulang.
+     */
+    private suspend fun settleBatch() {
+        val open = synchronized(batchOpen) { batchOpen.toList().also { batchOpen.clear() } }
+        val clicked = synchronized(batchClicked) { batchClicked.toSet().also { batchClicked.clear() } }
+        var back = 0
+        for (id in open) {
+            if (id in clicked) runCatching { api.report(id, "unconfirmed", "Dihentikan sebelum centang terbaca") }
+            else if (runCatching { api.release(id) }.isSuccess) back++
+        }
+        if (back > 0) Engine.status("$back nomor batch yang belum terkirim dikembalikan ke antrean")
+    }
+
     private sealed class SendRes {
         data class Tick(val tick: com.mnwspro.manual.Tick) : SendRes()
         object Pending : SendRes()
@@ -701,7 +793,7 @@ class BlastAccessibilityService : AccessibilityService() {
         while (SystemClock.elapsedRealtime() < deadline) {
             val root = waRoot(pkg)
             val send = root?.let { screen.findSendButton(it) }
-            if (send != null && screen.click(send)) { clicked = true; break }
+            if (send != null && screen.click(send)) { clicked = true; batchClicked.add(t.id); break }
             delay(300)
         }
         if (!clicked) return SendRes.Failed
@@ -741,6 +833,7 @@ class BlastAccessibilityService : AccessibilityService() {
     private suspend fun typeMessage(pkg: String, screen: WaScreen, message: String): Boolean {
         Engine.status("Mengetik pesan (${message.length} karakter)")
         var entry = waRoot(pkg)?.let { screen.findEntry(it) } ?: return false
+        WaScreen.lastClickAt = SystemClock.elapsedRealtime()
         entry.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         delay(Random.nextLong(400, 900))
         val typed = StringBuilder()
@@ -879,7 +972,10 @@ class BlastAccessibilityService : AccessibilityService() {
     private suspend fun report(task: Task, status: String, reason: String? = null): ReportResult? {
         repeat(3) { attempt ->
             try {
-                return api.report(task.id, status, reason)
+                return api.report(task.id, status, reason).also {
+                    if (task.id == currentTaskId) currentReported = true
+                    batchClicked.remove(task.id)
+                }
             } catch (e: ApiException) {
                 if (e.code in 400..499) {
                     Engine.status("Lapor $status ditolak: ${e.message}")
@@ -969,7 +1065,7 @@ class BlastAccessibilityService : AccessibilityService() {
 
     companion object {
         const val ACTION_STOP = "com.mnwspro.manual.STOP"
-        private const val REVERIFY_EVERY = 40
+        private const val REVERIFY_EVERY = 15
         private const val WATCH_CURRENT_MS = 10_000L
         private const val RECHECK_MIN_LEFT_MS = 8_000L
         private const val MAX_FAILED_STREAK = 3
