@@ -924,8 +924,12 @@ class BlastAccessibilityService : AccessibilityService() {
                     }
                     continue
                 }
-                if (screen.isSelfChat(root)) { result = null; break }
                 if (entrySince == 0L) entrySince = SystemClock.elapsedRealtime()
+                // Tunggu bilah atas selesai digambar (tombol panggilan muncul belakangan), lalu pastikan dua kali.
+                if (SystemClock.elapsedRealtime() - entrySince >= 1_200 && screen.isSelfChat(root)) {
+                    delay(700)
+                    if (waRoot(pkg)?.let { screen.isSelfChat(it) } == true) { result = null; break }
+                }
                 if (SystemClock.elapsedRealtime() - entrySince > 4_000) {
                     result = "Nomor $phone bukan akun WhatsApp yang login di HP ini. Isi nomor WhatsApp kamu sendiri."
                     break

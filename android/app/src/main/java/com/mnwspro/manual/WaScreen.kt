@@ -38,11 +38,36 @@ class WaScreen(private val pkg: String) {
         t.length <= 20 && PICKER_WORDS.any { t.startsWith(it) }
     } != null
 
-    /** Chat ke nomor sendiri: WhatsApp menandainya "(Anda)" / "(You)" / "Kirim pesan ke diri sendiri". */
-    fun isSelfChat(root: AccessibilityNodeInfo): Boolean = findFirst(root) { n ->
-        val t = listOfNotNull(n.text?.toString(), n.contentDescription?.toString()).joinToString(" ").lowercase()
-        t.length <= 80 && SELF_WORDS.any { t.contains(it) }
-    } != null
+    /**
+     * Chat ke nomor sendiri: WhatsApp menandainya "(Anda)" / "(You)" / "Kirim pesan ke diri sendiri".
+     * Label itu bisa dipalsukan dengan menyimpan kontak bernama mis. "Budi (Anda)", jadi chat juga harus
+     * tanpa tombol telepon / video call: chat ke diri sendiri tidak punya tombol panggilan, chat kontak punya.
+     */
+    fun isSelfChat(root: AccessibilityNodeInfo): Boolean {
+        val label = findFirst(root) { n ->
+            val t = listOfNotNull(n.text?.toString(), n.contentDescription?.toString()).joinToString(" ").lowercase()
+            t.length <= 80 && SELF_WORDS.any { t.contains(it) }
+        } != null
+        return label && !hasCallButton(root)
+    }
+
+    /** Tombol telepon / video call di bilah atas chat. */
+    fun hasCallButton(root: AccessibilityNodeInfo): Boolean {
+        if (CALL_IDS.any { id -> byId(root, id).any { it.isVisibleToUser } }) return true
+        val screen = Rect().also { root.getBoundsInScreen(it) }
+        val topLimit = screen.top + (screen.height() * 0.22f).toInt()
+        val r = Rect()
+        return findFirst(root) { n ->
+            val d = n.contentDescription?.toString()?.trim()?.lowercase() ?: return@findFirst false
+            // Tombol ikon saja: tanpa teks, deskripsi pendek, bukan judul chat / foto profil (nama bisa berisi "call").
+            if (d.isEmpty() || d.length > 30 || !n.isVisibleToUser || !n.text.isNullOrBlank()) return@findFirst false
+            if (SELF_WORDS.any { d.contains(it) }) return@findFirst false
+            n.getBoundsInScreen(r)
+            if (r.bottom > topLimit) return@findFirst false
+            val tokens = d.split(' ', '-', ',', '.').filter { it.isNotEmpty() }
+            CALL_WORDS.any { w -> if (w.contains(' ') || w.any { it.code > 0x2FF }) d.contains(w) else tokens.contains(w) }
+        } != null
+    }
 
     /** Layar/dialog WhatsApp yang menandakan akun dibatasi, diblokir, atau keluar. */
     fun findBlockedText(root: AccessibilityNodeInfo): String? {
@@ -174,6 +199,15 @@ class WaScreen(private val pkg: String) {
 
         private fun normText(s: String) = s.lowercase().replace(Regex("[*_~`]"), "").replace(Regex("\\s+"), " ").trim()
 
+        private val CALL_IDS = listOf("menuitem_video_call", "menuitem_voice_call", "menuitem_call", "voip_call_btn", "video_call_btn", "audio_call_btn")
+        // Deskripsi tombol panggilan di bilah atas (beberapa bahasa). Kata latin tunggal dicocokkan per kata.
+        private val CALL_WORDS = listOf(
+            "call", "calls", "video call", "voice call", "audio call", "panggilan", "panggil", "telepon",
+            "llamada", "videollamada", "chamada", "videochamada", "ligar", "chiamata", "videochiamata", "chiama",
+            "appel", "appeler", "anruf", "videoanruf", "sprachanruf", "anrufen", "arama",
+            "połączenie", "звонок", "видеозвонок", "аудиозвонок", "دعوة", "مكالمة", "اتصال", "تماس",
+            "通话", "通話", "कॉल", "کال", "โทร", "gọi", "tawag",
+        )
         private val SEND_WORDS = setOf("send", "kirim", "enviar", "envoyer", "senden", "भेजें")
         private val OK_WORDS = setOf("ok", "oke", "baik", "aceptar")
         private val SELF_ISSUE_WORDS = listOf(
