@@ -1412,3 +1412,51 @@ test('nomor pantau: akun + nomor WA yang sudah 2x terbukti jujur tidak dikirimi 
   await call('POST', `/api/tasks/${t4.id}/release`, null, tok);
   await pool.query('update seed_numbers set active = false where id = any($1)', [ids]);
 });
+
+test('tertangkap curang: nomor kampanye kembali ke antrean & reward ditarik', { skip }, async () => {
+  const { checkSeeds } = await import('../src/seeds.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await pool.query(`update seed_numbers set active = false`);
+  await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_window_minutes: 30, seed_action: 'hold', seed_fail_threshold: 1, fraud_revert: true, fraud_revert_days: 7, reward_on: 'sent', reward_per_message: 100, reward_per_message_text: 100 }, T);
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'Balik', message: 'Halo {nama} ada promo baru hari ini', targets: '081266800001,A\n081266800002,B\n081266800003,C' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const u = await call('POST', '/api/auth/register', { username: 'palsubiru', password: 'rahasia1' });
+  const tok = u.body.token;
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700099', verified: true }, tok);
+  const done = [];
+  for (let i = 0; i < 2; i++) {
+    await pool.query('update users set last_claim_at = null');
+    const t = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+    assert.equal((await call('POST', `/api/tasks/${t.id}/report`, { status: 'read' }, tok)).body.rewarded, 100);
+    done.push(t.id);
+  }
+  assert.equal(Number((await call('GET', '/api/me', null, tok)).body.balance), 200);
+  // Tugas nomor pantau -> lapor dibaca -> tertangkap.
+  const seedId = (await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('R', '6281299900201', 'connected', now() - interval '2 hours', now()) returning id`)).rows[0].id;
+  await call('PUT', '/api/admin/settings', { seed_rate: 1 }, T);
+  await pool.query('update users set last_claim_at = null');
+  const ts = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+  assert.equal(ts.phone, '6281299900201');
+  await call('POST', `/api/tasks/${ts.id}/report`, { status: 'read' }, tok);
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [ts.id]);
+  await checkSeeds();
+  const back = (await pool.query('select status, claimed_by, excluded_users from targets where id = any($1)', [done])).rows;
+  assert.ok(back.every((r) => r.status === 'pending' && r.claimed_by === null && r.excluded_users.map(Number).includes(Number(u.body.user.id))), JSON.stringify(back));
+  const me = (await call('GET', '/api/me', null, tok)).body;
+  assert.equal(Number(me.balance), 100); // hanya reward tugas pantau yang tersisa
+  assert.equal(me.wd_hold, true);
+  const f = (await call('GET', '/api/admin/fraud', null, T)).body.items.find((x) => x.username === 'palsubiru');
+  assert.match(f.detail, /2 nomor dikembalikan ke kampanye, reward Rp200 ditarik/);
+  // Blaster lain mengirim ulang nomor itu; blaster curang tidak pernah mendapatkannya lagi.
+  await call('PUT', '/api/admin/settings', { seed_rate: 0 }, T);
+  await pool.query('update users set last_claim_at = null');
+  const again = (await call('POST', '/api/tasks/claim', null, tok)).body;
+  assert.ok(!again.task || !done.includes(again.task.id));
+  if (again.task) await call('POST', `/api/tasks/${again.task.id}/release`, null, tok);
+  const other = await call('POST', '/api/auth/register', { username: 'pengganti', password: 'rahasia1' });
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700098', verified: true }, other.body.token);
+  const got = (await call('POST', '/api/tasks/claim', null, other.body.token)).body.task;
+  assert.ok(got);
+  await pool.query('update seed_numbers set active = false where id = $1', [seedId]);
+});

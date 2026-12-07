@@ -63,6 +63,8 @@ export const DEFAULTS = {
   seed_fail_threshold: 1, // ambil tindakan setelah N catatan curang terbuka
   pattern_check: true, // deteksi pola: hampir semua pesan langsung dibaca
   reward_hold_hours: 0, // reward baru bisa ditarik setelah N jam; 0 = langsung
+  fraud_revert: true, // tertangkap curang (nomor pantau): nomor & reward kampanye dikembalikan ke antrean
+  fraud_revert_days: 7, // pesan N hari terakhir yang dikembalikan
   seed_trust_after: 2, // akun + nomor WA yang sudah N kali terbukti pesannya masuk tidak dikirimi nomor pantau lagi; 0 = mati
   seed_trust_days: 7, // kepercayaan berlaku N hari, lalu dicek ulang; 0 = selamanya
   block_unofficial_wa: false, // tolak klaim dari WhatsApp modifikasi (GB/FM/YO)
@@ -172,6 +174,8 @@ export function normalizeSettings(raw) {
     seed_fail_threshold: clamp(int(s.seed_fail_threshold, DEFAULTS.seed_fail_threshold), 1, 20),
     pattern_check: bool(s.pattern_check, true),
     reward_hold_hours: clamp(int(s.reward_hold_hours, DEFAULTS.reward_hold_hours), 0, 720),
+    fraud_revert: bool(s.fraud_revert, true),
+    fraud_revert_days: clamp(int(s.fraud_revert_days, DEFAULTS.fraud_revert_days), 1, 90),
     seed_trust_after: clamp(int(s.seed_trust_after, DEFAULTS.seed_trust_after), 0, 50),
     seed_trust_days: clamp(int(s.seed_trust_days, DEFAULTS.seed_trust_days), 0, 365),
     block_unofficial_wa: bool(s.block_unofficial_wa, false),

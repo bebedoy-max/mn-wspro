@@ -203,6 +203,8 @@ export default async function seeds(el, { embedded = false } = {}) {
           <label>Status jujur berlaku (hari)<input name="seed_trust_days" type="number" min="0" max="365" value="${s.seed_trust_days}"><small class="hint">Setelah itu dicek ulang. 0 = selamanya.</small></label>
         </div>
         <label>Tahan reward baru selama (jam)<input name="reward_hold_hours" type="number" min="0" max="720" value="${s.reward_hold_hours}"><small class="hint">0 = langsung bisa ditarik. Disarankan 24, memberi waktu sistem menangkap kecurangan sebelum uang keluar.</small></label>
+        <label class="check"><input type="checkbox" name="fraud_revert" ${s.fraud_revert ? 'checked' : ''}> Tertangkap curang: kembalikan nomor &amp; tarik reward pesannya</label>
+        <label>… dari pesan berapa hari terakhir<input name="fraud_revert_days" type="number" min="1" max="90" value="${s.fraud_revert_days}"><small class="hint">Nomor kembali ke antrean kampanyenya dan dikirim blaster lain (tidak pernah ke dia lagi). Reward &amp; komisi referral dari pesan itu ditarik; saldo bisa minus.</small></label>
         <label class="check"><input type="checkbox" name="pattern_check" ${s.pattern_check ? 'checked' : ''}> Deteksi pola centang biru tidak wajar</label>
         <p class="error" data-err></p>
         <button type="submit">${icon('check')} Simpan</button>
@@ -210,9 +212,10 @@ export default async function seeds(el, { embedded = false } = {}) {
     const f = $('#seedForm');
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const body = Object.fromEntries(['seed_rate', 'seed_window_minutes', 'seed_fail_threshold', 'reward_hold_hours', 'seed_trust_after', 'seed_trust_days'].map((k) => [k, Number(f[k].value)]));
+      const body = Object.fromEntries(['seed_rate', 'seed_window_minutes', 'seed_fail_threshold', 'reward_hold_hours', 'seed_trust_after', 'seed_trust_days', 'fraud_revert_days'].map((k) => [k, Number(f[k].value)]));
       body.seed_action = f.seed_action.value;
       body.pattern_check = f.pattern_check.checked;
+      body.fraud_revert = f.fraud_revert.checked;
       $('[data-err]', f).textContent = '';
       try { await api('PUT', '/admin/settings', body); toast('Pengaturan disimpan'); } catch (ex) { $('[data-err]', f).textContent = ex.message; }
     });

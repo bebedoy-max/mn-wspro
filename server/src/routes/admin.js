@@ -17,7 +17,7 @@ import { monitorRouter, WD_CLAIM_TTL_MIN } from './monitor.js';
 import { listProviders, saveProviders } from '../payout.js';
 import { latestRelease, uploadRelease } from '../releases.js';
 import { isOnchain, LABEL, normalizeTxid, verifyTransfer } from '../usdt.js';
-import { createSeed, listFraud, listReceipts, listSeeds, resolveFraud, seedStatus, updateSeed } from '../seeds.js';
+import { createSeed, revertUserTasks, listFraud, listReceipts, listSeeds, resolveFraud, seedStatus, updateSeed } from '../seeds.js';
 import { pairingInfo, startPairing, unlinkSeed } from '../seedwa.js';
 
 export const adminRouter = Router();
@@ -687,7 +687,7 @@ function pairPhone(raw) {
 const pickSeedSettings = (s) => ({
   seed_rate: s.seed_rate, seed_window_minutes: s.seed_window_minutes, seed_action: s.seed_action,
   seed_fail_threshold: s.seed_fail_threshold, pattern_check: s.pattern_check, reward_hold_hours: s.reward_hold_hours,
-  seed_trust_after: s.seed_trust_after, seed_trust_days: s.seed_trust_days,
+  seed_trust_after: s.seed_trust_after, seed_trust_days: s.seed_trust_days, fraud_revert: s.fraud_revert, fraud_revert_days: s.fraud_revert_days,
 });
 adminRouter.get('/seeds', requireSuperAdmin, wrap(async (_req, res) => {
   res.json({ items: await listSeeds(), settings: pickSeedSettings(await getSettings()) });
@@ -736,6 +736,11 @@ adminRouter.get('/devices', requireSuperAdmin, wrap(async (_req, res) => {
 }));
 adminRouter.get('/fraud', requireSuperAdmin, wrap(async (req, res) => {
   res.json({ items: await listFraud({ open: req.query.all !== '1', userId: req.query.user ? Number(req.query.user) : null }) });
+}));
+/** Manual: kembalikan nomor kampanye blaster ke antrean & tarik reward pesannya (N hari terakhir). */
+adminRouter.post('/users/:id/revert-tasks', requireSuperAdmin, wrap(async (req, res) => {
+  const days = Math.min(90, Math.max(1, Number(req.body?.days) || 7));
+  res.json(await tx((c) => revertUserTasks(c, idParam(req), days)));
 }));
 adminRouter.post('/fraud/user/:id/resolve', requireSuperAdmin, wrap(async (req, res) => {
   await resolveFraud(req.user.id, idParam(req), { release: !!req.body?.release });

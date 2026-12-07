@@ -167,7 +167,53 @@ export const FRAUD_TEXT = {
   pattern_read: 'Pola tidak wajar: hampir semua pesan langsung dibaca (centang biru) begitu dikirim',
 };
 
+/**
+ * Blaster tertangkap curang: semua nomor kampanye yang ia ambil dalam `days` hari terakhir dikembalikan ke antrean
+ * kampanyenya (dikirim ulang oleh blaster lain, tidak pernah ke dia lagi) dan reward pesannya (beserta komisi
+ * referral dari pesan itu) ditarik. Riwayat lama disimpan di target_rounds. Mengembalikan { n, amount }.
+ */
+export async function revertUserTasks(c, userId, days) {
+  const { rows } = await c.query(
+    `select t.id, t.campaign_id from targets t join campaigns c on c.id = t.campaign_id
+     where t.claimed_by = $1 and t.seed_id is null and c.status in ('running', 'paused', 'completed')
+       and t.status in ('claimed', 'sent', 'delivered', 'read', 'unconfirmed')
+       and t.claimed_at > now() - make_interval(days => $2::int)
+     for update of t`,
+    [userId, days],
+  );
+  if (!rows.length) return { n: 0, amount: 0 };
+  const ids = rows.map((r) => r.id);
+  const { rows: amt } = await c.query(
+    `select coalesce(sum(amount), 0)::numeric as amount from reward_ledger where kind = 'message' and user_id = $1 and target_id = any($2)`,
+    [userId, ids],
+  );
+  await c.query(`delete from reward_ledger where target_id = any($1) and (kind = 'message' or kind = 'referral')`, [ids]);
+  await c.query(
+    `insert into target_rounds (target_id, round, user_id, sender_phone, status, sent_at, fail_reason)
+     select id, round, claimed_by, sender_phone, 'failed', sent_at, 'Dibatalkan (curang), lapor: ' || status from targets where id = any($1)`,
+    [ids],
+  );
+  await c.query(
+    `update targets set status = 'pending',
+       excluded_users = case when $2::bigint = any(excluded_users) then excluded_users else array_append(excluded_users, $2::bigint) end,
+       claimed_by = null, claimed_at = null, attempts = 0, sent_at = null, delivered_at = null, read_at = null,
+       fail_reason = null, rechecked_at = null, recheck_count = 0, sender_phone = null, with_image = null, message = null
+     where id = any($1)`,
+    [ids, userId],
+  );
+  await c.query(
+    `update campaigns set status = 'running', updated_at = now() where status = 'completed' and id = any($1)`,
+    [[...new Set(rows.map((r) => r.campaign_id))]],
+  );
+  return { n: ids.length, amount: Number(amt[0].amount) };
+}
+
 async function recordFraud(c, s, userId, targetId, kind, detail) {
+  // Bukti nyata dari nomor pantau (bukan dugaan pola): kembalikan nomor & reward ke kampanye.
+  if (s.fraud_revert && kind !== 'pattern_read' && s.seed_action !== 'flag') {
+    const r = await revertUserTasks(c, userId, s.fraud_revert_days);
+    if (r.n) detail += ` · ${r.n} nomor dikembalikan ke kampanye, reward Rp${Math.round(r.amount).toLocaleString('id-ID')} ditarik`;
+  }
   await c.query('insert into fraud_events (user_id, target_id, kind, detail) values ($1, $2, $3, $4)', [userId, targetId, kind, detail]);
   const { rows } = await c.query('select count(*)::int as n from fraud_events where user_id = $1 and resolved_at is null', [userId]);
   if (rows[0].n < s.seed_fail_threshold || s.seed_action === 'flag') return;

@@ -187,6 +187,7 @@ export async function openUser(id, onChange) {
       </div>
       <div class="row-btns">
         ${canManage && !self ? `<button type="button" class="${u.active ? 'danger' : 'ghost'}" data-bl>${icon('ban')} ${u.active ? 'Blacklist' : 'Buka blacklist'}</button>` : ''}
+        ${canManage && u.role === 'blaster' ? `<button type="button" class="ghost" data-revert>${icon('refresh')} Kembalikan nomor &amp; reward</button>` : ''}
         ${canManage && u.role === 'blaster' ? `<button type="button" class="ghost" data-hold>${icon('lock')} ${d.balance.wd_hold ? 'Lepas tahanan WD' : 'Tahan penarikan'}</button>` : ''}
         ${canManage ? `<button type="button" class="ghost" data-reset>${icon('key')} Reset sandi</button>` : ''}
         ${canManage && u.role === 'blaster' ? `<button type="button" class="ghost" data-tgreset>${icon('send')} Reset Telegram</button>` : ''}
@@ -231,6 +232,16 @@ export async function openUser(id, onChange) {
       await api('DELETE', `/admin/users/${u.id}/telegram`);
       changed = true;
       toast(`Telegram ${u.username} direset`);
+      dlg.close();
+    } catch (ex) { toast(ex.message, 'bad'); }
+  });
+  $('[data-revert]', dlg)?.addEventListener('click', async () => {
+    const days = await promptBox(`Kembalikan nomor & tarik reward ${u.username}?`, 'Pesan berapa hari terakhir (1-90). Nomor kembali ke antrean kampanye & dikirim blaster lain; reward pesan itu ditarik.', { value: '7', okLabel: 'Kembalikan' });
+    if (days === null) return;
+    try {
+      const r = await api('POST', `/admin/users/${u.id}/revert-tasks`, { days: Number(days) || 7 });
+      changed = true;
+      toast(`${num(r.n)} nomor dikembalikan, reward ${rp(r.amount)} ditarik`);
       dlg.close();
     } catch (ex) { toast(ex.message, 'bad'); }
   });
