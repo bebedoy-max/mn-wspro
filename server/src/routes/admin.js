@@ -5,7 +5,7 @@ import { HttpError, wrap } from '../errors.js';
 import {
   hashPassword, isStaff, requireAdmin, requireAuth, requireSuperAdmin, validateCredentials,
 } from '../auth.js';
-import { parseTargets, renderMessage, unknownPlaceholders } from '../message.js';
+import { normalizeOwnPhone, parseTargets, renderMessage, unknownPlaceholders } from '../message.js';
 import { decodeImage } from '../media.js';
 import { roundCandidate, roundStatsSql } from '../tasks.js';
 import { onCampaignStarted, onDataAdded, queuePush } from '../events.js';
@@ -16,6 +16,8 @@ import { monitorRouter, WD_CLAIM_TTL_MIN } from './monitor.js';
 import { listProviders, saveProviders } from '../payout.js';
 import { latestRelease, uploadRelease } from '../releases.js';
 import { isOnchain, LABEL, normalizeTxid, verifyTransfer } from '../usdt.js';
+import { createSeed, listFraud, listReceipts, listSeeds, resolveFraud, seedStatus, updateSeed } from '../seeds.js';
+import { pairingInfo, startPairing, unlinkSeed } from '../seedwa.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
@@ -69,7 +71,7 @@ adminRouter.get('/summary', wrap(async (_req, res) => {
 // ---------- Kampanye ----------
 adminRouter.get('/campaigns', wrap(async (_req, res) => {
   const s = await getSettings();
-  const { rows } = await pool.query(`${CAMPAIGN_STATS(s)} group by c.id order by c.id desc`);
+  const { rows } = await pool.query(`${CAMPAIGN_STATS(s)} where c.status <> 'system' group by c.id order by c.id desc`);
   res.json({ items: rows, max_rounds: s.max_rounds });
 }));
 
@@ -112,7 +114,7 @@ async function insertTargets(c, campaignId, text, country) {
     const r = await c.query(
       `insert into targets (campaign_id, phone, vars)
        select $1, x.phone, x.vars from jsonb_to_recordset($2::jsonb) as x(phone text, vars jsonb)
-       on conflict (campaign_id, phone) do nothing`,
+       on conflict (campaign_id, phone) where seed_id is null do nothing`,
       [campaignId, JSON.stringify(chunk)],
     );
     added += r.rowCount;
@@ -179,7 +181,7 @@ adminRouter.post('/campaigns', wrap(async (req, res) => {
 /** Kampanye yang sudah selesai dikunci: tidak bisa diubah, ditambah nomor, atau diganti gambarnya. */
 async function assertEditable(id, db = pool) {
   const { rows } = await db.query('select status from campaigns where id = $1', [id]);
-  if (!rows[0]) throw new HttpError(404, 'Kampanye tidak ditemukan');
+  if (!rows[0] || rows[0].status === 'system') throw new HttpError(404, 'Kampanye tidak ditemukan');
   if (rows[0].status === 'completed') {
     throw new HttpError(409, 'Kampanye sudah selesai dan tidak bisa diubah. Pakai "Duplikat kampanye" untuk membuat kampanye baru dengan isi yang sama.');
   }
@@ -225,7 +227,7 @@ adminRouter.post('/campaigns/:id/status', wrap(async (req, res) => {
     `with prev as (select status from campaigns where id = $1)
      update campaigns set status = $2, updated_at = now(),
        started_at = case when $2 = 'running' and status <> 'running' then now() else started_at end
-     where id = $1 returning *, (select status from prev) as prev_status`, [id, status],
+     where id = $1 and status <> 'system' returning *, (select status from prev) as prev_status`, [id, status],
   );
   if (!rows[0]) throw new HttpError(404, 'Kampanye tidak ditemukan');
   if (status === 'running' && rows[0].prev_status !== 'running') await onCampaignStarted().catch((e) => console.error('[push]', e.message));
@@ -311,6 +313,7 @@ adminRouter.delete('/campaigns/:id/images/:imageId', wrap(async (req, res) => {
 adminRouter.delete('/campaigns/:id', wrap(async (req, res) => {
   const id = idParam(req);
   const { rows: st } = await pool.query('select status from campaigns where id = $1', [id]);
+  if (st[0]?.status === 'system') throw new HttpError(404, 'Kampanye tidak ditemukan');
   if (st[0]?.status === 'completed') throw new HttpError(409, 'Kampanye yang sudah selesai tidak bisa dihapus (riwayat & laporan tetap tersimpan).');
   const { rows } = await pool.query(
     `select exists (select 1 from reward_ledger r join targets t on t.id = r.target_id where t.campaign_id = $1) as paid`,
@@ -670,4 +673,75 @@ adminRouter.patch('/app-release', requireSuperAdmin, wrap(async (req, res) => {
   const force = req.body?.force_update !== undefined ? !!req.body.force_update : r.force_update;
   await pool.query('update app_releases set notes = $2, force_update = $3 where id = $1', [r.id, notes, force]);
   res.json({ release: await latestRelease() });
+}));
+
+// ---------- Nomor pantau (anti kecurangan) & catatan kecurangan (super admin) ----------
+/** Nomor untuk kode pairing (opsional; kosong = QR). */
+function pairPhone(raw) {
+  if (!String(raw ?? '').trim()) return null;
+  const p = normalizeOwnPhone(raw);
+  if (!p) throw new HttpError(400, 'Nomor WhatsApp tidak valid');
+  return p;
+}
+const pickSeedSettings = (s) => ({
+  seed_rate: s.seed_rate, seed_window_minutes: s.seed_window_minutes, seed_action: s.seed_action,
+  seed_fail_threshold: s.seed_fail_threshold, pattern_check: s.pattern_check, reward_hold_hours: s.reward_hold_hours,
+});
+adminRouter.get('/seeds', requireSuperAdmin, wrap(async (_req, res) => {
+  res.json({ items: await listSeeds(), settings: pickSeedSettings(await getSettings()) });
+}));
+/** Tambah nomor pantau lalu langsung mulai menautkan (QR, atau kode pairing bila `phone` diisi). */
+adminRouter.post('/seeds', requireSuperAdmin, wrap(async (req, res) => {
+  const phone = pairPhone(req.body?.phone);
+  const id = await createSeed(req.body ?? {});
+  await startPairing(id, { phone });
+  res.status(201).json({ id });
+}));
+adminRouter.post('/seeds/:id/pair', requireSuperAdmin, wrap(async (req, res) => {
+  const id = idParam(req);
+  const phone = pairPhone(req.body?.phone);
+  await seedStatus(id);
+  await startPairing(id, { phone });
+  res.json({ ok: true });
+}));
+/** Dipanggil berkala oleh dialog tautkan: status + QR / kode pairing terbaru. */
+adminRouter.get('/seeds/:id/pair', requireSuperAdmin, wrap(async (req, res) => {
+  const id = idParam(req);
+  res.json({ ...(await seedStatus(id)), ...(await pairingInfo(id)) });
+}));
+adminRouter.get('/seeds/:id/receipts', requireSuperAdmin, wrap(async (req, res) => {
+  res.json({ items: await listReceipts(idParam(req)) });
+}));
+adminRouter.patch('/seeds/:id', requireSuperAdmin, wrap(async (req, res) => {
+  await updateSeed(idParam(req), req.body ?? {});
+  res.json({ ok: true });
+}));
+adminRouter.post('/seeds/:id/unlink', requireSuperAdmin, wrap(async (req, res) => {
+  const id = idParam(req);
+  await seedStatus(id);
+  await unlinkSeed(id);
+  res.json({ ok: true });
+}));
+adminRouter.delete('/seeds/:id', requireSuperAdmin, wrap(async (req, res) => {
+  const id = idParam(req);
+  await seedStatus(id);
+  await unlinkSeed(id);
+  await pool.query('delete from seed_numbers where id = $1', [id]);
+  res.json({ ok: true });
+}));
+adminRouter.get('/fraud', requireSuperAdmin, wrap(async (req, res) => {
+  res.json({ items: await listFraud({ open: req.query.all !== '1', userId: req.query.user ? Number(req.query.user) : null }) });
+}));
+adminRouter.post('/fraud/user/:id/resolve', requireSuperAdmin, wrap(async (req, res) => {
+  await resolveFraud(req.user.id, idParam(req), { release: !!req.body?.release });
+  res.json({ ok: true });
+}));
+adminRouter.post('/users/:id/wd-hold', requireSuperAdmin, wrap(async (req, res) => {
+  const hold = !!req.body?.hold;
+  const { rowCount } = await pool.query(
+    'update users set wd_hold = $2, wd_hold_reason = case when $2 then $3 else null end where id = $1',
+    [idParam(req), hold, String(req.body?.reason ?? '').trim().slice(0, 200) || 'Ditahan admin'],
+  );
+  if (!rowCount) throw new HttpError(404, 'User tidak ditemukan');
+  res.json({ ok: true });
 }));

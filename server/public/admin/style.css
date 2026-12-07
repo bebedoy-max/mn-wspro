@@ -289,6 +289,13 @@ form.modal-body .modal-foot { margin: 16px -20px -16px; }
 .toast.out { opacity: 0; transform: translateY(8px); }
 
 /* ---------- Responsif ---------- */
+@media (max-width: 1440px) {
+  .topbar > .me .live { display: none; }
+  .seg a { padding-left: 11px; padding-right: 11px; }
+}
+@media (max-width: 1300px) {
+  .topbar > .me .me-chip div { display: none; }
+}
 @media (max-width: 1180px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-3 { grid-template-columns: 1fr 1fr; }
@@ -631,3 +638,17 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
 .th-sort:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
 .u-msort { display: none; }
 @media (max-width: 640px) { .u-msort { display: block; flex: 1 1 100%; } }
+
+/* Nomor pantau */
+.alert { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 12px; margin-bottom: 12px; font-size: 13.5px; }
+.alert svg { width: 18px; height: 18px; flex: none; }
+.alert.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
+.pair-box { display: grid; place-items: center; min-height: 260px; text-align: center; }
+.pair-box .qr { background: #fff; padding: 10px; border-radius: 12px; line-height: 0; }
+.pair-box .qr svg { width: 260px; height: 260px; max-width: 70vw; max-height: 70vw; }
+.pair-code { font-size: 34px; font-weight: 800; letter-spacing: 4px; color: var(--brand); margin-bottom: 14px; }
+.pair-ok { display: grid; gap: 6px; justify-items: center; color: var(--ok); }
+.pair-ok svg { width: 48px; height: 48px; }
+.modal-body.list { display: grid; gap: 8px; }
+.row-item { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; background: var(--card2); color: var(--text); border: 1px solid var(--line-soft); }
+.row-item svg { width: 20px; height: 20px; flex: none; }

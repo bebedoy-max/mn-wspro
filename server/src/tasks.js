@@ -4,6 +4,7 @@ import { renderMessage } from './message.js';
 import { AUTO_STEP, effectiveSpeed, FAST_SPEEDS, getSettings, speedOf } from './settings.js';
 import { getAccount, providerEnabled } from './payout.js';
 import { currentRate, minUsdt, networkFee, quote } from './usdt.js';
+import { maybeSeedTask } from './seeds.js';
 
 export const RANK = { sent: 1, delivered: 2, read: 3 };
 export const REPORT_STATUSES = ['sent', 'delivered', 'read', 'unconfirmed', 'failed', 'invalid'];
@@ -70,7 +71,7 @@ export async function claimTask(userId) {
     );
 
     const { rows } = await c.query(
-      `select t.id, t.vars, c.message as template, c.message_variants as variants
+      `select t.id, t.vars, c.message as template, c.message_variants as variants, c.id as campaign_id, c.name as campaign_name
        from targets t join campaigns c on c.id = t.campaign_id
        where c.status = 'running' and t.status = 'pending' and not ($1::bigint = any(t.excluded_users))
        order by c.id, t.round, t.id
@@ -80,8 +81,13 @@ export async function claimTask(userId) {
     );
     const pick = rows[0];
     if (!pick) return { none: true };
+    pick.template_pick = pickTemplate(pick);
 
-    const message = renderMessage(pickTemplate(pick), pick.vars);
+    // Sesekali: tugas ke nomor pantau (tampil sama persis dengan tugas kampanye ini).
+    const seedTask = await maybeSeedTask(c, userId, s, pick, u.send_image);
+    if (seedTask) return { task: withReward(seedTask) };
+
+    const message = renderMessage(pick.template_pick, pick.vars);
     // Percobaan ulang (setelah gagal) memakai teks & gambar yang sama, agar aplikasi bisa mengenali pesan
     // yang ternyata sudah terkirim di chat itu dan tidak mengirimnya dua kali.
     await c.query(
@@ -432,15 +438,31 @@ export async function resetAutoSlow(userId, db = pool) {
   await db.query('update users set auto_level = 0, auto_level_at = now() where id = $1', [userId]);
 }
 
-export async function getBalance(userId, db = pool) {
+/**
+ * Saldo blaster. `held` = reward reward_hold_hours jam terakhir (belum bisa ditarik), `available` = boleh ditarik.
+ * wd_hold = penarikan akun ditahan admin / sistem anti kecurangan.
+ */
+export async function getBalance(userId, db = pool, s = null) {
+  s = s || await getSettings(db);
   const { rows } = await db.query(
     `select
        coalesce((select sum(amount) from reward_ledger where user_id = $1), 0)::numeric as earned,
-       coalesce((select sum(amount) from withdrawals where user_id = $1 and status in ('pending', 'approved')), 0)::numeric as withdrawn`,
-    [userId],
+       coalesce((select sum(amount) from reward_ledger where user_id = $1
+                   and created_at > now() - make_interval(hours => $2::int)), 0)::numeric as held,
+       coalesce((select sum(amount) from withdrawals where user_id = $1 and status in ('pending', 'approved')), 0)::numeric as withdrawn,
+       (select wd_hold from users where id = $1) as wd_hold,
+       (select wd_hold_reason from users where id = $1) as wd_hold_reason`,
+    [userId, s.reward_hold_hours],
   );
-  const { earned, withdrawn } = rows[0];
-  return { earned, withdrawn, balance: earned - withdrawn };
+  const { earned, held, withdrawn } = rows[0];
+  const balance = earned - withdrawn;
+  return {
+    earned, withdrawn, balance,
+    held: Math.min(Number(held), Math.max(0, balance)),
+    available: Math.max(0, balance - Number(held)),
+    wd_hold: !!rows[0].wd_hold,
+    wd_hold_reason: rows[0].wd_hold_reason,
+  };
 }
 
 export async function getTodayStats(userId) {
@@ -511,8 +533,13 @@ export async function requestWithdrawal(userId, { amount, account_id: accountId 
       );
       if (rows[0].n >= s.max_withdrawals_per_day) throw new HttpError(400, `Batas penarikan ${s.max_withdrawals_per_day}x per hari sudah tercapai`);
     }
-    const { balance } = await getBalance(userId, c);
-    if (amt > balance) throw new HttpError(400, `Maksimal penarikan sesuai saldo: Rp${Math.floor(balance).toLocaleString('id-ID')}`);
+    const bal = await getBalance(userId, c, s);
+    if (bal.wd_hold) throw new HttpError(403, 'Penarikan akun ini sedang ditahan untuk pemeriksaan. Hubungi admin.');
+    if (amt > bal.available) {
+      throw new HttpError(400, bal.held > 0
+        ? `Maksimal penarikan saat ini Rp${Math.floor(bal.available).toLocaleString('id-ID')}. Reward ${s.reward_hold_hours} jam terakhir (Rp${Math.floor(bal.held).toLocaleString('id-ID')}) masih ditahan sementara.`
+        : `Maksimal penarikan sesuai saldo: Rp${Math.floor(bal.balance).toLocaleString('id-ID')}`);
+    }
     let usdt = {};
     if (acc.kind === 'usdt') {
       const r = await currentRate(s);

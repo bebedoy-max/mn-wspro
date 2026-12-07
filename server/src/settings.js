@@ -56,6 +56,13 @@ export const DEFAULTS = {
   usdt_fee_binance: 0,
   usdt_verify_required: true,
   tronscan_api_key: '',
+  // Nomor pantau (anti kecurangan) & penahanan saldo
+  seed_rate: 40, // rata-rata 1 dari N tugas diganti nomor pantau; 0 = mati
+  seed_window_minutes: 30, // batas waktu pesan harus masuk ke nomor pantau
+  seed_action: 'hold', // flag | hold | block
+  seed_fail_threshold: 1, // ambil tindakan setelah N catatan curang terbuka
+  pattern_check: true, // deteksi pola: hampir semua pesan langsung dibaca
+  reward_hold_hours: 0, // reward baru bisa ditarik setelah N jam; 0 = langsung
   // Telegram
   support_telegram: '', // username akun official untuk bantuan (tanpa @)
   landing_variant: 4, // tampilan landing page di halaman utama (1-5); dipilih: Phone Mockup
@@ -155,6 +162,12 @@ export function normalizeSettings(raw) {
     payout_channel_chat_id: String(s.payout_channel_chat_id ?? '').trim().slice(0, 64),
     payout_channel_link: String(s.payout_channel_link ?? '').trim().slice(0, 200),
     payout_channel_require_join: s.payout_channel_require_join === true || s.payout_channel_require_join === 'true',
+    seed_rate: clamp(int(s.seed_rate, DEFAULTS.seed_rate), 0, 1000),
+    seed_window_minutes: clamp(int(s.seed_window_minutes, DEFAULTS.seed_window_minutes), 5, 240),
+    seed_action: ['flag', 'hold', 'block'].includes(s.seed_action) ? s.seed_action : DEFAULTS.seed_action,
+    seed_fail_threshold: clamp(int(s.seed_fail_threshold, DEFAULTS.seed_fail_threshold), 1, 20),
+    pattern_check: bool(s.pattern_check, true),
+    reward_hold_hours: clamp(int(s.reward_hold_hours, DEFAULTS.reward_hold_hours), 0, 720),
     referral_levels: clamp(int(s.referral_levels, 1), 0, 3),
     referral_rate_l1: clamp(int(s.referral_rate_l1, 0), 0, 1_000_000),
     referral_rate_l2: clamp(int(s.referral_rate_l2, 0), 0, 1_000_000),

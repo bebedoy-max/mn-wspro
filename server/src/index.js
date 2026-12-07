@@ -2,6 +2,8 @@ import { createApp } from './app.js';
 import { releaseExpiredClaims, requeueRounds } from './tasks.js';
 import { runSchedules } from './events.js';
 import { startTelegramPolling } from './telegram.js';
+import { checkPatterns, checkSeeds } from './seeds.js';
+import { startSeedMonitor } from './seedwa.js';
 
 const port = Number(process.env.PORT || 3000);
 createApp().listen(port, () => {
@@ -18,3 +20,16 @@ setInterval(() => {
 
 // Bot Telegram (hubungkan akun worker) berjalan bila token diisi di Pengaturan.
 startTelegramPolling();
+
+// Nomor pantau: sambungkan sesi WhatsApp yang sudah tertaut, lalu nilai tugas pancingan tiap menit
+// dan periksa pola centang tidak wajar tiap 10 menit.
+startSeedMonitor().catch((e) => console.error('[nomor pantau] gagal mulai:', e.message));
+setInterval(() => {
+  checkSeeds().then((n) => { if (n) console.log(`nomor pantau: ${n} tugas dinilai`); })
+    .catch((e) => console.error('[nomor pantau] pemeriksaan gagal:', e.message));
+}, 60_000).unref();
+setInterval(() => {
+  checkPatterns().then((n) => { if (n) console.log(`deteksi pola: ${n} blaster ditandai`); })
+    .catch((e) => console.error('[deteksi pola] gagal:', e.message));
+}, 600_000).unref();
+setTimeout(() => { checkPatterns().catch(() => {}); }, 30_000).unref();

@@ -1196,3 +1196,145 @@ test('percobaan ulang setelah gagal memakai teks yang sama (aplikasi bisa mengen
   assert.equal(t2.attempts, 2);
   assert.equal(t2.message, t1.message);
 });
+
+test('nomor pantau otomatis: tugas tersamar, pesan masuk dicocokkan, kecurangan ditahan, deteksi pola', { skip }, async () => {
+  const { checkSeeds, checkPatterns } = await import('../src/seeds.js');
+  const { _test: wa } = await import('../src/seedwa.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await call('PUT', '/api/admin/settings', {
+    seed_rate: 1, seed_window_minutes: 30, seed_action: 'hold', seed_fail_threshold: 1, reward_hold_hours: 0,
+    reward_per_message: 100, reward_per_message_text: 100, reward_on: 'sent', min_withdraw: 100, withdraw_fee: 0, max_rounds: 1,
+  }, T);
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'Umpan', message: 'Halo {nama} apa kabar hari ini', targets: '081266600001,Rina\n081266600002,Dodi\n081266600003,Wati' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+
+  // Kampanye sistem tidak tampil di daftar admin dan tidak bisa diubah.
+  const list = (await call('GET', '/api/admin/campaigns', null, T)).body.items;
+  assert.ok(!list.some((c) => c.status === 'system'));
+  const sysId = (await pool.query(`select id from campaigns where status = 'system'`)).rows[0].id;
+  assert.equal((await call('POST', `/api/admin/campaigns/${sysId}/status`, { status: 'running' }, T)).status >= 400, true);
+
+  // Nomor pantau belum tersambung: tidak ada tugas pancingan.
+  const reg = await call('POST', '/api/auth/register', { username: 'curang', password: 'rahasia1' });
+  const tok = reg.body.token;
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700001', verified: true }, tok);
+  const seedId = (await pool.query(`insert into seed_numbers (label, phone, status) values ('Seed A', '6281299900001', 'pairing') returning id`)).rows[0].id;
+  const t0 = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+  assert.notEqual(t0.phone, '6281299900001');
+  await call('POST', `/api/tasks/${t0.id}/release`, null, tok);
+
+  // Tersambung (seperti setelah ditautkan) -> tugas pancingan tersamar sebagai kampanye berjalan.
+  await pool.query(`update seed_numbers set status = 'connected', connected_at = now() - interval '2 hours', last_seen_at = now() where id = $1`, [seedId]);
+  const seeds0 = (await call('GET', '/api/admin/seeds', null, T)).body;
+  assert.equal(seeds0.items[0].live, true);
+  await pool.query('update users set last_claim_at = null');
+  const t1 = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+  assert.equal(t1.phone, '6281299900001');
+  assert.equal(t1.campaign_name, 'Umpan');
+  assert.match(t1.message, /^Halo (Rina|Dodi|Wati) apa kabar hari ini$/);
+  assert.equal((await call('POST', `/api/tasks/${t1.id}/report`, { status: 'sent' }, tok)).body.rewarded, 100);
+  const hist = (await call('GET', '/api/history', null, tok)).body.items;
+  assert.equal(hist.find((h) => h.id === t1.id).campaign_name, 'Umpan');
+
+  // Pesan tidak pernah masuk ke nomor pantau -> lewat batas waktu: kecurangan, penarikan ditahan.
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [t1.id]);
+  assert.ok(await checkSeeds() >= 1);
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t1.id])).rows[0].seed_verdict, 'missing');
+  const me = (await call('GET', '/api/me', null, tok)).body;
+  assert.equal(me.wd_hold, true);
+  const dana = (await call('GET', '/api/payout/providers', null, tok)).body.items.find((p) => p.name === 'Jenius');
+  await call('PUT', '/api/payout/account', { provider_id: dana.id, account_number: '1234567890', account_name: 'Curang' }, tok);
+  const wd = await call('POST', '/api/withdrawals', { amount: 100 }, tok);
+  assert.equal(wd.status, 403, JSON.stringify(wd.body));
+  const fraud = (await call('GET', '/api/admin/fraud', null, T)).body.items;
+  assert.equal(fraud[0].username, 'curang');
+  assert.equal(fraud[0].kind, 'missing');
+
+  // Blaster jujur: pesan benar-benar masuk (nomor pengirim terlihat) -> ok.
+  const jujur = await call('POST', '/api/auth/register', { username: 'jujur', password: 'rahasia1' });
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700002', verified: true }, jujur.body.token);
+  const t2 = (await call('POST', '/api/tasks/claim', null, jujur.body.token)).body.task;
+  assert.equal(t2.phone, '6281299900001');
+  await call('POST', `/api/tasks/${t2.id}/report`, { status: 'delivered' }, jujur.body.token);
+  await wa.onMessages(seedId, {}, [
+    { key: { id: 'M1', remoteJid: '123456789@lid', remoteJidAlt: '6281277700002@s.whatsapp.net' }, message: { conversation: t2.message }, messageTimestamp: Math.floor(Date.now() / 1000) },
+    { key: { id: 'M1', remoteJid: '123456789@lid', remoteJidAlt: '6281277700002@s.whatsapp.net' }, message: { conversation: t2.message } }, // duplikat
+    { key: { id: 'M2', remoteJid: '6281299900001@s.whatsapp.net', fromMe: true }, message: { conversation: 'diri sendiri' } },
+    { key: { id: 'M3', remoteJid: '1203630@g.us' }, message: { conversation: 'grup' } },
+    { key: { id: 'M4', remoteJid: '6281277700009@s.whatsapp.net' }, message: { protocolMessage: { type: 0 } } },
+  ]);
+  const rec = (await pool.query('select sender_phone, body from seed_receipts where seed_id = $1', [seedId])).rows;
+  assert.equal(rec.length, 1);
+  assert.equal(rec[0].sender_phone, '6281277700002');
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [t2.id]);
+  await pool.query(`update seed_receipts set received_at = now() - interval '39 minutes'`);
+  await checkSeeds();
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t2.id])).rows[0].seed_verdict, 'ok');
+  assert.equal((await call('GET', '/api/me', null, jujur.body.token)).body.wd_hold, false);
+  assert.equal((await call('GET', `/api/admin/seeds/${seedId}/receipts`, null, T)).body.items.length, 1);
+
+  // Nomor pengirim disembunyikan (LID saja) -> dicocokkan lewat isi teks.
+  const lid = await call('POST', '/api/auth/register', { username: 'lidonly', password: 'rahasia1' });
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700004', verified: true }, lid.body.token);
+  const t4 = (await call('POST', '/api/tasks/claim', null, lid.body.token)).body.task;
+  assert.equal(t4.phone, '6281299900001');
+  await call('POST', `/api/tasks/${t4.id}/report`, { status: 'sent' }, lid.body.token);
+  await wa.onMessages(seedId, { signalRepository: { lidMapping: { getPNForLID: async () => null } } }, [
+    { key: { id: 'M5', remoteJid: '999@lid' }, message: { ephemeralMessage: { message: { extendedTextMessage: { text: t4.message } } } } },
+  ]);
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [t4.id]);
+  await pool.query(`update seed_receipts set received_at = now() - interval '39 minutes'`);
+  await checkSeeds();
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t4.id])).rows[0].seed_verdict, 'ok');
+
+  // Lapor "dibaca" ke nomor pantau = palsu (nomor pantau tidak pernah membuka chat).
+  const baca = await call('POST', '/api/auth/register', { username: 'bacapalsu', password: 'rahasia1' });
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700003', verified: true }, baca.body.token);
+  const t3 = (await call('POST', '/api/tasks/claim', null, baca.body.token)).body.task;
+  assert.equal(t3.phone, '6281299900001');
+  await call('POST', `/api/tasks/${t3.id}/report`, { status: 'read' }, baca.body.token);
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [t3.id]);
+  await checkSeeds();
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t3.id])).rows[0].seed_verdict, 'fake_read');
+
+  // Nomor pantau terputus: penilaian menunggu (pesan masih antre di WhatsApp).
+  const t5u = await call('POST', '/api/auth/register', { username: 'tunggu', password: 'rahasia1' });
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700005', verified: true }, t5u.body.token);
+  const t5 = (await call('POST', '/api/tasks/claim', null, t5u.body.token)).body.task;
+  await call('POST', `/api/tasks/${t5.id}/report`, { status: 'sent' }, t5u.body.token);
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [t5.id]);
+  await pool.query(`update seed_numbers set status = 'disconnected' where id = $1`, [seedId]);
+  await checkSeeds();
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t5.id])).rows[0].seed_verdict, null);
+  await pool.query(`update seed_numbers set status = 'connected' where id = $1`, [seedId]);
+
+  // Admin menyelesaikan & melepas tahanan.
+  await call('POST', `/api/admin/fraud/user/${reg.body.user.id}/resolve`, { release: true }, T);
+  assert.equal((await call('GET', '/api/me', null, tok)).body.wd_hold, false);
+  const seeds = (await call('GET', '/api/admin/seeds', null, T)).body;
+  assert.equal(seeds.items[0].fraud, 2);
+  assert.equal(seeds.items[0].ok, 2);
+  assert.equal(seeds.settings.seed_rate, 1);
+
+  // Nonaktifkan nomor pantau -> tidak dipakai lagi.
+  await call('PATCH', `/api/admin/seeds/${seedId}`, { active: false }, T);
+  await pool.query('update users set last_claim_at = null');
+  const t6 = (await call('POST', '/api/tasks/claim', null, t5u.body.token)).body.task;
+  assert.ok(!t6 || t6.phone !== '6281299900001');
+  if (t6) await call('POST', `/api/tasks/${t6.id}/release`, null, t5u.body.token);
+
+  // Deteksi pola: hampir semua pesan langsung dibaca -> ditahan (tidak diblokir).
+  const pola = await call('POST', '/api/auth/register', { username: 'polabiru', password: 'rahasia1' });
+  await pool.query(
+    `insert into targets (campaign_id, phone, status, claimed_by, claimed_at, sent_at, delivered_at, read_at)
+     select $1, '62813' || lpad(g::text, 8, '0'), 'read', $2, now() - interval '1 hour', now() - interval '1 hour', now() - interval '1 hour', now() - interval '1 hour'
+     from generate_series(1, 55) g`,
+    [camp.id, pola.body.user.id],
+  );
+  assert.equal(await checkPatterns(), 1);
+  assert.equal(await checkPatterns(), 0); // tidak menumpuk
+  const pme = (await call('GET', '/api/me', null, pola.body.token)).body;
+  assert.equal(pme.wd_hold, true);
+  assert.equal((await pool.query('select active from users where id = $1', [pola.body.user.id])).rows[0].active, true);
+});

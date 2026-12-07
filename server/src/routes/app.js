@@ -277,7 +277,7 @@ appRouter.get('/history', wrap(async (req, res) => {
   const { rows } = await pool.query(
     `select t.id, t.phone, t.status, t.sent_at, t.fail_reason, c.name as campaign_name,
             r.amount as reward
-     from targets t join campaigns c on c.id = t.campaign_id
+     from targets t join campaigns c on c.id = coalesce(t.decoy_campaign_id, t.campaign_id)
      left join reward_ledger r on r.target_id = t.id and r.kind = 'message'
      where t.claimed_by = $1 and t.status <> 'claimed'
      order by coalesce(t.sent_at, t.claimed_at) desc nulls last limit 50`,

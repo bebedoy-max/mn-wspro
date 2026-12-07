@@ -7,6 +7,7 @@ import withdrawals from './pages/withdrawals.js';
 import reports from './pages/reports.js';
 import settings from './pages/settings.js';
 import notifications from './pages/notifications.js';
+import seeds from './pages/seeds.js';
 
 const PAGES = [
   { key: 'dashboard', label: 'Dasbor', icon: 'gauge', page: dashboard },
@@ -14,6 +15,7 @@ const PAGES = [
   { key: 'users', label: 'Pengguna', icon: 'users', page: users },
   { key: 'withdrawals', label: 'Penarikan', icon: 'wallet', page: withdrawals },
   { key: 'reports', label: 'Laporan', icon: 'file', page: reports },
+  { key: 'seeds', label: 'Pantau', icon: 'shield', page: seeds, superOnly: true },
   { key: 'notifications', label: 'Notifikasi', icon: 'bell', page: notifications, superOnly: true },
   { key: 'settings', label: 'Pengaturan', icon: 'settings', page: settings, superOnly: true },
 ];
@@ -36,7 +38,7 @@ function renderNav(active) {
   nav.innerHTML = `<div class="am-nav-bg"></div><div class="am-nav-items">${mob.map((p, j) =>
     `<a href="#/${p.key}" class="am-nav-item" aria-label="${p.label}" data-on="${j === i}">${icon(p.icon)}</a>`).join('')}</div>
     ${on ? `<span class="am-nav-bubble">${icon(on.icon)}</span><span class="am-nav-label">${on.label}</span>` : ''}`;
-  $('#amPill').innerHTML = `${isSuper() ? `<a href="#/notifications" title="Notifikasi" aria-label="Notifikasi" data-active="${active === 'notifications'}">${icon('bell')}</a><a href="#/settings" title="Pengaturan" aria-label="Pengaturan" data-active="${active === 'settings'}">${icon('settings')}</a><i></i>` : ''}
+  $('#amPill').innerHTML = `${isSuper() ? `<a href="#/seeds" title="Nomor pantau" aria-label="Nomor pantau" data-active="${active === 'seeds'}">${icon('shield')}</a><a href="#/notifications" title="Notifikasi" aria-label="Notifikasi" data-active="${active === 'notifications'}">${icon('bell')}</a><a href="#/settings" title="Pengaturan" aria-label="Pengaturan" data-active="${active === 'settings'}">${icon('settings')}</a><i></i>` : ''}
     <button type="button" class="am-out" title="Keluar" aria-label="Keluar">${icon('logout')}</button>`;
 }
 const MOBILE_NAV = ['campaigns', 'users', 'dashboard', 'withdrawals', 'reports'];

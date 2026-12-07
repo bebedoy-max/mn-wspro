@@ -246,6 +246,9 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
      from telegram_links t where t.user_id = $1 and t.chat_id is not null`, [id],
   );
   const { rows: bio } = await pool.query('select created_at from bio_keys where user_id = $1', [id]);
+  const { rows: fr } = await pool.query(
+    'select count(*)::int as total, count(*) filter (where resolved_at is null)::int as open from fraud_events where user_id = $1', [id],
+  );
   const { rows: ref } = await pool.query(
     `select u.referral_code, up.username as upline,
        (select count(*) from users d where d.referred_by = u.id) as team_l1,
@@ -253,7 +256,7 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
      from users u left join users up on up.id = u.referred_by where u.id = $1`, [id],
   );
   res.json({ user: rows[0], stats: stats.rows[0], sends: sends.rows, withdrawals: wds.rows, payout_account: account[0] ?? null, payout_accounts: account, balance, referral: ref[0],
-    telegram: tg[0] ?? null, bio_enrolled_at: bio[0]?.created_at ?? null });
+    telegram: tg[0] ?? null, bio_enrolled_at: bio[0]?.created_at ?? null, fraud: fr[0] });
 }));
 
 // ---------- Penarikan ----------

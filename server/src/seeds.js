@@ -1,0 +1,268 @@
+// Nomor pantau (pancingan) anti kecurangan.
+//
+// 1. Admin menautkan beberapa nomor WhatsApp di panel admin (menu Nomor pantau). Server mencatat setiap
+//    pesan yang masuk ke nomor-nomor itu (lihat seedwa.js), tanpa pernah menandai dibaca.
+// 2. Sesekali (rata-rata 1 dari seed_rate klaim) blaster mendapat tugas ke salah satu nomor pantau yang
+//    sedang tersambung. Tugasnya terlihat sama persis dengan tugas kampanye yang sedang diambil
+//    (nama kampanye, teks, variabel, gambar).
+// 3. Setelah batas waktu, laporan blaster dicocokkan otomatis dengan pesan yang benar-benar masuk:
+//      lapor terkirim tapi pesan tidak masuk  -> missing
+//      lapor dibaca (centang biru)            -> fake_read (nomor pantau tidak pernah membuka chat)
+//      lapor nomor tidak terdaftar            -> fake_invalid
+//    Kecurangan dicatat; sesuai pengaturan penarikan ditahan / akun dinonaktifkan.
+// 4. Deteksi pola (tanpa nomor pantau): rasio dibaca yang mustahil (hampir semua pesan langsung biru).
+import { pool, tx } from './db.js';
+import { HttpError } from './errors.js';
+import { renderMessage } from './message.js';
+import { getSettings } from './settings.js';
+
+const digits = (v) => String(v ?? '').replace(/\D/g, '');
+/** Nomor pantau dipakai bila tersambung & detaknya baru (server mengirim detak tiap menit). */
+export const SEED_LIVE_SQL = `sn.active and sn.status = 'connected' and sn.phone is not null
+  and sn.last_seen_at > now() - interval '3 minutes'`;
+
+let systemCampaignId = null;
+export async function seedCampaignId(db = pool) {
+  if (systemCampaignId) return systemCampaignId;
+  const { rows } = await db.query(`select id from campaigns where status = 'system' order by id limit 1`);
+  systemCampaignId = rows[0]?.id ?? null;
+  return systemCampaignId;
+}
+
+/**
+ * Dipanggil claimTask setelah memilih nomor kampanye `pick` (belum diklaim). Bila undian kena, buat tugas
+ * pancingan sebagai gantinya dan kembalikan tugasnya; selain itu null (lanjut tugas biasa).
+ */
+export async function maybeSeedTask(c, userId, s, pick, sendImage) {
+  if (!s.seed_rate || Math.random() >= 1 / s.seed_rate) return null;
+  const { rows: ur } = await c.query(
+    `select case when wa_active = 'business' then wa_business_phone else wa_phone end as phone from users where id = $1`, [userId],
+  );
+  const sender = digits(ur[0]?.phone) || null;
+  const campId = await seedCampaignId(c);
+  if (!campId) return null;
+  // Nomor pantau tersambung yang belum dikirimi akun / nomor WA ini dalam 24 jam (dipilih acak).
+  const { rows: seeds } = await c.query(
+    `select sn.id, sn.phone from seed_numbers sn
+     where ${SEED_LIVE_SQL} and sn.phone <> coalesce($1, '')
+       and not exists (select 1 from targets t where t.seed_id = sn.id and t.claimed_at > now() - interval '24 hours'
+                         and (t.claimed_by = $2 or ($1::text is not null and t.sender_phone = $1)))
+     order by random() limit 1`,
+    [sender, userId],
+  );
+  const seed = seeds[0];
+  if (!seed) return null;
+  const message = renderMessage(pick.template_pick, pick.vars);
+  const { rows: img } = sendImage
+    ? await c.query('select sha256, mime from campaign_images where campaign_id = $1 order by random() limit 1', [pick.campaign_id])
+    : { rows: [] };
+  const { rows } = await c.query(
+    `insert into targets (campaign_id, phone, status, message, claimed_by, claimed_at, attempts, with_image, image_sha,
+       sender_phone, seed_id, decoy_campaign_id)
+     values ($1, $2, 'claimed', $3, $4, now(), 1, $5, $6, $7, $8, $9) returning id`,
+    [campId, seed.phone, message, userId, !!img[0], img[0]?.sha256 ?? null, sender, seed.id, pick.campaign_id],
+  );
+  await c.query('update users set last_claim_at = now() where id = $1', [userId]);
+  return {
+    id: rows[0].id,
+    phone: seed.phone,
+    message,
+    attempts: 1,
+    campaign_id: pick.campaign_id,
+    campaign_name: pick.campaign_name,
+    with_image: !!img[0],
+    image_sha: img[0]?.sha256 ?? null,
+    image_mime: img[0]?.mime ?? null,
+  };
+}
+
+// Pencocokan teks bila WhatsApp menyembunyikan nomor pengirim (LID): 40 huruf/angka pertama sama.
+const TEXT_KEY = (col) => `left(regexp_replace(lower(coalesce(${col}, '')), '[^a-z0-9]', '', 'g'), 40)`;
+
+/**
+ * Pemeriksaan berkala tugas pancingan yang sudah lewat batas waktu. Mengembalikan jumlah yang dinilai.
+ * Nomor pantau harus tersambung saat dinilai (pesan yang dikirim saat ia terputus tetap masuk setelah
+ * tersambung lagi). Bila nomor pantau tidak tersambung lagi dalam 24 jam, tugasnya dilewati.
+ */
+export async function checkSeeds(s = null) {
+  s = s || await getSettings();
+  const win = s.seed_window_minutes;
+  return tx(async (c) => {
+    // Dilepas (STOP sebelum dikirim) / gagal dibuka: tidak dinilai.
+    await c.query(
+      `update targets set seed_verdict = 'skipped', seed_checked_at = now(), status = case when status = 'pending' then 'failed' else status end
+       where seed_id is not null and seed_verdict is null and claimed_at is null`,
+    );
+    await c.query(
+      `update targets set seed_verdict = 'skipped', seed_checked_at = now()
+       where seed_id is not null and seed_verdict is null and status = 'failed'
+         and claimed_at < now() - make_interval(mins => $1::int)`, [win],
+    );
+    const { rows } = await c.query(
+      `select t.id, t.status, t.claimed_by, t.claimed_at, t.sender_phone, t.seed_id, sn.phone as seed_phone,
+         (${SEED_LIVE_SQL.replace('sn.active and ', '')} and sn.connected_at < now() - interval '1 minute') as live,
+         (select r.id from seed_receipts r
+          where r.seed_id = t.seed_id and r.target_id is null
+            and r.received_at between t.claimed_at - interval '2 minutes' and t.claimed_at + make_interval(mins => $1::int)
+            and (r.sender_phone in (t.sender_phone, u.wa_phone, u.wa_business_phone)
+                 or (r.sender_phone is null and length(${TEXT_KEY('t.message')}) >= 8 and ${TEXT_KEY('r.body')} = ${TEXT_KEY('t.message')}))
+          order by (r.sender_phone is not null) desc, r.received_at limit 1) as receipt_id
+       from targets t join seed_numbers sn on sn.id = t.seed_id left join users u on u.id = t.claimed_by
+       where t.seed_id is not null and t.seed_verdict is null and t.status <> 'claimed'
+         and t.claimed_at < now() - make_interval(mins => $1::int)
+       order by t.id limit 500 for update of t skip locked`,
+      [win],
+    );
+    let n = 0;
+    const used = new Set();
+    for (const t of rows) {
+      // Pesan yang sama terpilih untuk dua tugas di putaran ini: tugas kedua dinilai ulang di putaran berikutnya.
+      if (t.receipt_id && t.status !== 'read' && used.has(t.receipt_id)) continue;
+      const deadline = new Date(t.claimed_at).getTime() + win * 60_000;
+      let verdict = null;
+      if (t.status === 'read') verdict = 'fake_read'; // nomor pantau tidak pernah membuka chat
+      else if (t.receipt_id) verdict = 'ok';
+      else if (!t.live) verdict = null; // tunggu nomor pantau tersambung lagi (pesan antre di WhatsApp)
+      else if (t.status === 'invalid') verdict = 'fake_invalid';
+      else if (['sent', 'delivered'].includes(t.status)) verdict = 'missing';
+      else verdict = 'ok'; // tanpa centang / gagal tanpa pesan masuk: tidak dibayar, bukan curang
+      if (!verdict) {
+        if (Date.now() - deadline > 24 * 3600_000) verdict = 'skipped';
+        else continue;
+      }
+      await c.query('update targets set seed_verdict = $2, seed_checked_at = now() where id = $1', [t.id, verdict]);
+      if (verdict === 'ok' && t.receipt_id) used.add(t.receipt_id);
+      if (verdict === 'ok' && t.receipt_id) await c.query('update seed_receipts set target_id = $2 where id = $1', [t.receipt_id, t.id]);
+      n++;
+      if (['missing', 'fake_read', 'fake_invalid'].includes(verdict) && t.claimed_by) {
+        await recordFraud(c, s, t.claimed_by, t.id, verdict,
+          `${FRAUD_TEXT[verdict]} (pengirim +${t.sender_phone || '?'} → nomor pantau +${t.seed_phone})`);
+      }
+    }
+    return n;
+  });
+}
+
+export const FRAUD_TEXT = {
+  missing: 'Lapor terkirim, tapi pesan tidak pernah masuk ke nomor pantau',
+  fake_read: 'Lapor dibaca (centang biru), padahal nomor pantau tidak pernah membuka chat',
+  fake_invalid: 'Lapor nomor tidak terdaftar, padahal nomor pantau aktif di WhatsApp',
+  pattern_read: 'Pola tidak wajar: hampir semua pesan langsung dibaca (centang biru) begitu dikirim',
+};
+
+async function recordFraud(c, s, userId, targetId, kind, detail) {
+  await c.query('insert into fraud_events (user_id, target_id, kind, detail) values ($1, $2, $3, $4)', [userId, targetId, kind, detail]);
+  const { rows } = await c.query('select count(*)::int as n from fraud_events where user_id = $1 and resolved_at is null', [userId]);
+  if (rows[0].n < s.seed_fail_threshold || s.seed_action === 'flag') return;
+  const reason = `Terdeteksi ${rows[0].n}x kecurangan (nomor pantau / pola centang)`;
+  // Deteksi pola bukan bukti pasti: paling berat hanya menahan penarikan, tidak menonaktifkan akun.
+  const block = s.seed_action === 'block' && kind !== 'pattern_read';
+  await c.query(
+    `update users set wd_hold = true, wd_hold_reason = $2, active = case when $3 then false else active end where id = $1`,
+    [userId, reason, block],
+  );
+}
+
+/**
+ * Deteksi pola: dalam 3 hari terakhir minimal PATTERN_MIN pesan centang 2, >= 90% dibaca, dan separuhnya
+ * dibaca dalam <= 5 detik setelah terkirim. Pada blaster jujur rasio dibaca biasanya 0-10%.
+ * Satu catatan terbuka per blaster (tidak menumpuk).
+ */
+export const PATTERN_MIN = 50;
+export async function checkPatterns(s = null) {
+  s = s || await getSettings();
+  if (!s.pattern_check) return 0;
+  return tx(async (c) => {
+    const { rows } = await c.query(
+      `select t.claimed_by as user_id,
+         count(*) filter (where t.status in ('delivered', 'read'))::int as delivered,
+         count(*) filter (where t.status = 'read')::int as read,
+         percentile_cont(0.5) within group (order by extract(epoch from t.read_at - t.sent_at))
+           filter (where t.read_at is not null) as median_read
+       from targets t
+       where t.sent_at > now() - interval '3 days' and t.claimed_by is not null and t.seed_id is null
+       group by t.claimed_by
+       having count(*) filter (where t.status in ('delivered', 'read')) >= ${PATTERN_MIN}`,
+    );
+    let n = 0;
+    for (const r of rows) {
+      if (r.read < r.delivered * 0.9 || r.median_read === null || Number(r.median_read) > 5) continue;
+      const { rowCount } = await c.query(
+        `select 1 from fraud_events where user_id = $1 and kind = 'pattern_read' and resolved_at is null`, [r.user_id],
+      );
+      if (rowCount) continue;
+      await recordFraud(c, s, r.user_id, null, 'pattern_read',
+        `${FRAUD_TEXT.pattern_read}: ${r.read} dari ${r.delivered} pesan centang 2 dibaca (${Math.round((100 * r.read) / r.delivered)}%), median ${Math.round(Number(r.median_read))} dtk, 3 hari terakhir`);
+      n++;
+    }
+    return n;
+  });
+}
+
+// ---------------------------------------------------------------- admin
+export async function listSeeds() {
+  const { rows } = await pool.query(
+    `select sn.id, sn.phone, sn.label, sn.active, sn.status, sn.status_detail, sn.connected_at, sn.offline_since,
+       sn.last_seen_at, sn.created_at, (${SEED_LIVE_SQL}) as live,
+       (select count(*) from targets t where t.seed_id = sn.id) as tasks,
+       (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict = 'ok') as ok,
+       (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict in ('missing', 'fake_read', 'fake_invalid')) as fraud,
+       (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict is null and t.claimed_at is not null) as waiting,
+       (select count(*) from seed_receipts r where r.seed_id = sn.id and r.received_at > now() - interval '24 hours') as received24
+     from seed_numbers sn order by sn.id`,
+  );
+  return rows;
+}
+
+export async function createSeed({ label }) {
+  const { rows } = await pool.query(
+    `insert into seed_numbers (label, status) values ($1, 'pairing') returning id`,
+    [String(label ?? '').trim().slice(0, 60) || null],
+  );
+  return Number(rows[0].id);
+}
+
+export async function updateSeed(id, { active, label }) {
+  const sets = [];
+  const vals = [id];
+  if (active !== undefined) { vals.push(!!active); sets.push(`active = $${vals.length}`); }
+  if (label !== undefined) { vals.push(String(label ?? '').trim().slice(0, 60) || null); sets.push(`label = $${vals.length}`); }
+  if (!sets.length) throw new HttpError(400, 'Tidak ada perubahan');
+  const { rowCount } = await pool.query(`update seed_numbers set ${sets.join(', ')} where id = $1`, vals);
+  if (!rowCount) throw new HttpError(404, 'Nomor pantau tidak ditemukan');
+}
+
+export async function seedStatus(id) {
+  const { rows } = await pool.query(
+    `select sn.id, sn.phone, sn.label, sn.status, sn.status_detail, (${SEED_LIVE_SQL}) as live from seed_numbers sn where sn.id = $1`, [id],
+  );
+  if (!rows[0]) throw new HttpError(404, 'Nomor pantau tidak ditemukan');
+  return rows[0];
+}
+
+export async function listReceipts(id, limit = 30) {
+  const { rows } = await pool.query(
+    'select sender_phone, sender_lid, body, received_at, target_id from seed_receipts where seed_id = $1 order by received_at desc limit $2', [id, limit],
+  );
+  return rows;
+}
+
+export async function listFraud({ open = true, userId = null } = {}) {
+  const { rows } = await pool.query(
+    `select f.id, f.user_id, u.username, u.wd_hold, u.active, f.target_id, f.kind, f.detail, f.created_at, f.resolved_at,
+       r.username as resolved_by_name
+     from fraud_events f join users u on u.id = f.user_id left join users r on r.id = f.resolved_by
+     where ($1::boolean is false or f.resolved_at is null) and ($2::bigint is null or f.user_id = $2)
+     order by f.id desc limit 300`,
+    [open, userId],
+  );
+  return rows;
+}
+
+/** Tandai catatan kecurangan selesai (salah deteksi / sudah ditindak) dan opsional lepas tahanan penarikan. */
+export async function resolveFraud(adminId, userId, { release = false } = {}) {
+  await pool.query(
+    'update fraud_events set resolved_at = now(), resolved_by = $2 where user_id = $1 and resolved_at is null', [userId, adminId],
+  );
+  if (release) await pool.query('update users set wd_hold = false, wd_hold_reason = null where id = $1', [userId]);
+}

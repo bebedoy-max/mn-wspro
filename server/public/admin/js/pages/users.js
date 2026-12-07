@@ -164,6 +164,8 @@ export async function openUser(id, onChange) {
           ${acc.account_name && acc.account_name !== '-' ? `<div class="kv"><span>Atas nama</span><b>${esc(acc.account_name)}</b></div>` : ''}`).join('')
           : '<div class="kv"><span>Rekening</span><b><span class="muted">Belum diisi</span></b></div>'}
           ${u.role === 'blaster' ? `<div class="kv"><span>Telegram</span><b>${d.telegram ? `${d.telegram.username ? `@${esc(d.telegram.username)}` : esc(d.telegram.first_name || 'Terhubung')} ${badge('delivered', 'Terhubung')}<span class="sub mono">ID ${esc(d.telegram.chat_id)} ${copyBtn(String(d.telegram.chat_id), 'ID Telegram disalin')}</span>` : '<span class="muted">Belum terhubung</span>'}</b></div>
+          <div class="kv"><span>Penarikan</span><b>${d.balance.wd_hold ? `${badge('failed', 'Ditahan')} <span class="sub">${esc(d.balance.wd_hold_reason || '')}</span>` : badge('delivered', 'Normal')}${Number(d.balance.held) > 0 ? ` <span class="muted small">${rp(d.balance.held)} reward baru masih ditahan sementara</span>` : ''}</b></div>
+          <div class="kv"><span>Anti-curang</span><b>${d.fraud?.total ? `${isSuper() ? `<a href="#/seeds">${badge('failed', `${num(d.fraud.total)}x curang`)}</a>` : badge('failed', `${num(d.fraud.total)}x curang`)}${d.fraud.open ? ` <span class="muted small">${num(d.fraud.open)} belum ditindak</span>` : ''}` : '<span class="muted">Bersih</span>'}</b></div>
           <div class="kv"><span>Sidik jari</span><b>${d.bio_enrolled_at ? `${badge('delivered', 'Aktif')} <span class="muted small">${date(d.bio_enrolled_at)}</span>` : '<span class="muted">Belum aktif</span>'}</b></div>` : ''}
           <div class="kv"><span>Tanpa centang</span><b>${num(s.unconfirmed)}</b></div>
           <div class="kv"><span>Gagal / tidak terdaftar</span><b>${num(s.failed)} / ${num(s.invalid)}</b></div>
@@ -182,6 +184,7 @@ export async function openUser(id, onChange) {
       </div>
       <div class="row-btns">
         ${canManage && !self ? `<button type="button" class="${u.active ? 'danger' : 'ghost'}" data-bl>${icon('ban')} ${u.active ? 'Blacklist' : 'Buka blacklist'}</button>` : ''}
+        ${canManage && u.role === 'blaster' ? `<button type="button" class="ghost" data-hold>${icon('lock')} ${d.balance.wd_hold ? 'Lepas tahanan WD' : 'Tahan penarikan'}</button>` : ''}
         ${canManage ? `<button type="button" class="ghost" data-reset>${icon('key')} Reset sandi</button>` : ''}
         ${canManage && u.role === 'blaster' ? `<button type="button" class="ghost" data-tgreset>${icon('send')} Reset Telegram</button>` : ''}
         <button type="button" data-close>Tutup</button>
@@ -225,6 +228,21 @@ export async function openUser(id, onChange) {
       await api('DELETE', `/admin/users/${u.id}/telegram`);
       changed = true;
       toast(`Telegram ${u.username} direset`);
+      dlg.close();
+    } catch (ex) { toast(ex.message, 'bad'); }
+  });
+  $('[data-hold]', dlg)?.addEventListener('click', async () => {
+    try {
+      if (d.balance.wd_hold) {
+        if (!(await confirmBox('Lepas tahanan penarikan?', `"${u.username}" bisa menarik saldo lagi.`, 'Lepas'))) return;
+        await api('POST', `/admin/users/${u.id}/wd-hold`, { hold: false });
+      } else {
+        const reason = await promptBox(`Tahan penarikan ${u.username}?`, 'Alasan (ditampilkan ke blaster)', { okLabel: 'Tahan' });
+        if (reason === null) return;
+        await api('POST', `/admin/users/${u.id}/wd-hold`, { hold: true, reason });
+      }
+      changed = true;
+      toast('Disimpan');
       dlg.close();
     } catch (ex) { toast(ex.message, 'bad'); }
   });

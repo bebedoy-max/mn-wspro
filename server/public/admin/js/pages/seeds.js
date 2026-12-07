@@ -1,0 +1,263 @@
+// Nomor pantau (super admin): nomor WhatsApp milik admin yang ditautkan langsung ke server (QR / kode pairing).
+// Sesekali blaster mendapat tugas ke nomor ini; server mencocokkan laporan blaster dengan pesan yang benar-benar masuk.
+import { $, $$, ago, api, badge, confirmBox, esc, icon, modal, modalHead, num, pageHead, panel, table, time, toast } from '../lib.js';
+
+const KIND = {
+  missing: 'Pesan tidak masuk',
+  fake_read: 'Centang biru palsu',
+  fake_invalid: '"Tidak terdaftar" palsu',
+  pattern_read: 'Pola centang biru tidak wajar',
+};
+const ACTIONS = {
+  flag: 'Tandai saja (tanpa tindakan)',
+  hold: 'Tahan penarikan (disarankan)',
+  block: 'Nonaktifkan akun + tahan penarikan',
+};
+const STATUS = {
+  connected: ['running', 'Tersambung'],
+  pairing: ['draft', 'Menunggu ditautkan'],
+  disconnected: ['paused', 'Terputus'],
+  logged_out: ['failed', 'Dikeluarkan'],
+  banned: ['failed', 'Diblokir WA'],
+};
+
+function seedState(x) {
+  if (!x.active) return badge('paused', 'Nonaktif');
+  if (x.live) return badge('running', 'Aktif dipakai');
+  const [tone, label] = STATUS[x.status] || ['draft', x.status];
+  return badge(tone, label);
+}
+
+/** Dialog penautan: QR (scan dari WhatsApp > Perangkat tertaut) atau kode pairing; diperbarui tiap 2 detik. */
+function pairDialog(id, onDone) {
+  let timer = null;
+  let stopped = false;
+  const d = modal(`${modalHead(`${icon('phone')} Tautkan nomor pantau`, 'Di HP nomor pantau: WhatsApp → Perangkat tertaut → Tautkan perangkat')}
+    <div class="modal-body">
+      <div id="pairBox" class="pair-box"><div class="loading">Menyiapkan…</div></div>
+      <p class="hint" id="pairMsg"></p>
+    </div>
+    <div class="modal-foot"><button type="button" class="ghost" data-close>Tutup</button></div>`,
+  { onClose: () => { stopped = true; clearTimeout(timer); onDone?.(); } });
+  const box = $('#pairBox', d);
+  const msg = $('#pairMsg', d);
+  let tries = 0;
+  async function poll() {
+    if (stopped) return;
+    try {
+      const r = await api('GET', `/admin/seeds/${id}/pair`);
+      if (r.status === 'connected') {
+        box.innerHTML = `<div class="pair-ok">${icon('check')}<b>Tersambung</b><span class="mono">+${esc(r.phone || '')}</span></div>`;
+        msg.textContent = 'Nomor siap dipakai. Jangan membuka chat di nomor ini dan jangan simpan nomor blaster sebagai kontak.';
+        toast('Nomor pantau tersambung');
+        return;
+      }
+      if (r.pair_code) {
+        box.innerHTML = `<div class="pair-code mono">${esc(r.pair_code)}</div>
+          <ol class="steps"><li>Ketuk <b>Tautkan dengan nomor telepon saja</b>.</li><li>Masukkan kode di atas.</li></ol>`;
+      } else if (r.qr_svg) {
+        box.innerHTML = `<div class="qr">${r.qr_svg}</div>`;
+      } else if (!r.session && tries > 3) {
+        box.innerHTML = `<div class="empty"><p>${esc(r.status_detail || 'QR / kode kedaluwarsa')}</p></div>`;
+        msg.textContent = 'Tutup lalu klik Tautkan untuk mencoba lagi.';
+        return;
+      }
+      msg.textContent = r.status_detail || 'QR / kode diperbarui otomatis. Biarkan jendela ini terbuka.';
+    } catch (ex) { msg.textContent = ex.message; }
+    tries++;
+    timer = setTimeout(poll, 2000);
+  }
+  poll();
+}
+
+function addDialog(onAdded) {
+  const d = modal(`${modalHead('Tambah nomor pantau', 'Pakai nomor WhatsApp khusus milik admin (bukan nomor pribadi / blaster).')}
+    <form class="modal-body" id="addForm">
+      <label>Label (opsional)<input name="label" maxlength="60" placeholder="Contoh: Pantau 1"></label>
+      <label>Cara menautkan<select name="mode"><option value="qr">Scan QR (HP lain / layar ini)</option><option value="code">Kode pairing (8 karakter)</option></select></label>
+      <label data-phone class="hidden">Nomor WhatsApp yang akan ditautkan<input name="phone" placeholder="0812… atau +62812…" inputmode="tel"></label>
+      <p class="error" data-err></p>
+      <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="submit">Lanjut</button></div>
+    </form>`);
+  const f = $('#addForm', d);
+  f.mode.addEventListener('change', () => $('[data-phone]', d).classList.toggle('hidden', f.mode.value !== 'code'));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const body = { label: f.label.value };
+      if (f.mode.value === 'code') body.phone = f.phone.value;
+      const r = await api('POST', '/admin/seeds', body);
+      d.close();
+      pairDialog(r.id, onAdded);
+    } catch (ex) { $('[data-err]', d).textContent = ex.message; }
+  });
+}
+
+function relinkDialog(x, onDone) {
+  const d = modal(`${modalHead('Tautkan ulang', x.phone ? `+${esc(x.phone)}` : '')}
+    <div class="modal-body list">
+      <button class="row-item" data-m="qr">${icon('phone')}<div><b>Scan QR</b></div></button>
+      <button class="row-item" data-m="code">${icon('key')}<div><b>Kode pairing</b></div></button>
+    </div>`);
+  $$('[data-m]', d).forEach((b) => b.addEventListener('click', async () => {
+    let phone = null;
+    if (b.dataset.m === 'code') {
+      phone = x.phone ? `+${x.phone}` : prompt('Nomor WhatsApp yang akan ditautkan');
+      if (!phone) return;
+    }
+    try {
+      await api('POST', `/admin/seeds/${x.id}/pair`, phone ? { phone } : {});
+      d.close();
+      pairDialog(x.id, onDone);
+    } catch (ex) { toast(ex.message, 'bad'); }
+  }));
+}
+
+async function receiptsDialog(x) {
+  const { items } = await api('GET', `/admin/seeds/${x.id}/receipts`);
+  const rows = items.map((r) => `<tr><td>${time(r.received_at)}</td>
+    <td class="mono">${r.sender_phone ? `+${esc(r.sender_phone)}` : `<span class="muted">tersembunyi</span>`}</td>
+    <td><small>${esc((r.body || '').slice(0, 140))}</small></td>
+    <td>${r.target_id ? badge('running', 'Cocok') : ''}</td></tr>`);
+  modal(`${modalHead(`Pesan masuk: +${esc(x.phone || '')}`, '30 pesan terakhir')}
+    <div class="modal-body">${table(['Waktu', 'Dari', 'Isi', ''], rows, 'Belum ada pesan masuk')}</div>`, { wide: true });
+}
+
+export default async function seeds(el) {
+  el.innerHTML = pageHead('Nomor pantau',
+    'Nomor WhatsApp milik admin yang ditautkan langsung ke server. Sesekali blaster mendapat tugas ke nomor ini; server memeriksa otomatis apakah pesannya benar-benar masuk.')
+    + '<div id="sWarn"></div><div id="sSeeds"></div><div class="grid-2"><div id="sSet"></div><div id="sHow"></div></div><div id="sFraud"></div>';
+
+  $('#sHow').innerHTML = panel({
+    title: 'Cara kerja',
+    body: `<ul class="steps">
+      <li>Rata-rata 1 dari setiap <b>N</b> tugas diganti ke salah satu nomor pantau yang sedang tersambung (dipilih acak). Nama kampanye, teks &amp; gambar sama dengan kampanye yang berjalan, jadi blaster tidak bisa membedakan.</li>
+      <li>Server menerima pesan yang masuk ke nomor pantau <b>tanpa pernah menandai dibaca</b>, jadi pesan ke nomor pantau tidak mungkin centang biru.</li>
+      <li>Setelah batas waktu: lapor terkirim tapi pesan tidak masuk = <b>${KIND.missing}</b>; lapor dibaca = <b>${KIND.fake_read}</b>; lapor tidak terdaftar = <b>${KIND.fake_invalid}</b>.</li>
+      <li>Nomor terputus / diblokir otomatis tidak dipakai; tugas yang sudah terkirim ke nomor itu menunggu sampai tersambung lagi (maks. 24 jam), bukan dianggap curang.</li>
+      <li><b>Deteksi pola</b> (tanpa nomor pantau): ≥ 50 pesan centang 2 dalam 3 hari, ≥ 90% dibaca dan median dibaca ≤ 5 detik. Hanya menahan penarikan, tidak menonaktifkan akun.</li>
+      <li>Makin banyak nomor pantau, makin sulit ditebak. Satu akun / nomor WA blaster tidak dikirimi nomor pantau yang sama lebih dari sekali dalam 24 jam.</li>
+    </ul>` });
+
+  async function load() {
+    const r = await api('GET', '/admin/seeds');
+    renderWarn(r.items, r.settings);
+    renderSeeds(r.items);
+    if (!$('#seedForm')) renderSettings(r.settings);
+    loadFraud();
+  }
+
+  function renderWarn(items, s) {
+    const live = items.filter((x) => x.live).length;
+    const msgs = [];
+    if (!items.length) msgs.push('Belum ada nomor pantau. Tambahkan minimal 2-3 nomor.');
+    else if (!live) msgs.push('Tidak ada nomor pantau yang tersambung: pemeriksaan otomatis sedang tidak berjalan.');
+    else if (live < 2) msgs.push('Hanya 1 nomor pantau tersambung. Tambah nomor agar tetap berjalan bila satu nomor terputus / dibatasi.');
+    if (!s.seed_rate) msgs.push('Frekuensi pancingan = 0 (mati).');
+    $('#sWarn').innerHTML = msgs.map((m) => `<div class="alert warn">${icon('alert')}<span>${esc(m)}</span></div>`).join('');
+  }
+
+  function renderSettings(s) {
+    $('#sSet').innerHTML = panel({
+      title: 'Pengaturan', desc: 'Berlaku untuk semua blaster.',
+      body: `<form id="seedForm" class="form-col">
+        <div class="form-2">
+          <label>Frekuensi: 1 tiap N tugas<input name="seed_rate" type="number" min="0" max="1000" value="${s.seed_rate}"><small class="hint">0 = mati. Disarankan 30-60.</small></label>
+          <label>Batas waktu pesan masuk (menit)<input name="seed_window_minutes" type="number" min="5" max="240" value="${s.seed_window_minutes}"></label>
+        </div>
+        <div class="form-2">
+          <label>Tindakan bila curang<select name="seed_action">${Object.entries(ACTIONS).map(([k, v]) => `<option value="${k}" ${k === s.seed_action ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+          <label>Ambil tindakan setelah (kali)<input name="seed_fail_threshold" type="number" min="1" max="20" value="${s.seed_fail_threshold}"></label>
+        </div>
+        <label>Tahan reward baru selama (jam)<input name="reward_hold_hours" type="number" min="0" max="720" value="${s.reward_hold_hours}"><small class="hint">0 = langsung bisa ditarik. Disarankan 24, memberi waktu sistem menangkap kecurangan sebelum uang keluar.</small></label>
+        <label class="check"><input type="checkbox" name="pattern_check" ${s.pattern_check ? 'checked' : ''}> Deteksi pola centang biru tidak wajar</label>
+        <p class="error" data-err></p>
+        <button type="submit">${icon('check')} Simpan</button>
+      </form>` });
+    const f = $('#seedForm');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(['seed_rate', 'seed_window_minutes', 'seed_fail_threshold', 'reward_hold_hours'].map((k) => [k, Number(f[k].value)]));
+      body.seed_action = f.seed_action.value;
+      body.pattern_check = f.pattern_check.checked;
+      $('[data-err]', f).textContent = '';
+      try { await api('PUT', '/admin/settings', body); toast('Pengaturan disimpan'); } catch (ex) { $('[data-err]', f).textContent = ex.message; }
+    });
+  }
+
+  let seedItems = [];
+  function renderSeeds(items) {
+    seedItems = items;
+    const rows = items.map((x) => `<tr>
+      <td><b class="mono">${x.phone ? `+${esc(x.phone)}` : '<span class="muted">belum tertaut</span>'}</b>${x.label ? `<br><small class="muted">${esc(x.label)}</small>` : ''}</td>
+      <td>${seedState(x)}<br><small class="muted">${esc(x.status_detail || (x.status === 'connected' && x.last_seen_at ? `detak ${ago(x.last_seen_at)}` : ''))}</small></td>
+      <td>${num(x.received24)}</td>
+      <td>${num(x.tasks)}${Number(x.waiting) ? `<br><small class="muted">${num(x.waiting)} menunggu</small>` : ''}</td>
+      <td><span class="ok">${num(x.ok)}</span></td>
+      <td>${Number(x.fraud) ? `<b class="bad">${num(x.fraud)}</b>` : '0'}</td>
+      <td class="row-actions">
+        ${x.status !== 'connected' ? `<button class="sm" data-pair="${x.id}">Tautkan</button>` : ''}
+        ${x.phone ? `<button class="ghost sm" data-rec="${x.id}">Pesan</button>` : ''}
+        <button class="ghost sm" data-toggle="${x.id}" data-active="${x.active}">${x.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+        ${x.status === 'connected' ? `<button class="ghost sm" data-unlink="${x.id}">Keluarkan</button>` : ''}
+        <button class="ghost sm danger" data-del="${x.id}">Hapus</button>
+      </td></tr>`);
+    $('#sSeeds').innerHTML = panel({
+      title: 'Daftar nomor pantau', desc: 'Dipakai bergantian; nomor yang terputus / dibatasi otomatis dilewati.',
+      actions: `<button id="addSeed">${icon('plus')} Tambah nomor</button>`,
+      body: table(['Nomor', 'Status', 'Masuk 24j', 'Tugas', 'Cocok', 'Curang', ''], rows, 'Belum ada nomor pantau'),
+    });
+    const byId = (id) => seedItems.find((x) => String(x.id) === String(id));
+    $('#addSeed').addEventListener('click', () => addDialog(() => load().catch(() => {})));
+    $$('[data-pair]').forEach((b) => b.addEventListener('click', () => relinkDialog(byId(b.dataset.pair), () => load().catch(() => {}))));
+    $$('[data-rec]').forEach((b) => b.addEventListener('click', () => receiptsDialog(byId(b.dataset.rec)).catch((ex) => toast(ex.message, 'bad'))));
+    $$('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
+      try { await api('PATCH', `/admin/seeds/${b.dataset.toggle}`, { active: b.dataset.active !== 'true' }); load(); } catch (ex) { toast(ex.message, 'bad'); }
+    }));
+    $$('[data-unlink]').forEach((b) => b.addEventListener('click', async () => {
+      if (!await confirmBox('Keluarkan perangkat?', 'Server keluar dari WhatsApp nomor ini. Untuk memakainya lagi harus ditautkan ulang.', 'Keluarkan', 'danger')) return;
+      try { await api('POST', `/admin/seeds/${b.dataset.unlink}/unlink`); load(); } catch (ex) { toast(ex.message, 'bad'); }
+    }));
+    $$('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!await confirmBox('Hapus nomor pantau?', 'Server keluar dari WhatsApp nomor ini dan nomornya dihapus dari daftar. Catatan kecurangan tetap tersimpan.', 'Hapus', 'danger')) return;
+      try { await api('DELETE', `/admin/seeds/${b.dataset.del}`); load(); } catch (ex) { toast(ex.message, 'bad'); }
+    }));
+  }
+
+  let showAll = false;
+  async function loadFraud() {
+    const { items } = await api('GET', `/admin/fraud${showAll ? '?all=1' : ''}`);
+    const rows = items.map((f) => `<tr>
+      <td><a href="#/users?q=${encodeURIComponent(f.username)}"><b>${esc(f.username)}</b></a><br>
+        ${f.wd_hold ? badge('failed', 'Penarikan ditahan') : ''} ${!f.active ? badge('blacklist') : ''}</td>
+      <td>${badge('failed', KIND[f.kind] || f.kind)}</td>
+      <td><small>${esc(f.detail || '')}</small></td>
+      <td>${time(f.created_at)}</td>
+      <td>${f.resolved_at ? `<small class="muted">Selesai ${time(f.resolved_at)}${f.resolved_by_name ? ` · ${esc(f.resolved_by_name)}` : ''}</small>`
+        : `<button class="ghost sm" data-resolve="${f.user_id}" data-name="${esc(f.username)}">Tindak lanjut</button>`}</td></tr>`);
+    $('#sFraud').innerHTML = panel({
+      title: 'Tertangkap curang', desc: 'Dari pemeriksaan nomor pantau dan deteksi pola.',
+      actions: `<label class="check"><input type="checkbox" id="fAll" ${showAll ? 'checked' : ''}> Tampilkan yang sudah selesai</label>`,
+      body: table(['Blaster', 'Jenis', 'Detail', 'Waktu', ''], rows, 'Belum ada kecurangan terdeteksi'),
+    });
+    $('#fAll').addEventListener('change', (e) => { showAll = e.target.checked; loadFraud(); });
+    $$('[data-resolve]').forEach((b) => b.addEventListener('click', () => {
+      const d = modal(`${modalHead(`Tindak lanjut: ${esc(b.dataset.name)}`, 'Semua catatan terbuka blaster ini ditandai selesai.')}
+        <div class="modal-body list">
+          <button class="row-item" data-r="release">${icon('check')}<div><b>Salah deteksi: lepas tahanan penarikan</b><br><span class="muted">Blaster bisa menarik saldo lagi</span></div></button>
+          <button class="row-item" data-r="keep">${icon('lock')}<div><b>Selesai, tahanan tetap</b><br><span class="muted">Penarikan tetap ditahan (bisa dilepas di menu Pengguna)</span></div></button>
+          <p class="hint">Untuk blacklist / potong saldo, buka detail pengguna di menu Pengguna.</p>
+        </div>`);
+      $$('[data-r]', d).forEach((x) => x.addEventListener('click', async () => {
+        try {
+          await api('POST', `/admin/fraud/user/${b.dataset.resolve}/resolve`, { release: x.dataset.r === 'release' });
+          d.close(); toast('Ditindaklanjuti'); load();
+        } catch (ex) { toast(ex.message, 'bad'); }
+      }));
+    }));
+  }
+
+  await load();
+  const t = setInterval(() => { if (document.body.contains(el) && !document.querySelector('dialog[open]')) load().catch(() => {}); }, 20_000);
+  return () => clearInterval(t);
+}
