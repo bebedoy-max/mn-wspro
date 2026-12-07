@@ -1233,7 +1233,7 @@ test('nomor pantau otomatis: tugas tersamar, pesan masuk dicocokkan, kecurangan 
   assert.equal(t1.phone, '6281299900001');
   assert.equal(t1.campaign_name, 'Umpan');
   assert.match(t1.message, /^Halo (Rina|Dodi|Wati) apa kabar hari ini$/);
-  assert.equal((await call('POST', `/api/tasks/${t1.id}/report`, { status: 'sent' }, tok)).body.rewarded, 100);
+  assert.equal((await call('POST', `/api/tasks/${t1.id}/report`, { status: 'delivered' }, tok)).body.rewarded, 100);
   const hist = (await call('GET', '/api/history', null, tok)).body.items;
   assert.equal(hist.find((h) => h.id === t1.id).campaign_name, 'Umpan');
 
@@ -1308,6 +1308,10 @@ test('nomor pantau otomatis: tugas tersamar, pesan masuk dicocokkan, kecurangan 
   await checkSeeds();
   assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t5.id])).rows[0].seed_verdict, null);
   await pool.query(`update seed_numbers set status = 'connected' where id = $1`, [seedId]);
+  // Centang 1 yang tidak masuk (nomor pengirim dibatasi WhatsApp) bukan bukti curang.
+  await checkSeeds();
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t5.id])).rows[0].seed_verdict, 'unverified');
+  assert.equal((await call('GET', '/api/me', null, t5u.body.token)).body.wd_hold, false);
 
   // Admin menyelesaikan & melepas tahanan.
   await call('POST', `/api/admin/fraud/user/${reg.body.user.id}/resolve`, { release: true }, T);

@@ -133,7 +133,7 @@ export default async function seeds(el, { embedded = false } = {}) {
     body: `<ul class="steps">
       <li>Rata-rata 1 dari setiap <b>N</b> tugas diganti ke salah satu nomor pantau yang sedang tersambung (dipilih acak). Nama kampanye, teks &amp; gambar sama dengan kampanye yang berjalan, jadi blaster tidak bisa membedakan.</li>
       <li>Server menerima pesan yang masuk ke nomor pantau <b>tanpa pernah menandai dibaca</b>, jadi pesan ke nomor pantau tidak mungkin centang biru.</li>
-      <li>Setelah batas waktu: lapor terkirim tapi pesan tidak masuk = <b>${KIND.missing}</b>; lapor dibaca = <b>${KIND.fake_read}</b>; lapor tidak terdaftar = <b>${KIND.fake_invalid}</b>.</li>
+      <li>Setelah batas waktu: lapor centang 2 tapi pesan tidak masuk = <b>${KIND.missing}</b>; lapor dibaca = <b>${KIND.fake_read}</b>; lapor tidak terdaftar = <b>${KIND.fake_invalid}</b>. Lapor centang 1 yang tidak masuk <b>tidak dihitung curang</b> (nomor baru / dibatasi WhatsApp memang tertahan di centang 1).</li>
       <li>Nomor terputus / diblokir otomatis tidak dipakai; tugas yang sudah terkirim ke nomor itu menunggu sampai tersambung lagi (maks. 24 jam), bukan dianggap curang.</li>
       <li><b>Deteksi pola</b> (tanpa nomor pantau): ≥ 50 pesan centang 2 dalam 3 hari, ≥ 90% dibaca dan median dibaca ≤ 5 detik. Hanya menahan penarikan, tidak menonaktifkan akun.</li>
       <li>Makin banyak nomor pantau, makin sulit ditebak. Satu akun / nomor WA blaster tidak dikirimi nomor pantau yang sama lebih dari sekali dalam 24 jam.</li>

@@ -137,7 +137,11 @@ export async function checkSeeds(s = null) {
       else if (t.receipt_id) verdict = 'ok';
       else if (!t.live) verdict = null; // tunggu nomor pantau tersambung lagi (pesan antre di WhatsApp)
       else if (t.status === 'invalid') verdict = 'fake_invalid';
-      else if (['sent', 'delivered'].includes(t.status)) verdict = 'missing';
+      // Centang 2 = pesan sudah sampai di perangkat nomor pantau, jadi pasti tercatat server. Tidak masuk = palsu.
+      else if (t.status === 'delivered') verdict = 'missing';
+      // Centang 1 = pesan baru sampai server WhatsApp; nomor baru / sedang dibatasi WhatsApp memang tertahan di sini.
+      // Tidak bisa dibuktikan curang: tidak dihitung curang, juga tidak dihitung jujur.
+      else if (t.status === 'sent') verdict = 'unverified';
       else verdict = 'ok'; // tanpa centang / gagal tanpa pesan masuk: tidak dibayar, bukan curang
       if (!verdict) {
         if (Date.now() - deadline > 24 * 3600_000) verdict = 'skipped';
@@ -157,7 +161,7 @@ export async function checkSeeds(s = null) {
 }
 
 export const FRAUD_TEXT = {
-  missing: 'Lapor terkirim, tapi pesan tidak pernah masuk ke nomor pantau',
+  missing: 'Lapor centang 2 (sampai), tapi pesan tidak pernah masuk ke nomor pantau',
   fake_read: 'Lapor dibaca (centang biru), padahal nomor pantau tidak pernah membuka chat',
   fake_invalid: 'Lapor nomor tidak terdaftar, padahal nomor pantau aktif di WhatsApp',
   pattern_read: 'Pola tidak wajar: hampir semua pesan langsung dibaca (centang biru) begitu dikirim',
