@@ -192,11 +192,15 @@ export default async function seeds(el, { embedded = false } = {}) {
       body: `<form id="seedForm" class="form-col">
         <div class="form-2">
           <label>Frekuensi: 1 tiap N tugas<input name="seed_rate" type="number" min="0" max="1000" value="${s.seed_rate}"><small class="hint">0 = mati. Disarankan 30-60.</small></label>
-          <label>Batas waktu pesan masuk (menit)<input name="seed_window_minutes" type="number" min="5" max="240" value="${s.seed_window_minutes}"></label>
+          <label>Batas waktu pesan masuk (menit)<input name="seed_window_minutes" type="number" min="5" max="240" value="${s.seed_window_minutes}"><small class="hint">Disarankan 30. Terlalu pendek: pesan yang tertunda (sinyal / pending) dianggap tidak masuk.</small></label>
         </div>
         <div class="form-2">
           <label>Tindakan bila curang<select name="seed_action">${Object.entries(ACTIONS).map(([k, v]) => `<option value="${k}" ${k === s.seed_action ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
           <label>Ambil tindakan setelah (kali)<input name="seed_fail_threshold" type="number" min="1" max="20" value="${s.seed_fail_threshold}"></label>
+        </div>
+        <div class="form-2">
+          <label>Lewati bila sudah terbukti jujur (kali)<input name="seed_trust_after" type="number" min="0" max="50" value="${s.seed_trust_after}"><small class="hint">Akun + nomor WA yang pesannya sudah N kali masuk tidak dikirimi nomor pantau lagi. Ganti nomor = dicek lagi. 0 = selalu dicek.</small></label>
+          <label>Status jujur berlaku (hari)<input name="seed_trust_days" type="number" min="0" max="365" value="${s.seed_trust_days}"><small class="hint">Setelah itu dicek ulang. 0 = selamanya.</small></label>
         </div>
         <label>Tahan reward baru selama (jam)<input name="reward_hold_hours" type="number" min="0" max="720" value="${s.reward_hold_hours}"><small class="hint">0 = langsung bisa ditarik. Disarankan 24, memberi waktu sistem menangkap kecurangan sebelum uang keluar.</small></label>
         <label class="check"><input type="checkbox" name="pattern_check" ${s.pattern_check ? 'checked' : ''}> Deteksi pola centang biru tidak wajar</label>
@@ -206,7 +210,7 @@ export default async function seeds(el, { embedded = false } = {}) {
     const f = $('#seedForm');
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const body = Object.fromEntries(['seed_rate', 'seed_window_minutes', 'seed_fail_threshold', 'reward_hold_hours'].map((k) => [k, Number(f[k].value)]));
+      const body = Object.fromEntries(['seed_rate', 'seed_window_minutes', 'seed_fail_threshold', 'reward_hold_hours', 'seed_trust_after', 'seed_trust_days'].map((k) => [k, Number(f[k].value)]));
       body.seed_action = f.seed_action.value;
       body.pattern_check = f.pattern_check.checked;
       $('[data-err]', f).textContent = '';

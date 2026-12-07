@@ -1366,3 +1366,45 @@ test('sidik perangkat: WhatsApp modifikasi terdeteksi & bisa ditolak', { skip },
   assert.notEqual((await claim(gb)).status, 403);
   await call('PUT', '/api/admin/settings', { block_unofficial_wa: false, wa_extra_certs: [] }, T);
 });
+
+test('nomor pantau: akun + nomor WA yang sudah 2x terbukti jujur tidak dikirimi lagi; ganti nomor = dicek lagi', { skip }, async () => {
+  const { checkSeeds } = await import('../src/seeds.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await call('PUT', '/api/admin/settings', { seed_rate: 1, seed_window_minutes: 30, seed_trust_after: 2, seed_trust_days: 7, block_unofficial_wa: false }, T);
+  await pool.query(`update seed_numbers set active = false`);
+  const ids = [];
+  for (const p of ['6281299900101', '6281299900102', '6281299900103']) {
+    ids.push((await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('T', $1, 'connected', now() - interval '2 hours', now()) returning id`, [p])).rows[0].id);
+  }
+  const seedPhones = ['6281299900101', '6281299900102', '6281299900103'];
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'Percaya', message: 'Halo {nama} promo spesial minggu ini', targets: '081266700001,A\n081266700002,B\n081266700003,C\n081266700004,D' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const u = await call('POST', '/api/auth/register', { username: 'jujurbanget', password: 'rahasia1' });
+  const tok = u.body.token;
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700077', verified: true }, tok);
+  const honest = async () => {
+    await pool.query('update users set last_claim_at = null');
+    const t = (await call('POST', '/api/tasks/claim', null, tok)).body.task;
+    return t;
+  };
+  for (let i = 0; i < 2; i++) {
+    const t = await honest();
+    assert.ok(seedPhones.includes(t.phone), `tugas ${i + 1} harus ke nomor pantau`);
+    await call('POST', `/api/tasks/${t.id}/report`, { status: 'delivered' }, tok);
+    const sid = (await pool.query('select seed_id from targets where id = $1', [t.id])).rows[0].seed_id;
+    await pool.query(`insert into seed_receipts (seed_id, sender_phone, body, received_at) values ($1, '6281277700077', $2, now() - interval '39 minutes')`, [sid, t.message]);
+    await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [t.id]);
+    await checkSeeds();
+    assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t.id])).rows[0].seed_verdict, 'ok');
+  }
+  // Sudah 2x terbukti: tugas berikutnya tugas biasa walau masih ada nomor pantau yang belum dikirimi.
+  const t3 = await honest();
+  assert.ok(!seedPhones.includes(t3.phone), t3.phone);
+  await call('POST', `/api/tasks/${t3.id}/release`, null, tok);
+  // Ganti nomor WA -> dicek lagi.
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700078', verified: true }, tok);
+  const t4 = await honest();
+  assert.ok(seedPhones.includes(t4.phone));
+  await call('POST', `/api/tasks/${t4.id}/release`, null, tok);
+  await pool.query('update seed_numbers set active = false where id = any($1)', [ids]);
+});

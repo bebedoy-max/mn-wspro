@@ -41,6 +41,19 @@ export async function maybeSeedTask(c, userId, s, pick, sendImage) {
   const sender = digits(ur[0]?.phone) || null;
   const campId = await seedCampaignId(c);
   if (!campId) return null;
+  // Sudah terbukti jujur dengan nomor WA ini (pesan benar-benar masuk ke nomor pantau N kali, tanpa curang): lewati.
+  // Ganti nomor WA = dicek dari awal lagi.
+  if (s.seed_trust_after > 0 && sender) {
+    const { rows: tr } = await c.query(
+      `select count(*) filter (where t.seed_verdict = 'ok' and exists (select 1 from seed_receipts r where r.target_id = t.id))::int as ok,
+         count(*) filter (where t.seed_verdict in ('missing', 'fake_read', 'fake_invalid'))::int as bad
+       from targets t
+       where t.seed_id is not null and t.claimed_by = $1 and t.sender_phone = $2
+         and ($3::int = 0 or t.claimed_at > now() - make_interval(days => $3::int))`,
+      [userId, sender, s.seed_trust_days],
+    );
+    if (tr[0].bad === 0 && tr[0].ok >= s.seed_trust_after) return null;
+  }
   // Nomor pantau tersambung yang belum dikirimi akun / nomor WA ini dalam 24 jam (dipilih acak).
   const { rows: seeds } = await c.query(
     `select sn.id, sn.phone from seed_numbers sn

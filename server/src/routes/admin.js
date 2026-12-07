@@ -687,6 +687,7 @@ function pairPhone(raw) {
 const pickSeedSettings = (s) => ({
   seed_rate: s.seed_rate, seed_window_minutes: s.seed_window_minutes, seed_action: s.seed_action,
   seed_fail_threshold: s.seed_fail_threshold, pattern_check: s.pattern_check, reward_hold_hours: s.reward_hold_hours,
+  seed_trust_after: s.seed_trust_after, seed_trust_days: s.seed_trust_days,
 });
 adminRouter.get('/seeds', requireSuperAdmin, wrap(async (_req, res) => {
   res.json({ items: await listSeeds(), settings: pickSeedSettings(await getSettings()) });
