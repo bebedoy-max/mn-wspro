@@ -136,7 +136,7 @@ export async function checkSeeds(s = null) {
       n++;
       if (['missing', 'fake_read', 'fake_invalid'].includes(verdict) && t.claimed_by) {
         await recordFraud(c, s, t.claimed_by, t.id, verdict,
-          `${FRAUD_TEXT[verdict]} (pengirim +${t.sender_phone || '?'} → nomor pantau +${t.seed_phone})`);
+          `${FRAUD_TEXT[verdict]} (pengirim +${t.sender_phone || '?'} → nomor pantau +${t.seed_phone}; pesan ${t.receipt_id ? 'masuk ke nomor pantau' : 'TIDAK masuk ke nomor pantau'})`);
       }
     }
     return n;
