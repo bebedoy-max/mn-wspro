@@ -1621,3 +1621,19 @@ test('nomor WA unik per akun; data lama dengan nomor WA sama: akun baru diblokir
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, fraud_revert: true }, T);
 });
+
+test('daftar curang: halaman 20 baris, terbaru di atas', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const u = (await call('POST', '/api/auth/register', { username: 'halamancurang', password: 'rahasia1' })).body.user;
+  for (let i = 0; i < 25; i++) {
+    await pool.query(`insert into fraud_events (user_id, kind, detail, created_at) values ($1, 'fake_read', $2, now() - make_interval(mins => $3::int))`, [u.id, `ev${i}`, 25 - i]);
+  }
+  const p1 = (await call('GET', `/api/admin/fraud?size=20&page=1&user=${u.id}`, null, T)).body;
+  assert.equal(p1.total, 25);
+  assert.equal(p1.items.length, 20);
+  assert.equal(p1.items[0].detail, 'ev24');
+  const p2 = (await call('GET', `/api/admin/fraud?size=20&page=2&user=${u.id}`, null, T)).body;
+  assert.equal(p2.items.length, 5);
+  assert.equal(p2.items[4].detail, 'ev0');
+  await pool.query('update fraud_events set resolved_at = now() where user_id = $1', [u.id]);
+});

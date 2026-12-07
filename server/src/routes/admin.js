@@ -736,7 +736,9 @@ adminRouter.get('/devices', requireSuperAdmin, wrap(async (_req, res) => {
   res.json(await deviceSummary());
 }));
 adminRouter.get('/fraud', wrap(async (req, res) => {
-  res.json({ items: await listFraud({ open: req.query.all !== '1', userId: req.query.user ? Number(req.query.user) : null }) });
+  const size = Math.min(300, Math.max(1, Number(req.query.size) || 300));
+  const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
+  res.json(await listFraud({ open: req.query.all !== '1', userId: req.query.user ? Number(req.query.user) : null, page, size }));
 }));
 /** Manual: kembalikan nomor kampanye blaster ke antrean & tarik reward pesannya (N hari terakhir). */
 adminRouter.post('/users/:id/revert-tasks', requireSuperAdmin, wrap(async (req, res) => {

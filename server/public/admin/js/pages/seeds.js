@@ -1,6 +1,6 @@
 // Nomor pantau (super admin): nomor WhatsApp milik admin yang ditautkan langsung ke server (QR / kode pairing).
 // Sesekali blaster mendapat tugas ke nomor ini; server mencocokkan laporan blaster dengan pesan yang benar-benar masuk.
-import { $, $$, ago, api, isSuper, badge, confirmBox, esc, icon, modal, modalHead, num, pageHead, panel, table, time, toast } from '../lib.js';
+import { $, $$, ago, api, isSuper, badge, confirmBox, esc, icon, modal, modalHead, num, pageHead, pager, panel, table, time, toast } from '../lib.js';
 
 const KIND = {
   missing: 'Pesan tidak masuk',
@@ -269,8 +269,11 @@ export default async function seeds(el, { embedded = false } = {}) {
   }
 
   let showAll = false;
+  let fPage = 1;
+  const F_SIZE = 20;
   async function loadFraud() {
-    const { items } = await api('GET', `/admin/fraud${showAll ? '?all=1' : ''}`);
+    let { items, total } = await api('GET', `/admin/fraud?size=${F_SIZE}&page=${fPage}${showAll ? '&all=1' : ''}`);
+    if (!items.length && fPage > 1) { fPage = Math.max(1, Math.ceil(total / F_SIZE)); ({ items, total } = await api('GET', `/admin/fraud?size=${F_SIZE}&page=${fPage}${showAll ? '&all=1' : ''}`)); }
     const rows = items.map((f) => `<tr>
       <td><a href="#/users?q=${encodeURIComponent(f.username)}"><b>${esc(f.username)}</b></a><br>
         ${f.wd_hold ? badge('failed', 'Penarikan ditahan') : ''} ${!f.active ? badge('blacklist') : ''}</td>
@@ -280,11 +283,12 @@ export default async function seeds(el, { embedded = false } = {}) {
       <td>${f.resolved_at ? `<small class="muted">Selesai ${time(f.resolved_at)}${f.resolved_by_name ? ` · ${esc(f.resolved_by_name)}` : ''}</small>`
         : isSuper() ? `<button class="ghost sm" data-resolve="${f.user_id}" data-name="${esc(f.username)}">Tindak lanjut</button>` : ''}</td></tr>`);
     $('#sFraud').innerHTML = panel({
-      title: 'Tertangkap curang', desc: 'Dari pemeriksaan nomor pantau dan deteksi pola.',
+      title: 'Tertangkap curang', desc: `Dari pemeriksaan nomor pantau dan deteksi pola · terbaru di atas · ${F_SIZE} per halaman`,
       actions: `<label class="check"><input type="checkbox" id="fAll" ${showAll ? 'checked' : ''}> Tampilkan yang sudah selesai</label>`,
-      body: table(['Blaster', 'Jenis', 'Detail', 'Waktu', ''], rows, 'Belum ada kecurangan terdeteksi'),
+      body: table(['Blaster', 'Jenis', 'Detail', 'Waktu', ''], rows, 'Belum ada kecurangan terdeteksi') + pager(fPage, F_SIZE, total, 'data-fpage'),
     });
-    $('#fAll').addEventListener('change', (e) => { showAll = e.target.checked; loadFraud(); });
+    $('#fAll').addEventListener('change', (e) => { showAll = e.target.checked; fPage = 1; loadFraud(); });
+    $$('[data-fpage]').forEach((b) => b.addEventListener('click', () => { fPage = Number(b.dataset.fpage); loadFraud().then(() => $('#sFraud')?.scrollIntoView({ behavior: 'smooth' })); }));
     $$('[data-resolve]').forEach((b) => b.addEventListener('click', () => {
       const d = modal(`${modalHead(`Tindak lanjut: ${esc(b.dataset.name)}`, 'Semua catatan terbuka blaster ini ditandai selesai.')}
         <div class="modal-body list">

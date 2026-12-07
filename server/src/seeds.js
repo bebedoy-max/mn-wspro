@@ -362,16 +362,18 @@ export async function listReceipts(id, limit = 30) {
   return rows;
 }
 
-export async function listFraud({ open = true, userId = null } = {}) {
+export async function listFraud({ open = true, userId = null, page = 1, size = 300 } = {}) {
+  const where = `($1::boolean is false or f.resolved_at is null) and ($2::bigint is null or f.user_id = $2)`;
   const { rows } = await pool.query(
     `select f.id, f.user_id, u.username, u.wd_hold, u.active, f.target_id, f.kind, f.detail, f.created_at, f.resolved_at,
        r.username as resolved_by_name
      from fraud_events f join users u on u.id = f.user_id left join users r on r.id = f.resolved_by
-     where ($1::boolean is false or f.resolved_at is null) and ($2::bigint is null or f.user_id = $2)
-     order by f.id desc limit 300`,
-    [open, userId],
+     where ${where}
+     order by f.created_at desc, f.id desc limit $3 offset $4`,
+    [open, userId, size, (page - 1) * size],
   );
-  return rows;
+  const { rows: t } = await pool.query(`select count(*)::int as n from fraud_events f where ${where}`, [open, userId]);
+  return { items: rows, total: t[0].n };
 }
 
 /** Tandai catatan kecurangan selesai (salah deteksi / sudah ditindak) dan opsional lepas tahanan penarikan. */
