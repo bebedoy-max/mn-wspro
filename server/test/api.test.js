@@ -1748,3 +1748,58 @@ test('nomor pantau: pesan dari nomor akun lain / teks kembar tidak dihitung mili
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, fraud_revert: true }, T);
 });
+
+test('nomor pantau: pesan ditarik / diedit setelah terkirim = curang', { skip }, async () => {
+  const { checkSeeds } = await import('../src/seeds.js');
+  const { _test: wa } = await import('../src/seedwa.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await pool.query(`update seed_numbers set active = false`);
+  await call('PUT', '/api/admin/settings', { seed_rate: 1, seed_window_minutes: 30, seed_trust_after: 0, seed_action: 'hold', seed_fail_threshold: 1, fraud_revert: false }, T);
+  const sid = (await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('D', '6281299900801', 'connected', now() - interval '2 hours', now()) returning id`)).rows[0].id;
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'Tarik', message: 'Halo {nama} promo spesial hari ini', targets: '081266550001,Yusuf' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const mk = async (name, wa_phone) => {
+    const r = (await call('POST', '/api/auth/register', { username: name, password: 'rahasia1' })).body;
+    await call('PUT', '/api/me/wa', { wa_phone, verified: true }, r.token);
+    await pool.query('update users set last_claim_at = null');
+    const t = (await call('POST', '/api/tasks/claim', null, r.token)).body.task;
+    assert.equal(t.phone, '6281299900801');
+    await call('POST', `/api/tasks/${t.id}/report`, { status: 'delivered' }, r.token);
+    return { r, t };
+  };
+  const intl = (p) => `62${p.slice(1)}`;
+  // A: dinilai lolos, lalu pesan ditarik.
+  const a = await mk('tarikpesan', '081277700066');
+  await wa.onMessages(sid, {}, [{ key: { id: 'RV1', remoteJid: `${intl('081277700066')}@s.whatsapp.net` }, message: { conversation: a.t.message } }]);
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [a.t.id]);
+  await pool.query(`update seed_receipts set received_at = now() - interval '39 minutes' where msg_id = 'RV1'`);
+  await checkSeeds();
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [a.t.id])).rows[0].seed_verdict, 'ok');
+  await wa.onMessages(sid, {}, [{ key: { id: 'RV1-x', remoteJid: `${intl('081277700066')}@s.whatsapp.net` }, message: { protocolMessage: { type: 0, key: { id: 'RV1' } } } }]);
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [a.t.id])).rows[0].seed_verdict, 'revoked');
+  const fa = (await call('GET', `/api/admin/fraud?user=${a.r.user.id}`, null, T)).body.items;
+  assert.equal(fa[0].kind, 'revoked');
+  assert.match(fa[0].detail, /hapus untuk semua orang/);
+  assert.equal((await call('GET', '/api/me', null, a.r.token)).body.wd_hold, true);
+  // B: isi pesan diedit sebelum dinilai.
+  const b = await mk('editpesan', '081277700067');
+  await wa.onMessages(sid, {}, [{ key: { id: 'ED1', remoteJid: `${intl('081277700067')}@s.whatsapp.net` }, message: { conversation: b.t.message } }]);
+  await wa.onMessages(sid, {}, [{ key: { id: 'ED1-x', remoteJid: `${intl('081277700067')}@s.whatsapp.net` }, message: { protocolMessage: { type: 14, key: { id: 'ED1' }, editedMessage: { conversation: 'ok' } } } }]);
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [b.t.id]);
+  await pool.query(`update seed_receipts set received_at = now() - interval '39 minutes' where msg_id = 'ED1'`);
+  await checkSeeds();
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [b.t.id])).rows[0].seed_verdict, 'revoked');
+  assert.match((await call('GET', `/api/admin/fraud?user=${b.r.user.id}`, null, T)).body.items[0].detail, /diedit/);
+  // C: ditarik, dikabarkan lewat messages.update.
+  const c3 = await mk('tarikupdate', '081277700068');
+  await wa.onMessages(sid, {}, [{ key: { id: 'UP1', remoteJid: `${intl('081277700068')}@s.whatsapp.net` }, message: { conversation: c3.t.message } }]);
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [c3.t.id]);
+  await pool.query(`update seed_receipts set received_at = now() - interval '39 minutes' where msg_id = 'UP1'`);
+  await checkSeeds();
+  await wa.onUpdates(sid, [{ key: { id: 'UP1', remoteJid: `${intl('081277700068')}@s.whatsapp.net` }, update: { message: null, messageStubType: 1 } }]);
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [c3.t.id])).rows[0].seed_verdict, 'revoked');
+  await pool.query('update seed_numbers set active = false where id = $1', [sid]);
+  await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, fraud_revert: true }, T);
+});

@@ -8,6 +8,7 @@
 // - Putus sambungan: disambung ulang otomatis. Dikeluarkan dari HP / diblokir WhatsApp: nomor berhenti
 //   dipakai untuk pemeriksaan (tugas pancingan otomatis memakai nomor lain yang masih tersambung).
 import { pool } from './db.js';
+import { recordSeedTamper } from './seeds.js';
 
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
 const jidUser = (jid) => digits(String(jid || '').split('@')[0].split(':')[0]);
@@ -141,12 +142,57 @@ function messageBody(m) {
     || msg.videoMessage?.caption || msg.documentMessage?.caption || '');
 }
 
+function unwrap(msg) {
+  for (let i = 0; i < 4 && msg; i++) {
+    const inner = msg.ephemeralMessage?.message || msg.viewOnceMessage?.message || msg.viewOnceMessageV2?.message;
+    if (!inner) break;
+    msg = inner;
+  }
+  return msg;
+}
+
+const textKey = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 500);
+
+async function onTamper(seedId, msgId, revoke, editedBody) {
+  const { rows } = await pool.query(
+    `update seed_receipts set ${revoke ? 'revoked_at = coalesce(revoked_at, now())' : 'edited_at = now(), edited_body = $3'}
+     where seed_id = $1 and msg_id = $2 returning id, target_id, body`,
+    revoke ? [seedId, msgId] : [seedId, msgId, (editedBody || '').slice(0, 1000)],
+  );
+  const r = rows[0];
+  if (!r?.target_id) return; // belum dinilai: ditangani saat penilaian
+  // Edit kecil (salah ketik) tidak dihitung; isi pesan berubah = promo tidak lagi sampai.
+  if (!revoke && textKey(editedBody) === textKey(r.body)) return;
+  await recordSeedTamper(Number(r.target_id), revoke ? 'revoked' : 'edited');
+}
+
+async function onUpdates(id, updates) {
+  for (const u of updates || []) {
+    const k = u?.key;
+    if (!k?.id || k.fromMe) continue;
+    const up = u.update || {};
+    const revoke = up.messageStubType === 1 || ('message' in up && up.message === null);
+    const editMsg = up.message?.editedMessage?.message || up.message?.protocolMessage?.editedMessage || null;
+    if (!revoke && !editMsg) continue;
+    await onTamper(id, String(k.id), revoke, revoke ? null : messageBody({ message: editMsg }))
+      .catch((e) => console.error('[nomor pantau] catat tarik/edit gagal:', e.message));
+  }
+}
+
 async function onMessages(id, sock, messages) {
   for (const m of messages || []) {
     const k = m?.key;
     if (!k || k.fromMe) continue;
     const jid = String(k.remoteJid || '');
     if (!jid || jid.endsWith('@g.us') || jid.endsWith('@broadcast') || jid.endsWith('@newsletter')) continue;
+    // Pesan ditarik ("hapus untuk semua orang") / diedit oleh pengirim.
+    const proto = unwrap(m?.message)?.protocolMessage;
+    if (proto?.key?.id && (proto.type === 0 || proto.type === 'REVOKE' || proto.type === 14 || proto.type === 'MESSAGE_EDIT')) {
+      const revoke = proto.type === 0 || proto.type === 'REVOKE';
+      const edited = revoke ? null : messageBody({ message: proto.editedMessage });
+      await onTamper(id, String(proto.key.id), revoke, edited).catch((e) => console.error('[nomor pantau] catat tarik/edit gagal:', e.message));
+      continue;
+    }
     const body = messageBody(m);
     if (body === null) continue;
     const cands = [k.remoteJid, k.remoteJidAlt, k.senderPn, k.participantAlt].filter(Boolean).map(String);
@@ -192,6 +238,8 @@ async function connect(id, { pairPhone = null } = {}) {
   sessions.set(id, sess);
   sock.ev.on('creds.update', () => { saveCreds().catch((e) => console.error('[nomor pantau] simpan sesi gagal:', e.message)); });
   sock.ev.on('messages.upsert', ({ messages }) => { onMessages(id, sock, messages); });
+  // Sebagian versi WhatsApp / Baileys mengabarkan tarik / edit lewat messages.update (bukan pesan protokol).
+  sock.ev.on('messages.update', (updates) => { onUpdates(id, updates); });
   sock.ev.on('connection.update', async (u) => {
     if (sess.stopping) return;
     if (u.qr) {
@@ -315,4 +363,4 @@ export async function unlinkSeed(id) {
 export const isLive = (id) => !!sessions.get(Number(id))?.sock?.user;
 
 // Untuk tes: simulasi pesan masuk tanpa WhatsApp.
-export const _test = { onMessages, messageBody };
+export const _test = { onMessages, onUpdates, messageBody };

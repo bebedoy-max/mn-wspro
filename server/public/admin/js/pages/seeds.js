@@ -9,6 +9,7 @@ const KIND = {
   fake_invalid: '"Tidak terdaftar" palsu',
   pattern_read: 'Pola centang biru tidak wajar',
   seed_skip: 'Menghindari nomor pantau',
+  revoked: 'Pesan ditarik / diedit',
 };
 const ACTIONS = {
   flag: 'Tandai saja (tanpa tindakan)',

@@ -60,7 +60,7 @@ export async function maybeSeedTask(c, userId, s, pick, sendImage, { batch = 1 }
   if (s.seed_trust_after > 0 && sender) {
     const { rows: tr } = await c.query(
       `select count(*) filter (where t.seed_verdict = 'ok' and exists (select 1 from seed_receipts r where r.target_id = t.id))::int as ok,
-         count(*) filter (where t.seed_verdict in ('missing', 'fake_read', 'fake_invalid'))::int as bad
+         count(*) filter (where t.seed_verdict in ('missing', 'fake_read', 'fake_invalid', 'revoked'))::int as bad
        from targets t
        where t.seed_id is not null and t.claimed_by = $1 and t.sender_phone = $2
          and ($3::int = 0 or t.claimed_at > now() - make_interval(days => $3::int))`,
@@ -187,7 +187,13 @@ export async function checkSeeds(s = null) {
       let verdict = null;
       // Lapor dibaca padahal nomor pantau tidak pernah membuka chat. Bila pesannya benar-benar masuk, blaster jujur
       // mengirim (salah baca centang di HP-nya, tanpa untung apa pun): dicatat, bukan curang.
+      const tamper = t.receipt_id ? (await c.query(
+        `select case when revoked_at is not null then 'revoked'
+           when edited_at is not null and left(regexp_replace(lower(coalesce(edited_body, '')), '[^a-z0-9]', '', 'g'), 500)
+             <> left(regexp_replace(lower(coalesce(body, '')), '[^a-z0-9]', '', 'g'), 500) then 'edited' end as how
+         from seed_receipts where id = $1`, [t.receipt_id])).rows[0]?.how : null;
       if (ambiguous) verdict = 'unverified';
+      else if (tamper) verdict = 'revoked';
       else if (t.status === 'read') verdict = t.receipt_id ? 'read_mismatch' : 'fake_read';
       else if (t.receipt_id) verdict = 'ok';
       else if (!t.live) verdict = null; // tunggu nomor pantau tersambung lagi (pesan antre di WhatsApp)
@@ -203,9 +209,12 @@ export async function checkSeeds(s = null) {
         else continue;
       }
       await c.query('update targets set seed_verdict = $2, seed_checked_at = now() where id = $1', [t.id, verdict]);
-      if (['ok', 'read_mismatch'].includes(verdict) && t.receipt_id) used.add(t.receipt_id);
-      if (['ok', 'read_mismatch'].includes(verdict) && t.receipt_id) await c.query('update seed_receipts set target_id = $2 where id = $1', [t.receipt_id, t.id]);
+      if (['ok', 'read_mismatch', 'revoked'].includes(verdict) && t.receipt_id) used.add(t.receipt_id);
+      if (['ok', 'read_mismatch', 'revoked'].includes(verdict) && t.receipt_id) await c.query('update seed_receipts set target_id = $2 where id = $1', [t.receipt_id, t.id]);
       n++;
+      if (verdict === 'revoked' && t.claimed_by) {
+        await recordFraud(c, s, t.claimed_by, t.id, 'revoked', `${FRAUD_TEXT[tamper]} (pengirim +${t.sender_phone || '?'} → nomor pantau +${t.seed_phone})`);
+      }
       if (['missing', 'fake_read', 'fake_invalid'].includes(verdict) && t.claimed_by) {
         await recordFraud(c, s, t.claimed_by, t.id, verdict,
           `${FRAUD_TEXT[verdict]} (pengirim +${t.sender_phone || '?'} → nomor pantau +${t.seed_phone}; pesan ${t.receipt_id ? 'masuk ke nomor pantau' : 'TIDAK masuk ke nomor pantau'})`);
@@ -221,7 +230,24 @@ export const FRAUD_TEXT = {
   fake_invalid: 'Lapor nomor tidak terdaftar, padahal nomor pantau aktif di WhatsApp',
   pattern_read: 'Pola tidak wajar: hampir semua pesan langsung dibaca (centang biru) begitu dikirim',
   seed_skip: 'Menghindari nomor pantau: tugas ke nomor pantau selalu dilepas / gagal / tidak dikirim',
+  revoked: 'Pesan ditarik ("hapus untuk semua orang") setelah terkirim ke nomor pantau',
+  edited: 'Isi pesan diedit setelah terkirim ke nomor pantau',
 };
+
+/** Pesan pantau yang sudah dinilai ternyata ditarik / diedit belakangan: dicatat curang (bukti langsung). */
+export async function recordSeedTamper(targetId, how) {
+  const s = await getSettings();
+  await tx(async (c) => {
+    const { rows } = await c.query(
+      `select t.id, t.claimed_by, t.sender_phone, t.seed_verdict, sn.phone as seed_phone
+       from targets t left join seed_numbers sn on sn.id = t.seed_id where t.id = $1 for update of t`, [targetId],
+    );
+    const t = rows[0];
+    if (!t?.claimed_by || t.seed_verdict === 'revoked' || t.seed_verdict === 'cleared') return;
+    await c.query(`update targets set seed_verdict = 'revoked', seed_checked_at = now() where id = $1`, [t.id]);
+    await recordFraud(c, s, t.claimed_by, t.id, 'revoked', `${FRAUD_TEXT[how]} (pengirim +${t.sender_phone || '?'} → nomor pantau +${t.seed_phone || '?'})`);
+  });
+}
 
 /**
  * Blaster tertangkap curang: semua nomor kampanye yang ia ambil dalam `days` hari terakhir dikembalikan ke antrean
@@ -351,7 +377,7 @@ export async function listSeeds() {
        sn.last_seen_at, sn.created_at, (${SEED_LIVE_SQL}) as live,
        (select count(*) from targets t where t.seed_id = sn.id) as tasks,
        (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict = 'ok') as ok,
-       (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict in ('missing', 'fake_read', 'fake_invalid')) as fraud,
+       (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict in ('missing', 'fake_read', 'fake_invalid', 'revoked')) as fraud,
        (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict is null and t.claimed_at is not null) as waiting,
        (select count(*) from seed_receipts r where r.seed_id = sn.id and r.received_at > now() - interval '24 hours') as received24
      from seed_numbers sn where sn.deleted_at is null order by sn.id`,
@@ -424,7 +450,7 @@ export async function resolveFraud(adminId, userId, { release = false } = {}) {
       if (amount > 0) await c.query(`insert into reward_ledger (user_id, target_id, amount, kind) values ($1, null, $2, 'adjust')`, [uid, amount]);
     }
     await c.query(
-      `update targets set seed_verdict = 'cleared' where id = any($1) and seed_verdict in ('missing', 'fake_read', 'fake_invalid')`,
+      `update targets set seed_verdict = 'cleared' where id = any($1) and seed_verdict in ('missing', 'fake_read', 'fake_invalid', 'revoked')`,
       [ev.map((e) => e.target_id).filter(Boolean)],
     );
     await c.query(
