@@ -30,6 +30,7 @@ export const DEFAULTS = {
   max_attempts: 3,
   default_country: '62',
   allow_register: true,
+  require_telegram: true, // akun baru wajib menautkan Telegram (satu Telegram = satu akun)
   min_withdraw: 10000,
   max_unconfirmed_streak: 5,
   // Istirahat acak (anti deteksi): tiap N pesan (acak min-maks), berhenti X-Y detik (acak).
@@ -122,6 +123,7 @@ export function normalizeSettings(raw) {
     max_attempts: clamp(int(s.max_attempts, DEFAULTS.max_attempts), 1, 10),
     default_country: cc || DEFAULTS.default_country,
     allow_register: s.allow_register === true || s.allow_register === 'true',
+    require_telegram: bool(s.require_telegram, true),
     min_withdraw: Math.max(0, int(s.min_withdraw, DEFAULTS.min_withdraw)),
     max_unconfirmed_streak: clamp(int(s.max_unconfirmed_streak, DEFAULTS.max_unconfirmed_streak), 1, 100),
     rest_enabled: bool(s.rest_enabled, true),

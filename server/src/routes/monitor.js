@@ -246,6 +246,11 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
     `select t.chat_id, t.username, t.first_name, t.connected_at
      from telegram_links t where t.user_id = $1 and t.chat_id is not null`, [id],
   );
+  const { rows: tgShared } = tg[0] ? await pool.query(
+    `select u.username from telegram_links t join users u on u.id = t.user_id where t.chat_id = $1 and t.user_id <> $2 order by u.username`,
+    [tg[0].chat_id, id],
+  ) : { rows: [] };
+  if (tg[0]) tg[0].shared_with = tgShared.map((r) => r.username);
   const { rows: bio } = await pool.query('select created_at from bio_keys where user_id = $1', [id]);
   const { rows: dv } = await pool.query('select device, device_at from users where id = $1', [id]);
   const device = dv[0]?.device ? { ...dv[0].device, at: dv[0].device_at, wa_official: waOfficial(dv[0].device, await getSettings()) } : null;

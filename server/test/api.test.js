@@ -29,6 +29,8 @@ before(async () => {
   await pool.query('drop schema public cascade; create schema public;');
   execFileSync('node', ['scripts/migrate.js'], { env: process.env, stdio: 'inherit' });
   execFileSync('node', ['scripts/create-admin.js', 'admin', 'admin123'], { env: process.env, stdio: 'inherit' });
+  // Tes lain mendaftarkan akun tanpa Telegram; aturan wajib Telegram diuji tersendiri.
+  await pool.query(`insert into settings (key, value) values ('require_telegram', 'false'::jsonb) on conflict (key) do update set value = excluded.value`);
   const { createApp } = await import('../src/app.js');
   server = createApp().listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
@@ -1485,4 +1487,41 @@ test('menu Nomor Pantau: admin biasa boleh mengelola nomor & melihat kecurangan;
   assert.equal((await call('GET', '/api/admin/devices', null, adm)).status, 403);
   const id = r.body.items[0]?.id;
   if (id) assert.equal((await call('PATCH', `/api/admin/seeds/${id}`, { label: 'Ubah admin' }, adm)).status, 200);
+});
+
+test('akun baru wajib menautkan Telegram; satu akun Telegram hanya untuk satu akun', { skip }, async () => {
+  const { _test: tg } = await import('../src/telegram.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const token = '123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+  assert.equal((await call('PUT', '/api/admin/settings', { require_telegram: true, telegram_bot_token: token }, T)).status, 200);
+  const link = async (userId, code, tgId) => {
+    await pool.query(`insert into telegram_links (user_id, link_code, code_expires_at) values ($1, $2, now() + interval '15 minutes')
+      on conflict (user_id) do update set link_code = excluded.link_code, code_expires_at = excluded.code_expires_at, link_error = null`, [userId, code]);
+    await tg.handleUpdate(token, { message: { text: `/start ${code}`, from: { id: tgId, username: `tg${tgId}` }, chat: { id: tgId } } });
+  };
+  const a = await call('POST', '/api/auth/register', { username: 'tgsatu', password: 'rahasia1' });
+  assert.equal((await call('GET', '/api/me', null, a.body.token)).body.telegram_required, true);
+  const blocked = await call('POST', '/api/tasks/claim', null, a.body.token);
+  assert.equal(blocked.status, 403);
+  assert.match(blocked.body.error, /Telegram/);
+  await link(a.body.user.id, 'kodeSatu01', 7770001);
+  assert.equal((await call('GET', '/api/me', null, a.body.token)).body.telegram_required, false);
+  assert.notEqual((await call('POST', '/api/tasks/claim', null, a.body.token)).status, 403);
+
+  // Akun kedua memakai Telegram yang sama -> ditolak, diberi info.
+  const b = await call('POST', '/api/auth/register', { username: 'tgdua', password: 'rahasia1' });
+  await link(b.body.user.id, 'kodeDua002', 7770001);
+  const st = (await call('GET', '/api/telegram', null, b.body.token)).body;
+  assert.equal(st.connected, false);
+  assert.equal(st.error, 'taken');
+  assert.equal((await call('POST', '/api/tasks/claim', null, b.body.token)).status, 403);
+  // Telegram lain -> berhasil.
+  await link(b.body.user.id, 'kodeDua003', 7770002);
+  assert.equal((await call('GET', '/api/telegram', null, b.body.token)).body.connected, true);
+  assert.equal((await call('GET', '/api/me', null, b.body.token)).body.telegram_required, false);
+
+  // Akun lama (sebelum aturan) tidak wajib.
+  const old = (await pool.query(`select id from users where username = 'budi'`)).rows[0];
+  assert.equal((await pool.query('select tg_required from users where id = $1', [old.id])).rows[0].tg_required, false);
+  await call('PUT', '/api/admin/settings', { require_telegram: false, telegram_bot_token: '' }, T);
 });

@@ -53,6 +53,8 @@ export function showLinkDialog(r, onLinked) {
         d.close();
         toast(`Telegram terhubung${st.username ? ` · @${st.username}` : ''}`);
         onLinked?.(st);
+      } else if (st.error === 'taken') {
+        $('[data-state]', d).innerHTML = '<b class="bad">Akun Telegram ini sudah tertaut ke akun APRO BC lain.</b> Silakan gunakan akun Telegram yang lain: login Telegram dengan akun lain, lalu tekan Buka Telegram lagi.';
       } else if (manual) {
         $('[data-state]', d).textContent = 'Belum terhubung. Pastikan sudah menekan START di bot @' + (r.bot_username || '') + ', lalu coba lagi.';
       }

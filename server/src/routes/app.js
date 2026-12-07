@@ -49,8 +49,8 @@ appRouter.post('/auth/register', wrap(async (req, res) => {
   }
   try {
     const { rows } = await pool.query(
-      `insert into users (username, password_hash, referred_by) values ($1, $2, $3) returning id, username, role`,
-      [username, hash, referredBy],
+      `insert into users (username, password_hash, referred_by, tg_required) values ($1, $2, $3, $4) returning id, username, role`,
+      [username, hash, referredBy, !!s.require_telegram],
     );
     res.status(201).json({ token: signToken(rows[0]), user: rows[0] });
   } catch (err) {
@@ -61,6 +61,22 @@ appRouter.post('/auth/register', wrap(async (req, res) => {
 
 appRouter.use(requireAuth);
 appRouter.use(trackDevice);
+
+/** Akun baru (tg_required) belum menautkan Telegram: belum boleh mengambil tugas / menarik saldo. */
+const tgPending = async (userId) => {
+  const s = await getSettings();
+  // Hanya berlaku bila aturan aktif dan bot Telegram sudah diatur (tanpa bot, worker tidak mungkin menautkan).
+  if (!s.require_telegram || !s.telegram_bot_token) return false;
+  return (await pool.query(
+  `select 1 from users u where u.id = $1 and u.tg_required
+     and not exists (select 1 from telegram_links t where t.user_id = u.id and t.chat_id is not null)`, [userId],
+  )).rowCount > 0;
+};
+const TG_REQUIRED_MSG = 'Hubungkan akun Telegram dulu (wajib untuk akun baru). Buka aplikasi APRO BC lalu tekan "Hubungkan Telegram".';
+appRouter.use(['/tasks', '/withdrawals'], wrap(async (req, _res, next) => {
+  if (req.method !== 'GET' && await tgPending(req.user.id)) throw new HttpError(403, TG_REQUIRED_MSG);
+  next();
+}));
 
 appRouter.get('/me', wrap(async (req, res) => {
   const [s, balance, today, payoutAccounts, release] = await Promise.all([
@@ -79,6 +95,7 @@ appRouter.get('/me', wrap(async (req, res) => {
   // Kecepatan efektif: NEKAD/Barbar bisa turun otomatis ke Aman Banget bila pesan terus centang 1.
   const sp = speedOf(effectiveSpeed(extra[0]));
   res.json({
+    telegram_required: await tgPending(req.user.id),
     user: { ...req.user, ...extra[0] }, ...balance, today, payout_account: payoutAccounts[0] ?? null, payout_accounts: payoutAccounts, max_accounts: MAX_ACCOUNTS,
     settings: {
       ...publicSettings(s), delay_min: sp.min, delay_max: sp.max, speeds: SPEEDS,

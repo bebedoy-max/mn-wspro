@@ -139,6 +139,8 @@ export default async function settings(el) {
             .map(([v, n]) => `<option value="${v}">${v}. ${n}</option>`).join('')}</select></label>
             <p class="hint">Pratinjau: ${[1, 2, 3, 4, 5].map((v) => `<a href="/landing/v${v}.html" target="_blank" rel="noopener">${v}</a>`).join(' · ')}</p>` })}
         ${panel({ title: 'Pendaftaran', body: `<label class="check"><input name="allow_register" type="checkbox"> Izinkan blaster mendaftar sendiri dari aplikasi</label>
+          <label class="check"><input name="require_telegram" type="checkbox"> Akun baru wajib menautkan Telegram (satu akun Telegram hanya untuk satu akun)</label>
+          <p class="hint">Akun baru belum bisa blast / menarik saldo sebelum Telegram tertaut. Berlaku bila bot Telegram sudah diatur di tab Telegram. Telegram yang sudah tertaut ke akun lain selalu ditolak.</p>
           <p class="hint">Bila dimatikan, akun blaster hanya bisa dibuat admin dari menu Pengguna.</p>` })}
       </div>${save}</form>`;
     }

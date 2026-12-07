@@ -156,6 +156,27 @@ export function logout() {
   showAuth();
 }
 
+/** Akun baru wajib menautkan Telegram (satu akun Telegram = satu akun APRO BC) sebelum bisa memakai aplikasi. */
+function showTelegramGate() {
+  $('#shell').classList.add('hidden');
+  const el = $('#auth');
+  el.classList.remove('hidden');
+  el.innerHTML = `<div class="login"><div class="login-card">
+      <img class="logo-wide" src="/assets/logo-wide.png" alt="APRO BC">
+      <h3>Satu langkah lagi: hubungkan Telegram</h3>
+      <p class="muted">Akun <b>${esc(store.me.user.username)}</b> wajib terhubung ke akun Telegram sebelum bisa mulai blast dan menarik saldo.</p>
+      <ul class="support-list"><li>Satu akun Telegram hanya bisa dipakai untuk <b>satu</b> akun APRO BC.</li>
+        <li>Bila Telegram kamu sudah tertaut ke akun lain, gunakan akun Telegram yang lain.</li></ul>
+      <button type="button" class="block tg-btn" id="tgGo">${icon('send')} Hubungkan Telegram</button>
+      <button type="button" class="ghost block" id="tgOut">Keluar</button>
+    </div></div>`;
+  $('#tgGo').addEventListener('click', async () => {
+    const { connectTelegram } = await import('./telegram.js');
+    connectTelegram(() => start());
+  });
+  $('#tgOut').addEventListener('click', () => logout());
+}
+
 async function start() {
   try {
     await refreshMe();
@@ -164,6 +185,7 @@ async function start() {
     return;
   }
   bridge.setSession(session.token, store.me.user.username);
+  if (store.me.telegram_required) { showTelegramGate(); return; }
   $('#auth').classList.add('hidden');
   $('#shell').classList.remove('hidden');
   const sup = store.me.settings.support_telegram;

@@ -67,7 +67,7 @@ export async function withdrawJoinCheck(userId, s) {
 }
 
 export async function linkStatus(userId, s) {
-  const { rows } = await pool.query('select chat_id, username, first_name, connected_at from telegram_links where user_id = $1', [userId]);
+  const { rows } = await pool.query('select chat_id, username, first_name, connected_at, link_error from telegram_links where user_id = $1', [userId]);
   let bot = '';
   try { bot = await botUsername(s.telegram_bot_token); } catch { /* bot belum diatur / salah */ }
   return {
@@ -75,6 +75,8 @@ export async function linkStatus(userId, s) {
     connected: !!rows[0]?.chat_id,
     username: rows[0]?.username || null,
     first_name: rows[0]?.first_name || null,
+    // 'taken' = akun Telegram yang dipakai sudah tertaut ke akun lain.
+    error: rows[0]?.chat_id ? null : rows[0]?.link_error || null,
     join_required: joinRequired(s),
     join_url: channelJoinUrl(s),
   };
@@ -86,7 +88,7 @@ export async function startLink(userId, s) {
   const code = crypto.randomBytes(9).toString('base64url');
   await pool.query(
     `insert into telegram_links (user_id, link_code, code_expires_at) values ($1, $2, now() + interval '15 minutes')
-     on conflict (user_id) do update set link_code = excluded.link_code, code_expires_at = excluded.code_expires_at`,
+     on conflict (user_id) do update set link_code = excluded.link_code, code_expires_at = excluded.code_expires_at, link_error = null`,
     [userId, code],
   );
   return { url: `https://t.me/${bot}?start=${code}`, tg_url: `tg://resolve?domain=${bot}&start=${code}`, bot_username: bot, code };
@@ -128,15 +130,28 @@ async function handleUpdate(token, u) {
   const code = /^\/start\s+([A-Za-z0-9_-]{6,40})/.exec(msg.text)?.[1];
   let reply = 'Halo! Bot ini dipakai untuk menghubungkan akun APRO BC. Buka aplikasi APRO BC > Pengaturan > Hubungkan Telegram.';
   if (code) {
-    const { rows } = await pool.query(
-      `update telegram_links set chat_id = $2, username = $3, first_name = $4, connected_at = now(), link_code = null, code_expires_at = null
-       where link_code = $1 and code_expires_at > now()
-       returning (select username from users where id = telegram_links.user_id) as app_user`,
-      [code, msg.from.id, msg.from.username || null, msg.from.first_name || null],
+    const { rows: own } = await pool.query(
+      `select l.user_id, u.username from telegram_links l join users u on u.id = l.user_id where l.link_code = $1 and l.code_expires_at > now()`, [code],
     );
-    reply = rows[0]
-      ? `✅ Akun APRO BC <b>${esc(rows[0].app_user)}</b> berhasil terhubung. Kembali ke aplikasi.`
-      : '❌ Kode sudah kedaluwarsa atau tidak valid. Tekan lagi "Hubungkan Telegram" di aplikasi APRO BC.';
+    const owner = own[0];
+    // Satu akun Telegram hanya untuk satu akun APRO BC.
+    const { rows: taken } = owner ? await pool.query(
+      'select 1 from telegram_links where chat_id = $1 and user_id <> $2 limit 1', [msg.from.id, owner.user_id],
+    ) : { rows: [] };
+    if (!owner) {
+      reply = '❌ Kode sudah kedaluwarsa atau tidak valid. Tekan lagi "Hubungkan Telegram" di aplikasi APRO BC.';
+    } else if (taken[0]) {
+      await pool.query(`update telegram_links set link_error = 'taken' where user_id = $1`, [owner.user_id]);
+      reply = '❌ Akun Telegram ini sudah tertaut ke akun APRO BC lain. Silakan gunakan akun Telegram yang lain untuk akun <b>'
+        + `${esc(owner.username)}</b>.`;
+    } else {
+      await pool.query(
+        `update telegram_links set chat_id = $2, username = $3, first_name = $4, connected_at = now(), link_code = null,
+           code_expires_at = null, link_error = null where user_id = $1`,
+        [owner.user_id, msg.from.id, msg.from.username || null, msg.from.first_name || null],
+      );
+      reply = `✅ Akun APRO BC <b>${esc(owner.username)}</b> berhasil terhubung. Kembali ke aplikasi.`;
+    }
   }
   await callTelegram(token, 'sendMessage', { chat_id: msg.chat.id, text: reply, parse_mode: 'HTML' }).catch(() => {});
 }
@@ -164,3 +179,4 @@ export function startTelegramPolling() {
   };
   loop();
 }
+export const _test = { handleUpdate };
