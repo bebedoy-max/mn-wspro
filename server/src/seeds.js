@@ -237,11 +237,16 @@ export async function revertUserTasks(c, userId, days) {
      for update of t`,
     [userId, days],
   );
-  if (!rows.length) return { n: 0, amount: 0 };
+  if (!rows.length) return { n: 0, amount: 0, reverted: [] };
   const ids = rows.map((r) => r.id);
   const { rows: amt } = await c.query(
     `select coalesce(sum(amount), 0)::numeric as amount from reward_ledger where kind = 'message' and user_id = $1 and target_id = any($2)`,
     [userId, ids],
+  );
+  // Disimpan per penerima (blaster + upline komisi) agar bisa dipulihkan persis bila ternyata salah deteksi.
+  const { rows: byUser } = await c.query(
+    `select user_id, sum(amount)::numeric as amount from reward_ledger
+     where target_id = any($1) and (kind = 'message' or kind = 'referral') group by user_id`, [ids],
   );
   await c.query(`delete from reward_ledger where target_id = any($1) and (kind = 'message' or kind = 'referral')`, [ids]);
   await c.query(
@@ -261,7 +266,7 @@ export async function revertUserTasks(c, userId, days) {
     `update campaigns set status = 'running', updated_at = now() where status = 'completed' and id = any($1)`,
     [[...new Set(rows.map((r) => r.campaign_id))]],
   );
-  return { n: ids.length, amount: Number(amt[0].amount) };
+  return { n: ids.length, amount: Number(amt[0].amount), reverted: byUser.map((r) => ({ user_id: Number(r.user_id), amount: Number(r.amount) })) };
 }
 
 // Dugaan (bukan bukti langsung dari nomor pantau): tidak mengembalikan nomor & tidak menonaktifkan akun.
@@ -271,11 +276,14 @@ export const SKIP_STREAK = 2;
 async function recordFraud(c, s, userId, targetId, kind, detail, propagate = true) {
   // Bukti nyata dari nomor pantau (bukan dugaan pola): kembalikan nomor & reward ke kampanye.
   const proof = !SUSPECT_KINDS.includes(kind);
+  let reverted = [];
   if (s.fraud_revert && proof && s.seed_action !== 'flag') {
     const r = await revertUserTasks(c, userId, s.fraud_revert_days);
     if (r.n) detail += ` · ${r.n} nomor dikembalikan ke kampanye, reward Rp${Math.round(r.amount).toLocaleString('id-ID')} ditarik`;
+    reverted = r.reverted;
   }
-  await c.query('insert into fraud_events (user_id, target_id, kind, detail) values ($1, $2, $3, $4)', [userId, targetId, kind, detail]);
+  await c.query('insert into fraud_events (user_id, target_id, kind, detail, reverted) values ($1, $2, $3, $4, $5)',
+    [userId, targetId, kind, detail, JSON.stringify(reverted)]);
   // Bukti curang berlaku untuk nomor WA-nya: akun lain yang memakai nomor WA yang sama ikut tertangkap.
   if (propagate && proof && targetId) {
     const { rows: o } = await c.query(
@@ -400,8 +408,28 @@ export async function listFraud({ open = true, userId = null, page = 1, size = 3
 
 /** Tandai catatan kecurangan selesai (salah deteksi / sudah ditindak) dan opsional lepas tahanan penarikan. */
 export async function resolveFraud(adminId, userId, { release = false } = {}) {
-  await pool.query(
-    'update fraud_events set resolved_at = now(), resolved_by = $2 where user_id = $1 and resolved_at is null', [userId, adminId],
-  );
-  if (release) await pool.query('update users set wd_hold = false, wd_hold_reason = null where id = $1', [userId]);
+  await tx(async (c) => {
+    const { rows: ev } = await c.query(
+      'select id, target_id, reverted from fraud_events where user_id = $1 and resolved_at is null for update', [userId],
+    );
+    await c.query(
+      'update fraud_events set resolved_at = now(), resolved_by = $2 where id = any($1)', [ev.map((e) => e.id), adminId],
+    );
+    if (!release) return;
+    // Salah deteksi: pulihkan seperti semula. Reward (dan komisi upline) yang ditarik dikembalikan sebagai penyesuaian,
+    // hasil cek nomor pantau dibatalkan, blacklist & tahanan penarikan dibuka.
+    const back = new Map();
+    for (const e of ev) for (const r of e.reverted || []) back.set(r.user_id, (back.get(r.user_id) || 0) + Number(r.amount));
+    for (const [uid, amount] of back) {
+      if (amount > 0) await c.query(`insert into reward_ledger (user_id, target_id, amount, kind) values ($1, null, $2, 'adjust')`, [uid, amount]);
+    }
+    await c.query(
+      `update targets set seed_verdict = 'cleared' where id = any($1) and seed_verdict in ('missing', 'fake_read', 'fake_invalid')`,
+      [ev.map((e) => e.target_id).filter(Boolean)],
+    );
+    await c.query(
+      `update users set wd_hold = false, wd_hold_reason = null, active = true,
+         blacklist_reason = null, blacklisted_at = null, blacklisted_by = null where id = $1`, [userId],
+    );
+  });
 }

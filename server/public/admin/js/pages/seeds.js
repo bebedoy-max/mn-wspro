@@ -294,9 +294,9 @@ export default async function seeds(el, { embedded = false } = {}) {
     $$('[data-resolve]').forEach((b) => b.addEventListener('click', () => {
       const d = modal(`${modalHead(`Tindak lanjut: ${esc(b.dataset.name)}`, 'Semua catatan terbuka blaster ini ditandai selesai.')}
         <div class="modal-body list">
-          <button class="row-item" data-r="release">${icon('check')}<div><b>Salah deteksi: lepas tahanan penarikan</b><br><span class="muted">Blaster bisa menarik saldo lagi</span></div></button>
-          <button class="row-item" data-r="keep">${icon('lock')}<div><b>Selesai, tahanan tetap</b><br><span class="muted">Penarikan tetap ditahan (bisa dilepas di menu Pengguna)</span></div></button>
-          <p class="hint">Untuk blacklist / potong saldo, buka detail pengguna di menu Pengguna.</p>
+          <button class="row-item" data-r="release">${icon('check')}<div><b>Salah deteksi: pulihkan akun seperti semula</b><br><span class="muted">Reward yang ditarik dikembalikan, blacklist dibuka, penarikan bisa lagi</span></div></button>
+          <button class="row-item" data-r="keep">${icon('lock')}<div><b>Sah curang: tandai selesai</b><br><span class="muted">Blacklist, tahanan penarikan &amp; penarikan reward tetap berlaku</span></div></button>
+          <p class="hint">Nomor kampanye yang sudah dikirim ulang blaster lain tidak ditarik kembali.</p>
         </div>`);
       $$('[data-r]', d).forEach((x) => x.addEventListener('click', async () => {
         try {

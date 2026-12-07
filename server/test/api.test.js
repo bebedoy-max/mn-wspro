@@ -1321,7 +1321,7 @@ test('nomor pantau otomatis: tugas tersamar, pesan masuk dicocokkan, kecurangan 
   await call('POST', `/api/admin/fraud/user/${reg.body.user.id}/resolve`, { release: true }, T);
   assert.equal((await call('GET', '/api/me', null, tok)).body.wd_hold, false);
   const seeds = (await call('GET', '/api/admin/seeds', null, T)).body;
-  assert.equal(seeds.items[0].fraud, 2);
+  assert.equal(seeds.items[0].fraud, 1); // satu dibatalkan admin (salah deteksi)
   assert.equal(seeds.items[0].ok, 2);
   assert.equal(seeds.settings.seed_rate, 1);
 
@@ -1463,6 +1463,17 @@ test('tertangkap curang: nomor kampanye kembali ke antrean & reward ditarik', { 
   assert.equal(det.frauds[0].kind, 'fake_read');
   assert.equal(det.senders[0].sender_phone, '6281277700099');
   assert.equal(det.senders[0].n, 3);
+  // Salah deteksi: dipulihkan seperti semula (reward kembali, blacklist & tahanan dibuka).
+  await pool.query(`update users set active = false, blacklist_reason = 'curang' where id = $1`, [u.body.user.id]);
+  await call('POST', `/api/admin/fraud/user/${u.body.user.id}/resolve`, { release: true }, T);
+  const restored = (await call('GET', `/api/admin/users/${u.body.user.id}`, null, T)).body;
+  assert.equal(Number(restored.balance.balance), 300);
+  assert.equal(restored.user.active, true);
+  assert.equal(restored.balance.wd_hold, false);
+  assert.equal(restored.seed_checks[0].seed_verdict, 'cleared');
+  // Dikembalikan lagi ke keadaan tertangkap agar langkah berikutnya tetap sama.
+  await pool.query(`delete from reward_ledger where user_id = $1 and kind = 'adjust'`, [u.body.user.id]);
+  await pool.query(`update users set wd_hold = true where id = $1`, [u.body.user.id]);
   // Blaster lain mengirim ulang nomor itu; blaster curang tidak pernah mendapatkannya lagi.
   await call('PUT', '/api/admin/settings', { seed_rate: 0 }, T);
   await pool.query('update users set last_claim_at = null');
