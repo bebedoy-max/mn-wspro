@@ -3,6 +3,7 @@ package com.mnwspro.manual
 import android.content.Context
 
 class Prefs(context: Context) {
+    val appContext: Context = context.applicationContext
     private val sp = context.applicationContext.getSharedPreferences("mnw", Context.MODE_PRIVATE)
 
     var serverUrl: String

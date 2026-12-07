@@ -126,7 +126,7 @@ async function receiptsDialog(x) {
 export default async function seeds(el, { embedded = false } = {}) {
   const intro = 'Nomor WhatsApp milik admin yang ditautkan langsung ke server. Sesekali blaster mendapat tugas ke nomor ini; server memeriksa otomatis apakah pesannya benar-benar masuk.';
   el.innerHTML = (embedded ? `<p class="hint" style="margin:0 0 14px">${intro}</p>` : pageHead('Nomor pantau', intro))
-    + '<div id="sWarn"></div><div id="sSeeds"></div><div class="grid-2"><div id="sSet"></div><div id="sHow"></div></div><div id="sFraud"></div>';
+    + '<div id="sWarn"></div><div id="sSeeds"></div><div class="grid-2"><div id="sSet"></div><div id="sHow"></div></div><div id="sFraud"></div><div id="sDev"></div>';
 
   $('#sHow').innerHTML = panel({
     title: 'Cara kerja',
@@ -145,6 +145,35 @@ export default async function seeds(el, { embedded = false } = {}) {
     renderSeeds(r.items);
     if (!$('#seedForm')) renderSettings(r.settings);
     loadFraud();
+    loadDevices();
+  }
+
+  async function loadDevices() {
+    const r = await api('GET', '/admin/devices');
+    const short = (k) => (k === '-' ? '<span class="muted">tidak terbaca</span>' : `<span class="mono">${esc(k.slice(0, 12))}…</span>`);
+    const users = (g) => `<small>${g.users.map(esc).join(', ')}${g.count > g.users.length ? ` +${num(g.count - g.users.length)}` : ''}</small>`;
+    const waRows = r.wa.map((g) => `<tr><td>${short(g.key)}</td>
+      <td>${g.official === true ? badge('delivered', 'Resmi') : g.official === false ? badge('failed', 'Modifikasi') : badge('unconfirmed', '-')}</td>
+      <td>${num(g.count)}</td><td>${users(g)}</td>
+      <td>${g.official === false ? `<button class="ghost sm" data-wa-ok="${esc(g.key)}">Tandai resmi</button>` : ''}</td></tr>`);
+    const appRows = r.app.map((g, i) => `<tr><td>${short(g.key)}</td>
+      <td>${i === 0 ? badge('delivered', 'Asli (terbanyak)') : badge('failed', 'Beda tanda tangan')}</td><td>${num(g.count)}</td><td>${users(g)}</td></tr>`);
+    const accRows = r.acc.map((x) => `<tr><td><b>${esc(x.username)}</b></td><td><small class="mono">${esc(x.acc.join(', '))}</small></td></tr>`);
+    $('#sDev').innerHTML = panel({
+      title: 'Perangkat blaster', desc: `Dari APK 1.10.5 ke atas, ${num(r.total)} blaster aktif 7 hari terakhir. WhatsApp modifikasi (GB / FM / YO) dan APK APRO yang diubah punya tanda tangan berbeda.`,
+      actions: `<label class="check"><input type="checkbox" id="blockWa" ${r.block_unofficial_wa ? 'checked' : ''}> Tolak WhatsApp modifikasi</label>`,
+      body: `<h4>WhatsApp</h4>${table(['Tanda tangan', 'Status', 'Blaster', 'Contoh', ''], waRows, 'Belum ada data')}
+        <h4>APK APRO</h4>${table(['Tanda tangan', 'Status', 'Blaster', 'Contoh'], appRows, 'Belum ada data')}
+        <h4>Layanan aksesibilitas lain yang aktif (auto-klik / makro)</h4>${table(['Blaster', 'Aplikasi'], accRows, 'Tidak ada')}`,
+    });
+    $('#blockWa').addEventListener('change', async (e) => {
+      if (e.target.checked && !await confirmBox('Tolak WhatsApp modifikasi?', 'Blaster yang memakai WhatsApp modifikasi tidak bisa mengambil tugas sampai memasang WhatsApp resmi dari Play Store. Pastikan dulu kelompok terbanyak di tabel WhatsApp berstatus Resmi.', 'Aktifkan')) { e.target.checked = false; return; }
+      try { await api('PUT', '/admin/settings', { block_unofficial_wa: e.target.checked }); toast('Disimpan'); } catch (ex) { toast(ex.message, 'bad'); e.target.checked = !e.target.checked; }
+    });
+    $$('[data-wa-ok]').forEach((b) => b.addEventListener('click', async () => {
+      if (!await confirmBox('Tandai tanda tangan ini resmi?', 'Gunakan hanya bila Anda yakin ini WhatsApp asli (mis. versi beta resmi).', 'Tandai')) return;
+      try { await api('PUT', '/admin/settings', { wa_extra_certs: [...(r.wa_extra_certs || []), b.dataset.waOk] }); loadDevices(); } catch (ex) { toast(ex.message, 'bad'); }
+    }));
   }
 
   function renderWarn(items, s) {

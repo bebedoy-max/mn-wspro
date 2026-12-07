@@ -63,6 +63,8 @@ export const DEFAULTS = {
   seed_fail_threshold: 1, // ambil tindakan setelah N catatan curang terbuka
   pattern_check: true, // deteksi pola: hampir semua pesan langsung dibaca
   reward_hold_hours: 0, // reward baru bisa ditarik setelah N jam; 0 = langsung
+  block_unofficial_wa: false, // tolak klaim dari WhatsApp modifikasi (GB/FM/YO)
+  wa_extra_certs: [], // tanda tangan WhatsApp tambahan yang dianggap resmi
   // Telegram
   support_telegram: '', // username akun official untuk bantuan (tanpa @)
   landing_variant: 4, // tampilan landing page di halaman utama (1-5); dipilih: Phone Mockup
@@ -168,6 +170,8 @@ export function normalizeSettings(raw) {
     seed_fail_threshold: clamp(int(s.seed_fail_threshold, DEFAULTS.seed_fail_threshold), 1, 20),
     pattern_check: bool(s.pattern_check, true),
     reward_hold_hours: clamp(int(s.reward_hold_hours, DEFAULTS.reward_hold_hours), 0, 720),
+    block_unofficial_wa: bool(s.block_unofficial_wa, false),
+    wa_extra_certs: (Array.isArray(s.wa_extra_certs) ? s.wa_extra_certs : []).map((x) => String(x).toLowerCase().trim()).filter((x) => /^[0-9a-f]{64}$/.test(x)).slice(0, 20),
     referral_levels: clamp(int(s.referral_levels, 1), 0, 3),
     referral_rate_l1: clamp(int(s.referral_rate_l1, 0), 0, 1_000_000),
     referral_rate_l2: clamp(int(s.referral_rate_l2, 0), 0, 1_000_000),

@@ -1,4 +1,5 @@
 // Data untuk dasbor monitoring, manajemen pengguna, dan penarikan (halaman admin bergaya WS Pro).
+import { waOfficial } from '../device.js';
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { HttpError, wrap } from '../errors.js';
@@ -246,6 +247,8 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
      from telegram_links t where t.user_id = $1 and t.chat_id is not null`, [id],
   );
   const { rows: bio } = await pool.query('select created_at from bio_keys where user_id = $1', [id]);
+  const { rows: dv } = await pool.query('select device, device_at from users where id = $1', [id]);
+  const device = dv[0]?.device ? { ...dv[0].device, at: dv[0].device_at, wa_official: waOfficial(dv[0].device, await getSettings()) } : null;
   const { rows: fr } = await pool.query(
     'select count(*)::int as total, count(*) filter (where resolved_at is null)::int as open from fraud_events where user_id = $1', [id],
   );
@@ -256,7 +259,7 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
      from users u left join users up on up.id = u.referred_by where u.id = $1`, [id],
   );
   res.json({ user: rows[0], stats: stats.rows[0], sends: sends.rows, withdrawals: wds.rows, payout_account: account[0] ?? null, payout_accounts: account, balance, referral: ref[0],
-    telegram: tg[0] ?? null, bio_enrolled_at: bio[0]?.created_at ?? null, fraud: fr[0] });
+    telegram: tg[0] ?? null, bio_enrolled_at: bio[0]?.created_at ?? null, fraud: fr[0], device });
 }));
 
 // ---------- Penarikan ----------

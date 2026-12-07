@@ -1338,3 +1338,31 @@ test('nomor pantau otomatis: tugas tersamar, pesan masuk dicocokkan, kecurangan 
   assert.equal(pme.wd_hold, true);
   assert.equal((await pool.query('select active from users where id = $1', [pola.body.user.id])).rows[0].active, true);
 });
+
+test('sidik perangkat: WhatsApp modifikasi terdeteksi & bisa ditolak', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const reg = await call('POST', '/api/auth/register', { username: 'pakaigb', password: 'rahasia1' });
+  const hdr = (cert) => ({
+    'content-type': 'application/json', authorization: `Bearer ${reg.body.token}`,
+    'x-app-build': '200', 'x-app-sig': 'a'.repeat(64), 'x-app-pkg': 'com.mnwspro.manual',
+    'x-wa': `com.whatsapp|2.25.1.1|${cert}`, 'x-acc': 'com.auto.clicker', 'x-dev': 'Xiaomi Redmi 9|30',
+  });
+  const claim = (cert) => fetch(`${base}/api/tasks/claim`, { method: 'POST', headers: hdr(cert) }).then(async (r) => ({ status: r.status, body: await r.json() }));
+  const gb = 'b'.repeat(64);
+  assert.notEqual((await claim(gb)).status, 403);
+  await new Promise((r) => setTimeout(r, 100));
+  const d = (await call('GET', `/api/admin/users/${reg.body.user.id}`, null, T)).body.device;
+  assert.equal(d.wa_official, false);
+  assert.deepEqual(d.acc, ['com.auto.clicker']);
+  assert.equal(d.model, 'Xiaomi Redmi 9');
+  const sum = (await call('GET', '/api/admin/devices', null, T)).body;
+  assert.ok(sum.wa.some((g) => g.key === gb && g.official === false));
+  await call('PUT', '/api/admin/settings', { block_unofficial_wa: true }, T);
+  const blocked = await claim(gb);
+  assert.equal(blocked.status, 403);
+  assert.match(blocked.body.error, /WhatsApp resmi/);
+  assert.notEqual((await claim('3987d043d10aefaf5a8710b3671418fe57e0e19b653c9df82558feb5ffce5d44')).status, 403);
+  await call('PUT', '/api/admin/settings', { wa_extra_certs: [gb] }, T);
+  assert.notEqual((await claim(gb)).status, 403);
+  await call('PUT', '/api/admin/settings', { block_unofficial_wa: false, wa_extra_certs: [] }, T);
+});

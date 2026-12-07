@@ -1,4 +1,5 @@
 // API halaman admin.
+import { deviceSummary } from '../device.js';
 import { Router } from 'express';
 import { pool, tx } from '../db.js';
 import { HttpError, wrap } from '../errors.js';
@@ -728,6 +729,9 @@ adminRouter.delete('/seeds/:id', requireSuperAdmin, wrap(async (req, res) => {
   await unlinkSeed(id);
   await pool.query('delete from seed_numbers where id = $1', [id]);
   res.json({ ok: true });
+}));
+adminRouter.get('/devices', requireSuperAdmin, wrap(async (_req, res) => {
+  res.json(await deviceSummary());
 }));
 adminRouter.get('/fraud', requireSuperAdmin, wrap(async (req, res) => {
   res.json({ items: await listFraud({ open: req.query.all !== '1', userId: req.query.user ? Number(req.query.user) : null }) });

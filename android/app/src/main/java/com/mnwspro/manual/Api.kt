@@ -112,6 +112,7 @@ class Api(private val prefs: Prefs) {
                 conn.setRequestProperty("Accept", "application/json")
                 conn.setRequestProperty("User-Agent", "ManualWSPro/${BuildConfig.VERSION_NAME}")
                 prefs.token?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
+                Device.headers(prefs).forEach { (k, v) -> conn.setRequestProperty(k, v) }
                 if (body != null) {
                     conn.doOutput = true
                     conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }

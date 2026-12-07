@@ -1,4 +1,5 @@
 // API untuk aplikasi Android blaster (dan login admin).
+import { assertDeviceAllowed, trackDevice } from '../device.js';
 import { normalizeOwnPhone, normalizePhone } from '../message.js';
 import { linkStatus, startLink, withdrawJoinCheck } from '../telegram.js';
 import { Router } from 'express';
@@ -59,6 +60,7 @@ appRouter.post('/auth/register', wrap(async (req, res) => {
 }));
 
 appRouter.use(requireAuth);
+appRouter.use(trackDevice);
 
 appRouter.get('/me', wrap(async (req, res) => {
   const [s, balance, today, payoutAccounts, release] = await Promise.all([
@@ -252,10 +254,12 @@ appRouter.get('/events', wrap(async (req, res) => {
 }));
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {
+  await assertDeviceAllowed(req);
   res.json(await claimTask(req.user.id));
 }));
 
 appRouter.post('/tasks/claim-batch', wrap(async (req, res) => {
+  await assertDeviceAllowed(req);
   res.json(await claimBatch(req.user.id, req.body?.n));
 }));
 
