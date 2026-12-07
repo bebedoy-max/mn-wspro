@@ -251,6 +251,11 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
     [tg[0].chat_id, id],
   ) : { rows: [] };
   if (tg[0]) tg[0].shared_with = tgShared.map((r) => r.username);
+  const { rows: waShared } = await pool.query(
+    `select o.username from users u join users o on o.id <> u.id
+       and (nullif(u.wa_phone, '') in (o.wa_phone, o.wa_business_phone) or nullif(u.wa_business_phone, '') in (o.wa_phone, o.wa_business_phone))
+     where u.id = $1 order by o.username`, [id],
+  );
   const { rows: bio } = await pool.query('select created_at from bio_keys where user_id = $1', [id]);
   const { rows: dv } = await pool.query('select device, device_at from users where id = $1', [id]);
   const device = dv[0]?.device ? { ...dv[0].device, at: dv[0].device_at, wa_official: waOfficial(dv[0].device, await getSettings()) } : null;
@@ -264,7 +269,8 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
      from users u left join users up on up.id = u.referred_by where u.id = $1`, [id],
   );
   res.json({ user: rows[0], stats: stats.rows[0], sends: sends.rows, withdrawals: wds.rows, payout_account: account[0] ?? null, payout_accounts: account, balance, referral: ref[0],
-    telegram: tg[0] ?? null, bio_enrolled_at: bio[0]?.created_at ?? null, fraud: fr[0], device });
+    telegram: tg[0] ?? null, bio_enrolled_at: bio[0]?.created_at ?? null, fraud: fr[0], device,
+    wa_shared_with: waShared.map((r) => r.username) });
 }));
 
 // ---------- Penarikan ----------

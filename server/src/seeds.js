@@ -68,12 +68,13 @@ export async function maybeSeedTask(c, userId, s, pick, sendImage, { batch = 1 }
     );
     if (tr[0].bad === 0 && tr[0].ok >= s.seed_trust_after) return null;
   }
-  // Nomor pantau tersambung yang belum dikirimi akun / nomor WA ini dalam 24 jam (dipilih acak).
+  // Nomor pantau tersambung yang belum dikirimi AKUN ini dalam 24 jam (dipilih acak). Sengaja per akun, bukan per
+  // nomor WA: nomor WA yang sama di akun kedua tetap dicek (dulu akun kedua lolos karena akun pertama sudah dicek).
   const { rows: seeds } = await c.query(
     `select sn.id, sn.phone from seed_numbers sn
      where ${SEED_LIVE_SQL} and sn.phone <> coalesce($1, '')
        and not exists (select 1 from targets t where t.seed_id = sn.id and t.claimed_at > now() - interval '24 hours'
-                         and (t.claimed_by = $2 or ($1::text is not null and t.sender_phone = $1)))
+                         and t.claimed_by = $2)
      order by random() limit 1`,
     [sender, userId],
   );
@@ -245,7 +246,7 @@ export async function revertUserTasks(c, userId, days) {
 const SUSPECT_KINDS = ['pattern_read', 'seed_skip'];
 export const SKIP_STREAK = 2;
 
-async function recordFraud(c, s, userId, targetId, kind, detail) {
+async function recordFraud(c, s, userId, targetId, kind, detail, propagate = true) {
   // Bukti nyata dari nomor pantau (bukan dugaan pola): kembalikan nomor & reward ke kampanye.
   const proof = !SUSPECT_KINDS.includes(kind);
   if (s.fraud_revert && proof && s.seed_action !== 'flag') {
@@ -253,6 +254,19 @@ async function recordFraud(c, s, userId, targetId, kind, detail) {
     if (r.n) detail += ` · ${r.n} nomor dikembalikan ke kampanye, reward Rp${Math.round(r.amount).toLocaleString('id-ID')} ditarik`;
   }
   await c.query('insert into fraud_events (user_id, target_id, kind, detail) values ($1, $2, $3, $4)', [userId, targetId, kind, detail]);
+  // Bukti curang berlaku untuk nomor WA-nya: akun lain yang memakai nomor WA yang sama ikut tertangkap.
+  if (propagate && proof && targetId) {
+    const { rows: o } = await c.query(
+      `select u2.id, t.sender_phone, u1.username from targets t
+       join users u1 on u1.id = $2
+       join users u2 on u2.id <> $2 and t.sender_phone in (u2.wa_phone, u2.wa_business_phone)
+       where t.id = $1 and t.sender_phone is not null and t.sender_phone <> ''`, [targetId, userId],
+    );
+    for (const r of o) {
+      await recordFraud(c, s, r.id, null, kind,
+        `Nomor WA +${r.sender_phone} yang sama dipakai akun ${r.username} dan tertangkap: ${detail}`, false);
+    }
+  }
   const { rows } = await c.query('select count(*)::int as n from fraud_events where user_id = $1 and resolved_at is null', [userId]);
   if (rows[0].n < s.seed_fail_threshold || s.seed_action === 'flag') return;
   const reason = `Terdeteksi ${rows[0].n}x kecurangan (nomor pantau / pola centang)`;

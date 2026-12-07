@@ -1579,3 +1579,36 @@ test('nomor pantau: pasti muncul tiap N tugas (juga mode batch); selalu dilepas 
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2 }, T);
 });
+
+test('nomor pantau: dua akun dengan nomor WA sama — akun kedua tetap dicek, dan ikut tertangkap', { skip }, async () => {
+  const { checkSeeds } = await import('../src/seeds.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await pool.query(`update seed_numbers set active = false`);
+  await call('PUT', '/api/admin/settings', { seed_rate: 1, seed_window_minutes: 30, seed_trust_after: 0, seed_action: 'hold', seed_fail_threshold: 1, fraud_revert: false }, T);
+  const sid = (await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('K', '6281299900401', 'connected', now() - interval '2 hours', now()) returning id`)).rows[0].id;
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'Kembar', message: 'Halo {nama} promo spesial hari ini', targets: '081266990001,A\n081266990002,B' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const a = (await call('POST', '/api/auth/register', { username: 'kembar_a', password: 'rahasia1' })).body;
+  const b = (await call('POST', '/api/auth/register', { username: 'kembar_b', password: 'rahasia1' })).body;
+  for (const x of [a, b]) await call('PUT', '/api/me/wa', { wa_phone: '081277700044', verified: true }, x.token);
+  await pool.query('update users set last_claim_at = null');
+  const ta = (await call('POST', '/api/tasks/claim', null, a.token)).body.task;
+  assert.equal(ta.phone, '6281299900401');
+  await call('POST', `/api/tasks/${ta.id}/report`, { status: 'read' }, a.token);
+  // Akun kedua (nomor WA sama) tetap dikirimi nomor pantau yang sama dalam 24 jam.
+  const tb = (await call('POST', '/api/tasks/claim', null, b.token)).body.task;
+  assert.equal(tb.phone, '6281299900401');
+  await call('POST', `/api/tasks/${tb.id}/release`, null, b.token);
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [ta.id]);
+  await checkSeeds();
+  const fb = (await call('GET', '/api/admin/fraud', null, T)).body.items.find((x) => x.username === 'kembar_b');
+  assert.ok(fb, 'akun kedua ikut tercatat');
+  assert.match(fb.detail, /Nomor WA \+6281277700044 yang sama dipakai akun kembar_a/);
+  assert.equal((await pool.query(`select wd_hold from users where username = 'kembar_b'`)).rows[0].wd_hold, true);
+  const det = (await call('GET', `/api/admin/users/${b.user.id}`, null, T)).body;
+  assert.deepEqual(det.wa_shared_with, ['kembar_a']);
+  await pool.query('update seed_numbers set active = false where id = $1', [sid]);
+  await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, fraud_revert: true }, T);
+});
