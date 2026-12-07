@@ -282,7 +282,7 @@ export async function openUser(id, onChange) {
 const VERDICT = {
   ok: ['delivered', 'Lolos'], missing: ['failed', 'Palsu: tidak masuk'], fake_read: ['failed', 'Palsu: dibaca'],
   fake_invalid: ['failed', 'Palsu: tidak terdaftar'], unverified: ['unconfirmed', 'Centang 1 (tidak dinilai)'],
-  skipped: ['unconfirmed', 'Dilepas / gagal'], offline: ['muted', 'Nomor pantau mati'],
+  skipped: ['unconfirmed', 'Dilepas / gagal'], read_mismatch: ['unconfirmed', 'Masuk, lapor biru (bukan curang)'], offline: ['muted', 'Nomor pantau mati'],
 };
 const FRAUD_KIND = {
   missing: 'Centang 2 palsu', fake_read: 'Centang biru palsu', fake_invalid: 'Tidak terdaftar palsu',

@@ -163,10 +163,12 @@ export async function checkSeeds(s = null) {
     const used = new Set();
     for (const t of rows) {
       // Pesan yang sama terpilih untuk dua tugas di putaran ini: tugas kedua dinilai ulang di putaran berikutnya.
-      if (t.receipt_id && t.status !== 'read' && used.has(t.receipt_id)) continue;
+      if (t.receipt_id && used.has(t.receipt_id)) continue;
       const deadline = new Date(t.claimed_at).getTime() + win * 60_000;
       let verdict = null;
-      if (t.status === 'read') verdict = 'fake_read'; // nomor pantau tidak pernah membuka chat
+      // Lapor dibaca padahal nomor pantau tidak pernah membuka chat. Bila pesannya benar-benar masuk, blaster jujur
+      // mengirim (salah baca centang di HP-nya, tanpa untung apa pun): dicatat, bukan curang.
+      if (t.status === 'read') verdict = t.receipt_id ? 'read_mismatch' : 'fake_read';
       else if (t.receipt_id) verdict = 'ok';
       else if (!t.live) verdict = null; // tunggu nomor pantau tersambung lagi (pesan antre di WhatsApp)
       else if (t.status === 'invalid') verdict = 'fake_invalid';
@@ -181,8 +183,8 @@ export async function checkSeeds(s = null) {
         else continue;
       }
       await c.query('update targets set seed_verdict = $2, seed_checked_at = now() where id = $1', [t.id, verdict]);
-      if (verdict === 'ok' && t.receipt_id) used.add(t.receipt_id);
-      if (verdict === 'ok' && t.receipt_id) await c.query('update seed_receipts set target_id = $2 where id = $1', [t.receipt_id, t.id]);
+      if (['ok', 'read_mismatch'].includes(verdict) && t.receipt_id) used.add(t.receipt_id);
+      if (['ok', 'read_mismatch'].includes(verdict) && t.receipt_id) await c.query('update seed_receipts set target_id = $2 where id = $1', [t.receipt_id, t.id]);
       n++;
       if (['missing', 'fake_read', 'fake_invalid'].includes(verdict) && t.claimed_by) {
         await recordFraud(c, s, t.claimed_by, t.id, verdict,
