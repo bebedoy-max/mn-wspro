@@ -1662,6 +1662,49 @@ test('daftar curang: halaman 20 baris, terbaru di atas', { skip }, async () => {
   await pool.query('update fraud_events set resolved_at = now() where user_id = $1', [u.id]);
 });
 
+test('nomor pantau mode Batch: pesan yang terkirim di awal batch tetap cocok; STOP batch bukan menghindar', { skip }, async () => {
+  const { checkSeeds } = await import('../src/seeds.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await pool.query(`update seed_numbers set active = false`);
+  await call('PUT', '/api/admin/settings', { seed_rate: 1, seed_window_minutes: 30, seed_trust_after: 0, seed_action: 'block', seed_fail_threshold: 1, fraud_revert: true }, T);
+  const sid = (await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('BW', '6281299900901', 'connected', now() - interval '2 hours', now()) returning id`)).rows[0].id;
+  const sid2 = (await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('BW2', '6281299900902', 'connected', now() - interval '2 hours', now()) returning id`)).rows[0].id;
+  const sid3 = (await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('BW3', '6281299900903', 'connected', now() - interval '2 hours', now()) returning id`)).rows[0].id;
+  const targets = Array.from({ length: 150 }, (_, i) => `0812655${String(i).padStart(5, '0')},X`).join('\n');
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'BatchJendela', message: 'Halo {nama} promo batch hari ini', targets }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const r = (await call('POST', '/api/auth/register', { username: 'batchjujur', password: 'rahasia1' })).body;
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700096', verified: true }, r.token);
+  await pool.query(`update users set send_mode = 'batch', last_claim_at = null where id = $1`, [r.user.id]);
+  const b = (await call('POST', '/api/tasks/claim-batch', { n: 50 }, r.token)).body.tasks;
+  const seed = b.find((t) => t.phone.startsWith('62812999009'));
+  assert.ok(seed, 'batch berisi nomor pantau');
+  // Pesan terkirim 1 menit setelah batch diambil (jauh sebelum claimed_at batch = +10 menit).
+  await pool.query(`insert into seed_receipts (seed_id, sender_phone, body, received_at)
+    select seed_id, '6281277700096', $2, now() - interval '49 minutes' from targets where id = $1`, [seed.id, seed.message]);
+  for (const t of b) await call('POST', `/api/tasks/${t.id}/report`, { status: 'delivered' }, r.token);
+  await pool.query(`update targets set claimed_at = claimed_at - interval '50 minutes', created_at = created_at - interval '50 minutes' where id = $1`, [seed.id]);
+  await checkSeeds();
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [seed.id])).rows[0].seed_verdict, 'ok');
+  assert.equal((await call('GET', `/api/admin/fraud?user=${r.user.id}`, null, T)).body.items.length, 0);
+  // STOP dua kali di mode Batch sebelum mengirim: semua dilepas (nomor pantau ikut) -> bukan menghindar.
+  for (let i = 0; i < 2; i++) {
+    await pool.query('update users set last_claim_at = null where id = $1', [r.user.id]);
+    const bb = (await call('POST', '/api/tasks/claim-batch', { n: 10 }, r.token)).body.tasks;
+    assert.ok(bb.some((t) => t.phone.startsWith('62812999009')), `batch ${i + 1} berisi nomor pantau`);
+    for (const t of bb) await call('POST', `/api/tasks/${t.id}/release`, null, r.token);
+  }
+  await checkSeeds();
+  assert.equal((await call('GET', `/api/admin/fraud?user=${r.user.id}`, null, T)).body.items.length, 0);
+  const u = (await pool.query('select active, wd_hold from users where id = $1', [r.user.id])).rows[0];
+  assert.equal(u.active, true);
+  assert.equal(u.wd_hold, false);
+  await pool.query('update seed_numbers set active = false where id = any($1)', [[sid, sid2, sid3]]);
+  await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, seed_action: 'hold' }, T);
+});
+
 test('nomor pantau: lapor dibaca tapi pesan benar-benar masuk = bukan curang (read_mismatch)', { skip }, async () => {
   const { checkSeeds } = await import('../src/seeds.js');
   const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;

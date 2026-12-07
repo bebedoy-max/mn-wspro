@@ -104,9 +104,10 @@ export async function maybeSeedTask(c, userId, s, pick, sendImage, { batch = 1 }
   };
 }
 
-// Pencocokan teks bila WhatsApp menyembunyikan nomor pengirim (LID): 40 huruf/angka pertama sama.
+// Jendela pesan masuk. Tugas mode Batch diberi claimed_at di masa depan (sewa = jumlah nomor x 12 dtk, maks 10 menit),
+// padahal pesannya bisa terkirim sejak detik pertama: batas bawah dihitung dari waktu tugas dibuat.
 const RECEIPT_WINDOW = `r.seed_id = t.seed_id and r.target_id is null
-  and r.received_at between t.claimed_at - interval '2 minutes' and t.claimed_at + make_interval(mins => $1::int)`;
+  and r.received_at between least(t.claimed_at, t.created_at) - interval '2 minutes' and t.claimed_at + make_interval(mins => $1::int)`;
 const TEXT_KEY = (col) => `left(regexp_replace(lower(coalesce(${col}, '')), '[^a-z0-9]', '', 'g'), 500)`;
 
 /**
@@ -136,7 +137,10 @@ export async function checkSeeds(s = null) {
          from (select t.*, row_number() over (partition by t.claimed_by order by t.claimed_at desc) as rn
                from targets t
                where t.seed_id is not null and t.claimed_by is not null and t.seed_verdict is not null
-                 and t.claimed_at > now() - interval '7 days') t
+                 and t.claimed_at > now() - interval '7 days'
+                 -- Mode Batch: STOP melepas semua nomor yang belum dikirim (nomor pantau ikut, posisinya acak dan
+                 -- tidak bisa dipilih blaster). Bukan tanda menghindar, jadi tidak dihitung.
+                 and not t.in_batch) t
          where t.rn <= ${SKIP_STREAK}
          group by t.claimed_by) x
        where x.n >= ${SKIP_STREAK} and x.all_skipped

@@ -164,7 +164,10 @@ export async function claimBatch(userId, requested) {
       if (picks.length) {
         const p0 = { ...picks[0], template_pick: pickTemplate(picks[0]) };
         const seed = await maybeSeedTask(c, userId, s, p0, false, { batch: picks.length });
-        if (seed) seedId = seed.id;
+        if (seed) {
+          seedId = seed.id;
+          await c.query('update targets set in_batch = true where id = $1', [seedId]);
+        }
       }
       for (const pick of picks) {
         await c.query(
