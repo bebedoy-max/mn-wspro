@@ -18,7 +18,7 @@ import { getSettings } from './settings.js';
 
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
 /** Nomor pantau dipakai bila tersambung & detaknya baru (server mengirim detak tiap menit). */
-export const SEED_LIVE_SQL = `sn.active and sn.status = 'connected' and sn.phone is not null
+export const SEED_LIVE_SQL = `sn.active and sn.deleted_at is null and sn.status = 'connected' and sn.phone is not null
   and sn.last_seen_at > now() - interval '3 minutes'`;
 
 let systemCampaignId = null;
@@ -272,7 +272,7 @@ export async function listSeeds() {
        (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict in ('missing', 'fake_read', 'fake_invalid')) as fraud,
        (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict is null and t.claimed_at is not null) as waiting,
        (select count(*) from seed_receipts r where r.seed_id = sn.id and r.received_at > now() - interval '24 hours') as received24
-     from seed_numbers sn order by sn.id`,
+     from seed_numbers sn where sn.deleted_at is null order by sn.id`,
   );
   return rows;
 }
@@ -291,13 +291,13 @@ export async function updateSeed(id, { active, label }) {
   if (active !== undefined) { vals.push(!!active); sets.push(`active = $${vals.length}`); }
   if (label !== undefined) { vals.push(String(label ?? '').trim().slice(0, 60) || null); sets.push(`label = $${vals.length}`); }
   if (!sets.length) throw new HttpError(400, 'Tidak ada perubahan');
-  const { rowCount } = await pool.query(`update seed_numbers set ${sets.join(', ')} where id = $1`, vals);
+  const { rowCount } = await pool.query(`update seed_numbers set ${sets.join(', ')} where id = $1 and deleted_at is null`, vals);
   if (!rowCount) throw new HttpError(404, 'Nomor pantau tidak ditemukan');
 }
 
 export async function seedStatus(id) {
   const { rows } = await pool.query(
-    `select sn.id, sn.phone, sn.label, sn.status, sn.status_detail, (${SEED_LIVE_SQL}) as live from seed_numbers sn where sn.id = $1`, [id],
+    `select sn.id, sn.phone, sn.label, sn.status, sn.status_detail, (${SEED_LIVE_SQL}) as live from seed_numbers sn where sn.id = $1 and sn.deleted_at is null`, [id],
   );
   if (!rows[0]) throw new HttpError(404, 'Nomor pantau tidak ditemukan');
   return rows[0];

@@ -269,7 +269,7 @@ export async function startSeedMonitor() {
   if (started) return;
   started = true;
   const { rows } = await pool.query(
-    `select id from seed_numbers where status in ('connected', 'disconnected') and exists (select 1 from seed_auth a where a.seed_id = seed_numbers.id and a.key = 'creds')`,
+    `select id from seed_numbers where deleted_at is null and status in ('connected', 'disconnected') and exists (select 1 from seed_auth a where a.seed_id = seed_numbers.id and a.key = 'creds')`,
   );
   for (const r of rows) connect(Number(r.id)).catch((e) => console.error('[nomor pantau] gagal tersambung:', e.message));
   // Detak: nomor yang benar-benar tersambung ditandai hidup tiap menit.

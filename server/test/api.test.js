@@ -1460,3 +1460,17 @@ test('tertangkap curang: nomor kampanye kembali ke antrean & reward ditarik', { 
   assert.ok(got);
   await pool.query('update seed_numbers set active = false where id = $1', [seedId]);
 });
+
+test('hapus nomor pantau yang sudah punya riwayat tugas: tersembunyi, riwayat tetap', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const seed = (await pool.query(`select seed_id as id, count(*)::int as n from targets where seed_id is not null group by seed_id order by n desc limit 1`)).rows[0];
+  assert.ok(seed.n >= 2);
+  const phone = (await pool.query('select phone from seed_numbers where id = $1', [seed.id])).rows[0].phone;
+  const del = await call('DELETE', `/api/admin/seeds/${seed.id}`, null, T);
+  assert.equal(del.status, 200, JSON.stringify(del.body));
+  assert.ok(!(await call('GET', '/api/admin/seeds', null, T)).body.items.some((x) => Number(x.id) === Number(seed.id)));
+  assert.equal((await pool.query('select count(*)::int as n from targets where seed_id = $1', [seed.id])).rows[0].n, seed.n);
+  // Nomor yang sama boleh ditautkan lagi sebagai nomor pantau baru.
+  await pool.query(`insert into seed_numbers (label, phone, status) values ('Lagi', $1, 'connected')`, [phone]);
+  assert.equal((await call('DELETE', `/api/admin/seeds/${seed.id}`, null, T)).status, 404);
+});

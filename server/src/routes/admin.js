@@ -728,7 +728,7 @@ adminRouter.delete('/seeds/:id', requireSuperAdmin, wrap(async (req, res) => {
   const id = idParam(req);
   await seedStatus(id);
   await unlinkSeed(id);
-  await pool.query('delete from seed_numbers where id = $1', [id]);
+  await pool.query(`update seed_numbers set deleted_at = now(), active = false where id = $1`, [id]);
   res.json({ ok: true });
 }));
 adminRouter.get('/devices', requireSuperAdmin, wrap(async (_req, res) => {
