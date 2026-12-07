@@ -33,8 +33,22 @@ export async function seedCampaignId(db = pool) {
  * Dipanggil claimTask setelah memilih nomor kampanye `pick` (belum diklaim). Bila undian kena, buat tugas
  * pancingan sebagai gantinya dan kembalikan tugasnya; selain itu null (lanjut tugas biasa).
  */
-export async function maybeSeedTask(c, userId, s, pick, sendImage) {
-  if (!s.seed_rate || Math.random() >= 1 / s.seed_rate) return null;
+export async function maybeSeedTask(c, userId, s, pick, sendImage, { batch = 1 } = {}) {
+  if (!s.seed_rate) return null;
+  // Acak (rata-rata 1 dari N), tapi PASTI muncul bila sudah N tugas tanpa pancingan (dalam 24 jam terakhir).
+  const lucky = Math.random() < 1 - (1 - 1 / s.seed_rate) ** batch;
+  if (!lucky) {
+    const { rows: g } = await c.query(
+      `select count(*)::int as n from (
+         select 1 from targets t
+         where t.claimed_by = $1 and t.seed_id is null
+           and t.claimed_at > greatest(now() - interval '24 hours',
+             coalesce((select max(x.claimed_at) from targets x where x.claimed_by = $1 and x.seed_id is not null), '-infinity'))
+         limit $2) z`,
+      [userId, s.seed_rate],
+    );
+    if (g[0].n + batch - 1 < s.seed_rate) return null;
+  }
   const { rows: ur } = await c.query(
     `select case when wa_active = 'business' then wa_business_phone else wa_phone end as phone from users where id = $1`, [userId],
   );
@@ -111,6 +125,24 @@ export async function checkSeeds(s = null) {
        where seed_id is not null and seed_verdict is null and status = 'failed'
          and claimed_at < now() - make_interval(mins => $1::int)`, [win],
     );
+    // Menghindari nomor pantau: SKIP_STREAK tugas pantau terakhir (7 hari) semuanya dilepas / gagal, tanpa satu pun dikirim.
+    const { rows: skippers } = await c.query(
+      `select x.user_id, x.n from (
+         select t.claimed_by as user_id, count(*)::int as n,
+           bool_and(t.seed_verdict = 'skipped') as all_skipped, max(t.seed_checked_at) as last_at
+         from (select t.*, row_number() over (partition by t.claimed_by order by t.claimed_at desc) as rn
+               from targets t
+               where t.seed_id is not null and t.claimed_by is not null and t.seed_verdict is not null
+                 and t.claimed_at > now() - interval '7 days') t
+         where t.rn <= ${SKIP_STREAK}
+         group by t.claimed_by) x
+       where x.n >= ${SKIP_STREAK} and x.all_skipped
+         and not exists (select 1 from fraud_events f where f.user_id = x.user_id and f.kind = 'seed_skip'
+                           and (f.resolved_at is null or f.created_at > x.last_at))`,
+    );
+    for (const r of skippers) {
+      await recordFraud(c, s, r.user_id, null, 'seed_skip', `${FRAUD_TEXT.seed_skip} (${r.n}x berturut-turut, 7 hari terakhir)`);
+    }
     const { rows } = await c.query(
       `select t.id, t.status, t.claimed_by, t.claimed_at, t.sender_phone, t.seed_id, sn.phone as seed_phone,
          (${SEED_LIVE_SQL.replace('sn.active and ', '')} and sn.connected_at < now() - interval '1 minute') as live,
@@ -144,7 +176,7 @@ export async function checkSeeds(s = null) {
       else if (t.status === 'sent') verdict = 'unverified';
       else verdict = 'ok'; // tanpa centang / gagal tanpa pesan masuk: tidak dibayar, bukan curang
       if (!verdict) {
-        if (Date.now() - deadline > 24 * 3600_000) verdict = 'skipped';
+        if (Date.now() - deadline > 24 * 3600_000) verdict = 'offline'; // nomor pantau mati 24 jam: bukan salah blaster
         else continue;
       }
       await c.query('update targets set seed_verdict = $2, seed_checked_at = now() where id = $1', [t.id, verdict]);
@@ -165,6 +197,7 @@ export const FRAUD_TEXT = {
   fake_read: 'Lapor dibaca (centang biru), padahal nomor pantau tidak pernah membuka chat',
   fake_invalid: 'Lapor nomor tidak terdaftar, padahal nomor pantau aktif di WhatsApp',
   pattern_read: 'Pola tidak wajar: hampir semua pesan langsung dibaca (centang biru) begitu dikirim',
+  seed_skip: 'Menghindari nomor pantau: tugas ke nomor pantau selalu dilepas / gagal / tidak dikirim',
 };
 
 /**
@@ -208,9 +241,14 @@ export async function revertUserTasks(c, userId, days) {
   return { n: ids.length, amount: Number(amt[0].amount) };
 }
 
+// Dugaan (bukan bukti langsung dari nomor pantau): tidak mengembalikan nomor & tidak menonaktifkan akun.
+const SUSPECT_KINDS = ['pattern_read', 'seed_skip'];
+export const SKIP_STREAK = 2;
+
 async function recordFraud(c, s, userId, targetId, kind, detail) {
   // Bukti nyata dari nomor pantau (bukan dugaan pola): kembalikan nomor & reward ke kampanye.
-  if (s.fraud_revert && kind !== 'pattern_read' && s.seed_action !== 'flag') {
+  const proof = !SUSPECT_KINDS.includes(kind);
+  if (s.fraud_revert && proof && s.seed_action !== 'flag') {
     const r = await revertUserTasks(c, userId, s.fraud_revert_days);
     if (r.n) detail += ` · ${r.n} nomor dikembalikan ke kampanye, reward Rp${Math.round(r.amount).toLocaleString('id-ID')} ditarik`;
   }
@@ -219,7 +257,7 @@ async function recordFraud(c, s, userId, targetId, kind, detail) {
   if (rows[0].n < s.seed_fail_threshold || s.seed_action === 'flag') return;
   const reason = `Terdeteksi ${rows[0].n}x kecurangan (nomor pantau / pola centang)`;
   // Deteksi pola bukan bukti pasti: paling berat hanya menahan penarikan, tidak menonaktifkan akun.
-  const block = s.seed_action === 'block' && kind !== 'pattern_read';
+  const block = s.seed_action === 'block' && proof;
   await c.query(
     `update users set wd_hold = true, wd_hold_reason = $2, active = case when $3 then false else active end where id = $1`,
     [userId, reason, block],

@@ -148,10 +148,11 @@ export async function claimBatch(userId, requested) {
       [s.claim_timeout_sec],
     );
     const ids = [];
+    let seedId = null;
     const need = n;
     if (need > 0) {
       const { rows: picks } = await c.query(
-        `select t.id, t.vars, c.message as template, c.message_variants as variants
+        `select t.id, t.vars, c.message as template, c.message_variants as variants, c.id as campaign_id, c.name as campaign_name
          from targets t join campaigns c on c.id = t.campaign_id
          where c.status = 'running' and t.status = 'pending' and not ($1::bigint = any(t.excluded_users))
          order by c.id, t.round, t.id
@@ -159,6 +160,12 @@ export async function claimBatch(userId, requested) {
          for update of t skip locked`,
         [userId, need],
       );
+      // Batch juga bisa berisi satu tugas ke nomor pantau (diselipkan di posisi acak).
+      if (picks.length) {
+        const p0 = { ...picks[0], template_pick: pickTemplate(picks[0]) };
+        const seed = await maybeSeedTask(c, userId, s, p0, false, { batch: picks.length });
+        if (seed) seedId = seed.id;
+      }
       for (const pick of picks) {
         await c.query(
           `update targets set status = 'claimed', claimed_by = $1, attempts = attempts + 1,
@@ -172,13 +179,16 @@ export async function claimBatch(userId, requested) {
       }
     }
     if (!ids.length) return { none: true };
+    if (seedId) ids.splice(Math.floor(Math.random() * (ids.length + 1)), 0, seedId);
     await c.query(`update targets set claimed_at = now() + make_interval(secs => $2::int) where id = any($1)`, [ids, lease]);
     await c.query('update users set last_claim_at = now() where id = $1', [userId]);
     const { rows } = await c.query(
       `select t.id, t.phone, t.message, t.attempts, c.id as campaign_id, c.name as campaign_name
-       from targets t join campaigns c on c.id = t.campaign_id where t.id = any($1) order by t.id`,
+       from targets t join campaigns c on c.id = coalesce(t.decoy_campaign_id, t.campaign_id) where t.id = any($1)`,
       [ids],
     );
+    const pos = new Map(ids.map((id, i) => [String(id), i]));
+    rows.sort((a, b) => pos.get(String(a.id)) - pos.get(String(b.id)));
     return { tasks: rows.map((r) => ({ ...r, image_sha: null, image_mime: null, reward: rewardFor(s, false) })) };
   });
 }
@@ -227,8 +237,16 @@ export async function releaseExpiredClaims(s = null) {
  * (percobaan tidak dihitung). Hanya untuk tugas yang masih diklaim worker ini.
  */
 export async function releaseTask(userId, targetId) {
+  // Tugas ke nomor pantau tidak kembali ke antrean: dicatat dilepas oleh blaster ini (lihat deteksi seed_skip).
   const { rowCount } = await pool.query(
-    `update targets set status = 'pending', claimed_by = null, claimed_at = null, attempts = greatest(attempts - 1, 0)
+    `update targets set
+       status = case when seed_id is null then 'pending' else 'failed' end,
+       claimed_by = case when seed_id is null then null else claimed_by end,
+       claimed_at = case when seed_id is null then null else claimed_at end,
+       fail_reason = case when seed_id is null then fail_reason else 'Dilepas (STOP)' end,
+       seed_verdict = case when seed_id is null then seed_verdict else 'skipped' end,
+       seed_checked_at = case when seed_id is null then seed_checked_at else now() end,
+       attempts = greatest(attempts - 1, 0)
      where id = $1 and claimed_by = $2 and status = 'claimed'`,
     [targetId, userId],
   );

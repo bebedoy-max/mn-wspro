@@ -1525,3 +1525,57 @@ test('akun baru wajib menautkan Telegram; satu akun Telegram hanya untuk satu ak
   assert.equal((await pool.query('select tg_required from users where id = $1', [old.id])).rows[0].tg_required, false);
   await call('PUT', '/api/admin/settings', { require_telegram: false, telegram_bot_token: '' }, T);
 });
+
+test('nomor pantau: pasti muncul tiap N tugas (juga mode batch); selalu dilepas = terdeteksi menghindari', { skip }, async () => {
+  const { checkSeeds } = await import('../src/seeds.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await pool.query(`update seed_numbers set active = false`);
+  await call('PUT', '/api/admin/settings', { seed_rate: 3, seed_window_minutes: 30, seed_trust_after: 0, seed_action: 'hold', seed_fail_threshold: 1, block_unofficial_wa: false }, T);
+  const phones = ['6281299900301', '6281299900302', '6281299900303', '6281299900304'];
+  const ids = [];
+  for (const p of phones) {
+    ids.push((await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('N', $1, 'connected', now() - interval '2 hours', now()) returning id`, [p])).rows[0].id);
+  }
+  const targets = Array.from({ length: 30 }, (_, i) => `0812669${String(i).padStart(5, '0')},X`).join('\n');
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'TiapN', message: 'Halo {nama} promo spesial hari ini', targets }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const tok = (await call('POST', '/api/auth/register', { username: 'penghindar', password: 'rahasia1' })).body.token;
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700055', verified: true }, tok);
+  const rnd = Math.random;
+  Math.random = () => 0.999; // tanpa keberuntungan acak: hanya jaminan tiap N
+  try {
+    const claim = async () => { await pool.query('update users set last_claim_at = null'); return (await call('POST', '/api/tasks/claim', null, tok)).body.task; };
+    for (let round = 0; round < 3; round++) {
+      for (let i = 0; i < 3; i++) {
+        const t = await claim();
+        assert.ok(!phones.includes(t.phone), `tugas biasa ${i + 1}`);
+        await call('POST', `/api/tasks/${t.id}/report`, { status: 'sent' }, tok);
+      }
+      const s = await claim();
+      assert.ok(phones.includes(s.phone), `tugas ke-4 harus nomor pantau (ronde ${round + 1})`);
+      assert.equal(s.campaign_name, 'TiapN');
+      await call('POST', `/api/tasks/${s.id}/release`, null, tok);
+    }
+    // Mode batch: 3 tugas biasa + 1 pantau diselipkan.
+    await pool.query(`update users set send_mode = 'batch', last_claim_at = null where username = 'penghindar'`);
+    const b = (await call('POST', '/api/tasks/claim-batch', { n: 10 }, tok)).body.tasks;
+    const inBatch = b.filter((t) => phones.includes(t.phone));
+    assert.equal(inBatch.length, 1);
+    assert.equal(inBatch[0].campaign_name, 'TiapN');
+    for (const t of b) await call('POST', `/api/tasks/${t.id}/release`, null, tok);
+  } finally {
+    Math.random = rnd;
+  }
+  await checkSeeds();
+  const f = (await call('GET', '/api/admin/fraud', null, T)).body.items.filter((x) => x.username === 'penghindar');
+  assert.equal(f.length, 1, JSON.stringify(f));
+  assert.equal(f[0].kind, 'seed_skip');
+  // Dugaan, bukan bukti: akun tidak dinonaktifkan.
+  assert.equal((await pool.query(`select active from users where username = 'penghindar'`)).rows[0].active, true);
+  await checkSeeds();
+  assert.equal((await call('GET', '/api/admin/fraud', null, T)).body.items.filter((x) => x.username === 'penghindar').length, 1);
+  await pool.query('update seed_numbers set active = false where id = any($1)', [ids]);
+  await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2 }, T);
+});

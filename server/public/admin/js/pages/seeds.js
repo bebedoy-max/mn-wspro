@@ -7,6 +7,7 @@ const KIND = {
   fake_read: 'Centang biru palsu',
   fake_invalid: '"Tidak terdaftar" palsu',
   pattern_read: 'Pola centang biru tidak wajar',
+  seed_skip: 'Menghindari nomor pantau',
 };
 const ACTIONS = {
   flag: 'Tandai saja (tanpa tindakan)',
@@ -198,7 +199,7 @@ export default async function seeds(el, { embedded = false } = {}) {
       title: 'Pengaturan', desc: 'Berlaku untuk semua blaster.',
       body: `<form id="seedForm" class="form-col">
         <div class="form-2">
-          <label>Frekuensi: 1 tiap N tugas<input name="seed_rate" type="number" min="0" max="1000" value="${s.seed_rate}"><small class="hint">0 = mati. Disarankan 30-60.</small></label>
+          <label>Frekuensi: 1 tiap N tugas<input name="seed_rate" type="number" min="0" max="1000" value="${s.seed_rate}"><small class="hint">0 = mati. Acak, tapi pasti dikirimi paling lambat tiap N tugas (selama ada nomor pantau yang belum dikirimi akun itu dalam 24 jam). Tugas pantau yang 2x berturut-turut dilepas / gagal = tercatat "Menghindari nomor pantau".</small></label>
           <label>Batas waktu pesan masuk (menit)<input name="seed_window_minutes" type="number" min="5" max="240" value="${s.seed_window_minutes}"><small class="hint">Disarankan 30. Terlalu pendek: pesan yang tertunda (sinyal / pending) dianggap tidak masuk.</small></label>
         </div>
         <div class="form-2">
