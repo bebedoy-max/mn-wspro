@@ -40,7 +40,28 @@ function renderNav(active) {
     ${on ? `<span class="am-nav-bubble">${icon(on.icon)}</span><span class="am-nav-label">${on.label}</span>` : ''}`;
   $('#amPill').innerHTML = `<a href="#/seeds" title="Nomor Pantau" aria-label="Nomor Pantau" data-active="${active === 'seeds'}">${icon('shield')}</a>${isSuper() ? `<a href="#/notifications" title="Notifikasi" aria-label="Notifikasi" data-active="${active === 'notifications'}">${icon('bell')}</a><a href="#/settings" title="Pengaturan" aria-label="Pengaturan" data-active="${active === 'settings'}">${icon('settings')}</a><i></i>` : ''}
     <button type="button" class="am-out" title="Keluar" aria-label="Keluar">${icon('logout')}</button>`;
+  fitNav();
 }
+/** Pilih tingkat ringkas terkecil agar menu atas tidak menimpa logo / Live / nama admin. */
+function fitNav() {
+  const bar = $('.topbar');
+  const nav = $('#nav');
+  if (!bar || !nav || bar.offsetParent === null || getComputedStyle(nav).display === 'none') return;
+  const brand = $('.topbar > .brand');
+  const me = $('.topbar > .me');
+  for (let level = 0; level <= 4; level++) {
+    bar.dataset.fit = level;
+    const n = nav.getBoundingClientRect();
+    const fits = nav.scrollWidth <= nav.clientWidth + 1
+      && n.left >= brand.getBoundingClientRect().right + 8
+      && n.right <= me.getBoundingClientRect().left - 8;
+    if (fits) return;
+  }
+}
+let fitRaf = 0;
+window.addEventListener('resize', () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitNav); });
+document.fonts?.ready?.then(() => fitNav());
+
 const MOBILE_NAV = ['campaigns', 'users', 'dashboard', 'withdrawals', 'reports'];
 
 async function route() {

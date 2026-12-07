@@ -289,13 +289,12 @@ form.modal-body .modal-foot { margin: 16px -20px -16px; }
 .toast.out { opacity: 0; transform: translateY(8px); }
 
 /* ---------- Responsif ---------- */
-@media (max-width: 1440px) {
-  .topbar > .me .live { display: none; }
-  .seg a { padding-left: 11px; padding-right: 11px; }
-}
-@media (max-width: 1300px) {
-  .topbar > .me .me-chip div { display: none; }
-}
+/* Menu atas menyesuaikan ruang (diatur app.js lewat data-fit): 1 = sembunyikan Live, 2 = nama admin,
+   3 = rapatkan menu, 4 = ikon saja. */
+.topbar[data-fit="1"] .me .live, .topbar[data-fit="2"] .me .live, .topbar[data-fit="3"] .me .live, .topbar[data-fit="4"] .me .live { display: none; }
+.topbar[data-fit="2"] .me-chip div, .topbar[data-fit="3"] .me-chip div, .topbar[data-fit="4"] .me-chip div { display: none; }
+.topbar[data-fit="3"] .seg a, .topbar[data-fit="4"] .seg a { padding-left: 10px; padding-right: 10px; gap: 6px; }
+.topbar[data-fit="4"] .seg a span { display: none; }
 @media (max-width: 1180px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-3 { grid-template-columns: 1fr 1fr; }
