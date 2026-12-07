@@ -33,7 +33,7 @@ export default async function blast(el) {
     const me = store.me;
     const u = me.user;
     const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone, u.send_image,
-      u.wa_phone_verified_at, u.wa_business_phone_verified_at, st.verify?.status, st.otherProfile, u.send_speed, u.typing_effect, u.rest_enabled, u.send_mode, u.batch_size, u.max_messages]);
+      u.wa_phone_verified_at, u.wa_business_phone_verified_at, u.wa_phone_taken, u.wa_business_phone_taken, st.verify?.status, st.otherProfile, u.send_speed, u.typing_effect, u.rest_enabled, u.send_mode, u.batch_size, u.max_messages]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -52,7 +52,9 @@ export default async function blast(el) {
             const cur = biz ? u.wa_business_phone : u.wa_phone;
             const ok = cur && (biz ? u.wa_business_phone_verified_at : u.wa_phone_verified_at);
             const busy = st.verify?.status === 'running';
-            const msg = busy ? `<span class="muted">Memverifikasi... WhatsApp akan terbuka sebentar, jangan sentuh layar.</span>`
+            const taken = cur && (biz ? u.wa_business_phone_taken : u.wa_phone_taken);
+            const msg = taken ? '<span class="warn">Nomor WA ini sudah dipakai akun APRO BC lain.</span> Satu nomor WA hanya untuk satu akun. Silakan ganti dengan nomor WA yang lain.'
+              : busy ? `<span class="muted">Memverifikasi... WhatsApp akan terbuka sebentar, jangan sentuh layar.</span>`
               : ok ? `<span class="ok">${icon('check')} Terverifikasi.</span> Dicek ulang otomatis setiap START.`
                 : '<span class="warn">Wajib diverifikasi sebelum START.</span> Pilih kode negara, isi nomor WhatsApp kamu sendiri, lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat "Anda"). Tidak ada pesan yang dikirim.';
             return `<div class="panel-body wa-num">

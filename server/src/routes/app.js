@@ -72,6 +72,20 @@ const tgPending = async (userId) => {
      and not exists (select 1 from telegram_links t where t.user_id = u.id and t.chat_id is not null)`, [userId],
   )).rowCount > 0;
 };
+/** Nomor WA sudah lebih dulu dipakai akun lain (1 nomor WA = 1 akun APRO; akun yang lebih dulu memakainya yang berhak). */
+const WA_TAKEN_SQL = (col) => `nullif(u.${col}, '') is not null and exists (select 1 from users o where o.id <> u.id
+  and u.${col} in (o.wa_phone, o.wa_business_phone) and (o.created_at, o.id) < (u.created_at, u.id))`;
+export const WA_TAKEN_MSG = 'Nomor WA ini sudah dipakai akun APRO BC lain. Satu nomor WA hanya untuk satu akun. Silakan gunakan nomor WA yang lain.';
+const assertWaFree = async (userId) => {
+  const { rows } = await pool.query(
+    `select case when u.wa_active = 'business' then u.wa_business_phone else u.wa_phone end as phone,
+       case when u.wa_active = 'business' then ${WA_TAKEN_SQL('wa_business_phone')} else ${WA_TAKEN_SQL('wa_phone')} end as taken
+     from users u where u.id = $1`, [userId],
+  );
+  if (rows[0]?.taken) {
+    throw new HttpError(403, `Nomor WA +${rows[0].phone} sudah dipakai akun APRO BC lain. Satu nomor WA hanya untuk satu akun. Ganti nomor WA kamu di menu Blast.`);
+  }
+};
 const TG_REQUIRED_MSG = 'Hubungkan akun Telegram dulu (wajib untuk akun baru). Buka aplikasi APRO BC lalu tekan "Hubungkan Telegram".';
 appRouter.use(['/tasks', '/withdrawals'], wrap(async (req, _res, next) => {
   if (req.method !== 'GET' && await tgPending(req.user.id)) throw new HttpError(403, TG_REQUIRED_MSG);
@@ -84,6 +98,7 @@ appRouter.get('/me', wrap(async (req, res) => {
   ]);
   const { rows: extra } = await pool.query(
     `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.rest_enabled, u.auto_level, u.send_mode, u.batch_size, u.max_messages, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
+       ${WA_TAKEN_SQL('wa_phone')} as wa_phone_taken, ${WA_TAKEN_SQL('wa_business_phone')} as wa_business_phone_taken,
        (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
        (select count(*) from targets t join campaigns c on c.id = t.campaign_id
           where c.status = 'running' and t.status = 'pending') as queue_running,
@@ -132,6 +147,10 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
       // Dengan kode negara dari pemilih negara (aplikasi baru) memakai aturan nomor target; tanpa itu tebakan lama.
       v = b.country ? normalizePhone(b[key], String(b.country).replace(/\D/g, '').slice(0, 4) || '62') : normalizeOwnPhone(b[key]);
       if (!v) throw new HttpError(400, 'Nomor WhatsApp tidak valid');
+      const { rowCount } = await pool.query(
+        'select 1 from users where id <> $1 and $2 in (wa_phone, wa_business_phone)', [req.user.id, v],
+      );
+      if (rowCount) throw new HttpError(409, WA_TAKEN_MSG);
     }
     vals.push(v);
     sets.push(`${key} = $${vals.length}`);
@@ -272,11 +291,13 @@ appRouter.get('/events', wrap(async (req, res) => {
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {
   await assertDeviceAllowed(req);
+  await assertWaFree(req.user.id);
   res.json(await claimTask(req.user.id));
 }));
 
 appRouter.post('/tasks/claim-batch', wrap(async (req, res) => {
   await assertDeviceAllowed(req);
+  await assertWaFree(req.user.id);
   res.json(await claimBatch(req.user.id, req.body?.n));
 }));
 

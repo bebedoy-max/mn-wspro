@@ -51,6 +51,11 @@ export async function toggleBlast() {
     location.hash = '#/blast';
     return;
   }
+  if (kind === 'business' ? me.wa_business_phone_taken : me.wa_phone_taken) {
+    showNotice('Nomor WA sudah dipakai akun lain', `Nomor WA +${phone} sudah dipakai akun APRO BC lain. Satu nomor WA hanya untuk satu akun. Silakan ganti dengan nomor WA yang lain.`);
+    location.hash = '#/blast';
+    return;
+  }
   bridge.setSenderPhone(phone);
   if (me.wa_active !== kind) {
     try { Object.assign(me, await api('PUT', '/me/wa', { active: kind })); } catch (ex) { toast(ex.message, 'bad'); return; }

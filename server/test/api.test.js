@@ -764,7 +764,7 @@ test('nomor WhatsApp worker dengan pemilih kode negara (Laos +856)', { skip }, a
   assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '20 5746 2914', country: '856' }, tok)).body.wa_phone, '8562057462914');
   assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '020 5746 2914', country: '856' }, tok)).body.wa_phone, '8562057462914');
   assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '+856 20 5746 2914', country: '62' }, tok)).body.wa_phone, '8562057462914');
-  assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '0812 3456 7890', country: '62' }, tok)).body.wa_phone, '6281234567890');
+  assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '0812 3456 7801', country: '62' }, tok)).body.wa_phone, '6281234567801');
 });
 
 test('mode Batch: ambil N nomor sekaligus (teks), tugas terbuka tidak dikirim ulang', { skip }, async () => {
@@ -1580,7 +1580,7 @@ test('nomor pantau: pasti muncul tiap N tugas (juga mode batch); selalu dilepas 
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2 }, T);
 });
 
-test('nomor pantau: dua akun dengan nomor WA sama — akun kedua tetap dicek, dan ikut tertangkap', { skip }, async () => {
+test('nomor WA unik per akun; data lama dengan nomor WA sama: akun baru diblokir dan ikut tertangkap', { skip }, async () => {
   const { checkSeeds } = await import('../src/seeds.js');
   const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
   await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
@@ -1591,15 +1591,24 @@ test('nomor pantau: dua akun dengan nomor WA sama — akun kedua tetap dicek, da
   await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
   const a = (await call('POST', '/api/auth/register', { username: 'kembar_a', password: 'rahasia1' })).body;
   const b = (await call('POST', '/api/auth/register', { username: 'kembar_b', password: 'rahasia1' })).body;
-  for (const x of [a, b]) await call('PUT', '/api/me/wa', { wa_phone: '081277700044', verified: true }, x.token);
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700044', verified: true }, a.token);
+  // 1 nomor WA = 1 akun: akun lain tidak bisa mendaftarkan nomor yang sama.
+  const dup = await call('PUT', '/api/me/wa', { wa_phone: '081277700044', verified: true }, b.token);
+  assert.equal(dup.status, 409);
+  assert.match(dup.body.error, /sudah dipakai akun APRO BC lain/);
+  // Data lama (sebelum aturan ini): akun kedua memakai nomor yang sama.
+  await pool.query(`update users set wa_phone = '6281277700044', wa_phone_verified_at = now() where id = $1`, [b.user.id]);
+  const meB = (await call('GET', '/api/me', null, b.token)).body.user;
+  assert.equal(meB.wa_phone_taken, true);
+  assert.equal((await call('GET', '/api/me', null, a.token)).body.user.wa_phone_taken, false);
   await pool.query('update users set last_claim_at = null');
+  // Akun yang lebih baru tidak bisa blast sampai mengganti nomor WA.
+  const blocked = await call('POST', '/api/tasks/claim', null, b.token);
+  assert.equal(blocked.status, 403);
+  assert.match(blocked.body.error, /sudah dipakai akun APRO BC lain/);
   const ta = (await call('POST', '/api/tasks/claim', null, a.token)).body.task;
   assert.equal(ta.phone, '6281299900401');
   await call('POST', `/api/tasks/${ta.id}/report`, { status: 'read' }, a.token);
-  // Akun kedua (nomor WA sama) tetap dikirimi nomor pantau yang sama dalam 24 jam.
-  const tb = (await call('POST', '/api/tasks/claim', null, b.token)).body.task;
-  assert.equal(tb.phone, '6281299900401');
-  await call('POST', `/api/tasks/${tb.id}/release`, null, b.token);
   await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [ta.id]);
   await checkSeeds();
   const fb = (await call('GET', '/api/admin/fraud', null, T)).body.items.find((x) => x.username === 'kembar_b');
