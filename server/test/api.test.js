@@ -1450,6 +1450,17 @@ test('tertangkap curang: nomor kampanye kembali ke antrean & reward ditarik', { 
   assert.equal(me.wd_hold, true);
   const f = (await call('GET', '/api/admin/fraud', null, T)).body.items.find((x) => x.username === 'palsubiru');
   assert.match(f.detail, /2 nomor dikembalikan ke kampanye, reward Rp200 ditarik/);
+  // Detail untuk analisa: riwayat tetap terlihat walau nomornya sudah dikembalikan.
+  const det = (await call('GET', `/api/admin/users/${u.body.user.id}`, null, T)).body;
+  assert.equal(Number(det.stats.cancelled), 2);
+  assert.equal(Number(det.stats.read), 3); // 2 dibatalkan (lapor dibaca) + 1 tugas pantau
+  assert.equal(det.sends.filter((x) => x.cancelled).length, 2);
+  assert.ok(det.sends.some((x) => x.seed && x.seed_verdict === 'fake_read'));
+  assert.equal(det.seed_checks[0].seed_verdict, 'fake_read');
+  assert.equal(det.seed_checks[0].received, false);
+  assert.equal(det.frauds[0].kind, 'fake_read');
+  assert.equal(det.senders[0].sender_phone, '6281277700099');
+  assert.equal(det.senders[0].n, 3);
   // Blaster lain mengirim ulang nomor itu; blaster curang tidak pernah mendapatkannya lagi.
   await call('PUT', '/api/admin/settings', { seed_rate: 0 }, T);
   await pool.query('update users set last_claim_at = null');

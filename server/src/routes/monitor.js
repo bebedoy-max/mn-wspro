@@ -223,25 +223,53 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
   if (!Number.isInteger(id)) throw new HttpError(400, 'ID tidak valid');
   const { rows } = await pool.query(`select ${USER_COLUMNS} ${USER_JOINS} where u.id = $1`, [id]);
   if (!rows[0]) throw new HttpError(404, 'Akun tidak ditemukan');
+  // Riwayat lengkap blaster: tugas yang masih tercatat atas namanya + percobaan lama (ronde sebelumnya / dibatalkan
+  // karena curang) dari target_rounds. Untuk yang dibatalkan, status = laporan aslinya.
+  const HIST = `with hist as (
+      select t.id as target_id, t.phone, t.sender_phone, t.status, coalesce(t.sent_at, t.claimed_at) as at, t.campaign_id,
+        t.decoy_campaign_id, t.seed_id, t.seed_verdict, false as cancelled, t.round
+      from targets t where t.claimed_by = $1 and t.status <> 'pending'
+      union all
+      select tr.target_id, t.phone, tr.sender_phone,
+        case when tr.fail_reason like 'Dibatalkan (curang)%' then regexp_replace(tr.fail_reason, '^Dibatalkan \\(curang\\), lapor: ', '') else tr.status end,
+        coalesce(tr.sent_at, tr.created_at), t.campaign_id, null, null, null, tr.fail_reason like 'Dibatalkan (curang)%', tr.round
+      from target_rounds tr join targets t on t.id = tr.target_id where tr.user_id = $1)`;
   const [stats, sends, wds, account, balance] = await Promise.all([
-    pool.query(`
+    pool.query(`${HIST}
       select count(*) filter (where status in ('sent', 'delivered', 'read')) as sent,
+        count(*) filter (where status = 'sent') as sent_only,
         count(*) filter (where status in ('delivered', 'read')) as delivered,
         count(*) filter (where status = 'read') as read,
         count(*) filter (where status = 'unconfirmed') as unconfirmed,
         count(*) filter (where status = 'failed') as failed,
-        count(*) filter (where status = 'invalid') as invalid
-      from targets where claimed_by = $1`, [id]),
-    pool.query(`
-      select t.phone, t.sender_phone, t.with_image, t.status, coalesce(t.sent_at, t.claimed_at) as at, c.name as campaign_name, r.amount as reward
-      from targets t join campaigns c on c.id = t.campaign_id left join reward_ledger r on r.target_id = t.id and r.kind = 'message'
-      where t.claimed_by = $1 and t.status <> 'pending'
-      order by coalesce(t.sent_at, t.claimed_at) desc nulls last limit 15`, [id]),
+        count(*) filter (where status = 'invalid') as invalid,
+        count(*) filter (where cancelled) as cancelled,
+        count(*) filter (where seed_id is not null) as seed_tasks
+      from hist`, [id]),
+    pool.query(`${HIST}
+      select h.phone, h.sender_phone, h.status, h.at, h.cancelled, h.round, h.seed_id is not null as seed, h.seed_verdict,
+        coalesce(dc.name, c.name) as campaign_name, r.amount as reward
+      from hist h join campaigns c on c.id = h.campaign_id left join campaigns dc on dc.id = h.decoy_campaign_id
+        left join reward_ledger r on r.target_id = h.target_id and r.kind = 'message' and not h.cancelled
+      order by h.at desc nulls last limit 50`, [id]),
     pool.query(`select id, amount, method, account, status, note, created_at, processed_at
       from withdrawals where user_id = $1 order by created_at desc limit 10`, [id]),
     listAccounts(id),
     getBalance(id),
   ]);
+  // Analisa: nomor WA yang pernah dipakai blast, cek nomor pantau, catatan curang.
+  const { rows: senders } = await pool.query(`${HIST}
+    select sender_phone, count(*)::int as n, min(at) as first_at, max(at) as last_at,
+      count(*) filter (where status in ('delivered', 'read'))::int as delivered, count(*) filter (where status = 'read')::int as read
+    from hist where sender_phone is not null and sender_phone <> '' group by sender_phone order by max(at) desc nulls last limit 30`, [id]);
+  const { rows: seedChecks } = await pool.query(
+    `select t.claimed_at as at, t.sender_phone, sn.phone as seed_phone, t.status, t.seed_verdict,
+       exists (select 1 from seed_receipts r where r.target_id = t.id) as received
+     from targets t left join seed_numbers sn on sn.id = t.seed_id
+     where t.seed_id is not null and t.claimed_by = $1 order by t.claimed_at desc limit 30`, [id]);
+  const { rows: frauds } = await pool.query(
+    `select f.kind, f.detail, f.created_at, f.resolved_at, r.username as resolved_by_name
+     from fraud_events f left join users r on r.id = f.resolved_by where f.user_id = $1 order by f.created_at desc limit 30`, [id]);
   const { rows: tg } = await pool.query(
     `select t.chat_id, t.username, t.first_name, t.connected_at
      from telegram_links t where t.user_id = $1 and t.chat_id is not null`, [id],
@@ -270,7 +298,7 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
   );
   res.json({ user: rows[0], stats: stats.rows[0], sends: sends.rows, withdrawals: wds.rows, payout_account: account[0] ?? null, payout_accounts: account, balance, referral: ref[0],
     telegram: tg[0] ?? null, bio_enrolled_at: bio[0]?.created_at ?? null, fraud: fr[0], device,
-    wa_shared_with: waShared.map((r) => r.username) });
+    wa_shared_with: waShared.map((r) => r.username), senders, seed_checks: seedChecks, frauds });
 }));
 
 // ---------- Penarikan ----------

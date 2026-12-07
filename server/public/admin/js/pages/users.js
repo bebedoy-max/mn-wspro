@@ -165,7 +165,7 @@ export async function openUser(id, onChange) {
           : '<div class="kv"><span>Rekening</span><b><span class="muted">Belum diisi</span></b></div>'}
           ${u.role === 'blaster' ? `<div class="kv"><span>Telegram</span><b>${d.telegram ? `${d.telegram.username ? `@${esc(d.telegram.username)}` : esc(d.telegram.first_name || 'Terhubung')} ${badge('delivered', 'Terhubung')}<span class="sub mono">ID ${esc(d.telegram.chat_id)} ${copyBtn(String(d.telegram.chat_id), 'ID Telegram disalin')}</span>${d.telegram.shared_with?.length ? `<span class="sub bad">⚠ Telegram ini juga tertaut ke: ${d.telegram.shared_with.map(esc).join(', ')}</span>` : ''}` : '<span class="muted">Belum terhubung</span>'}</b></div>
           <div class="kv"><span>Penarikan</span><b>${d.balance.wd_hold ? `${badge('failed', 'Ditahan')} <span class="sub">${esc(d.balance.wd_hold_reason || '')}</span>` : badge('delivered', 'Normal')}${Number(d.balance.held) > 0 ? ` <span class="muted small">${rp(d.balance.held)} reward baru masih ditahan sementara</span>` : ''}</b></div>
-          <div class="kv"><span>Anti-curang</span><b>${d.fraud?.total ? `${isSuper() ? `<a href="#/settings?tab=seeds">${badge('failed', `${num(d.fraud.total)}x curang`)}</a>` : badge('failed', `${num(d.fraud.total)}x curang`)}${d.fraud.open ? ` <span class="muted small">${num(d.fraud.open)} belum ditindak</span>` : ''}` : '<span class="muted">Bersih</span>'}</b></div>
+          <div class="kv"><span>Anti-curang</span><b>${d.fraud?.total ? `<a href="#" data-goto-fraud>${badge('failed', `${num(d.fraud.total)}x curang`)}</a>${d.fraud.open ? ` <span class="muted small">${num(d.fraud.open)} belum ditindak</span>` : ''}` : '<span class="muted">Bersih</span>'}</b></div>
           ${d.device ? `<div class="kv"><span>WhatsApp dipakai</span><b>${esc(d.device.wa_pkg === 'com.whatsapp.w4b' ? 'Business' : d.device.wa_pkg === 'com.whatsapp' ? 'WhatsApp' : d.device.wa_pkg || '-')} ${esc(d.device.wa_ver || '')} ${d.device.wa_official === true ? badge('delivered', 'Resmi') : d.device.wa_official === false ? badge('failed', 'MODIFIKASI') : badge('unconfirmed', 'Tidak diketahui')}</b></div>
           <div class="kv"><span>HP · APK</span><b>${esc(d.device.model || '-')} · Android SDK ${esc(d.device.sdk || '-')} · build ${esc(d.device.app_build || '-')} <span class="muted small mono">${esc((d.device.app_sig || '').slice(0, 8))}</span></b></div>
           <div class="kv"><span>Aksesibilitas lain</span><b>${d.device.acc?.length ? `${badge('unconfirmed', 'Ada')} <span class="sub mono">${esc(d.device.acc.join(', '))}</span>` : '<span class="muted">Tidak ada</span>'}</b></div>` : `<div class="kv"><span>Perangkat</span><b><span class="muted">Belum ada data (APK lama)</span></b></div>`}
@@ -174,9 +174,11 @@ export async function openUser(id, onChange) {
           <div class="kv"><span>Gagal / tidak terdaftar</span><b>${num(s.failed)} / ${num(s.invalid)}</b></div>
         </div>
       </div>
-      <h4>Pengiriman terakhir</h4>
-      ${d.sends.length ? table(['Waktu', 'Kampanye', 'Nomor blast', 'Nomor tujuan', 'Status', 'Reward'], d.sends.map((x) => `<tr><td class="m-t">${time(x.at)}</td><td class="m-hide">${esc(x.campaign_name)}</td>
-        <td class="mono m-s">${x.sender_phone ? esc(x.sender_phone) : '<span class="muted">-</span>'}</td><td class="mono m-d">${esc(x.phone)}</td><td class="m-c">${badge(x.status)}</td><td class="m-hide">${x.reward ? rp(x.reward) : '-'}</td></tr>`), 'Belum pernah mengirim', 'm-rows m-sends') : empty('Belum pernah mengirim')}
+      ${u.role === 'blaster' ? analysis(d, s) : ''}
+      <h4>Pengiriman terakhir <span class="muted small">(50 terakhir, termasuk ronde lama &amp; yang dibatalkan)</span></h4>
+      ${d.sends.length ? table(['Waktu', 'Kampanye', 'Nomor blast', 'Nomor tujuan', 'Status', 'Reward'], d.sends.map((x) => `<tr><td class="m-t">${time(x.at)}</td><td class="m-hide">${esc(x.campaign_name)}${x.seed ? ` ${badge('admin', 'Nomor pantau')}` : ''}</td>
+        <td class="mono m-s">${x.sender_phone ? esc(x.sender_phone) : '<span class="muted">-</span>'}</td><td class="mono m-d">${esc(x.phone)}</td>
+        <td class="m-c">${badge(x.status)}${x.cancelled ? ` ${badge('failed', 'Dibatalkan')}` : ''}${x.seed && x.seed_verdict ? ` ${verdictBadge(x.seed_verdict)}` : ''}</td><td class="m-hide">${x.reward ? rp(x.reward) : '-'}</td></tr>`), 'Belum pernah mengirim', 'm-rows m-sends') : empty('Belum pernah mengirim')}
       <h4>Riwayat penarikan</h4>
       ${d.withdrawals.length ? table(['Diajukan', 'Jumlah', 'Tujuan', 'Status'], d.withdrawals.map((w) => `<tr><td>${time(w.created_at)}</td><td><b>${rp(w.amount)}</b></td>
         <td>${esc(w.method)} · <span class="mono">${esc(w.account)}</span></td><td>${badge(w.status)}${w.note ? ` <span class="muted small">${esc(w.note)}</span>` : ''}</td></tr>`), 'Belum ada penarikan', 'm-rows m-wdh') : empty('Belum ada penarikan')}
@@ -196,6 +198,7 @@ export async function openUser(id, onChange) {
     </div>`;
   let changed = false;
   const dlg = modal(html, { wide: true, onClose: () => { if (changed) onChange?.(); } });
+  $('[data-goto-fraud]', dlg)?.addEventListener('click', (e) => { e.preventDefault(); $('#uFraud', dlg)?.scrollIntoView({ behavior: 'smooth' }); });
 
   $('[data-role]', dlg)?.addEventListener('change', async (e) => {
     const role = e.target.value;
@@ -274,4 +277,56 @@ export async function openUser(id, onChange) {
     } catch (ex) { toast(ex.message, 'bad'); }
   });
   $$('[data-close]', dlg);
+}
+
+const VERDICT = {
+  ok: ['delivered', 'Lolos'], missing: ['failed', 'Palsu: tidak masuk'], fake_read: ['failed', 'Palsu: dibaca'],
+  fake_invalid: ['failed', 'Palsu: tidak terdaftar'], unverified: ['unconfirmed', 'Centang 1 (tidak dinilai)'],
+  skipped: ['unconfirmed', 'Dilepas / gagal'], offline: ['muted', 'Nomor pantau mati'],
+};
+const FRAUD_KIND = {
+  missing: 'Centang 2 palsu', fake_read: 'Centang biru palsu', fake_invalid: 'Tidak terdaftar palsu',
+  pattern_read: 'Pola centang biru tidak wajar', seed_skip: 'Menghindari nomor pantau',
+};
+function verdictBadge(v) {
+  const [tone, label] = VERDICT[v] || ['muted', v];
+  return badge(tone, label);
+}
+
+/** Bagian analisa blaster: rincian centang, catatan curang, cek nomor pantau, nomor WA yang dipakai. */
+function analysis(d, s) {
+  const all = ['sent', 'unconfirmed', 'failed', 'invalid'].reduce((a, k) => a + (Number(s[k]) || 0), 0);
+  const sent = Number(s.sent) || 0;
+  const pct = (n, base) => (base ? `${Math.round((Number(n) / base) * 100)}%` : '-');
+  const cell = (label, n, base, tone = '') => `<div class="kv"><span>${label}</span><b class="${tone}">${num(n)} <span class="muted small">${pct(n, base)}</span></b></div>`;
+  return `
+      <h4>Rincian pengiriman <span class="muted small">(semua riwayat · persen centang dari pesan terkirim)</span></h4>
+      <div class="detail-grid">
+        <div class="kv-list">
+          <div class="kv"><span>Total percobaan</span><b>${num(all)}</b></div>
+          ${cell('Terkirim (centang 1+)', sent, all)}
+          ${cell('Hanya centang 1', s.sent_only, sent)}
+          ${cell('Centang 2', s.delivered, sent)}
+          ${cell('Dibaca (biru)', s.read, sent, Number(s.read) / (sent || 1) > 0.5 ? 'bad' : '')}
+        </div>
+        <div class="kv-list">
+          ${cell('Tanpa centang', s.unconfirmed, all)}
+          ${cell('Gagal', s.failed, all)}
+          ${cell('Tidak terdaftar', s.invalid, all)}
+          <div class="kv"><span>Dibatalkan (curang)</span><b class="${Number(s.cancelled) ? 'bad' : ''}">${num(s.cancelled)}</b></div>
+          <div class="kv"><span>Dicek nomor pantau</span><b>${num(s.seed_tasks)}x</b></div>
+        </div>
+      </div>
+      <h4 id="uFraud">Catatan curang</h4>
+      ${d.frauds?.length ? table(['Waktu', 'Jenis', 'Alasan', 'Status'], d.frauds.map((f) => `<tr><td>${time(f.created_at)}</td><td>${badge('failed', FRAUD_KIND[f.kind] || f.kind)}</td>
+        <td><small>${esc(f.detail || '')}</small></td><td>${f.resolved_at ? `<small class="muted">Selesai ${time(f.resolved_at)}${f.resolved_by_name ? ` · ${esc(f.resolved_by_name)}` : ''}</small>` : badge('unconfirmed', 'Belum ditindak')}</td></tr>`), '') : empty('Bersih, belum pernah tertangkap')}
+      <h4>Cek nomor pantau</h4>
+      ${d.seed_checks?.length ? table(['Waktu', 'Nomor blast', 'Nomor pantau', 'Lapor', 'Pesan masuk?', 'Hasil'], d.seed_checks.map((c) => `<tr><td>${time(c.at)}</td>
+        <td class="mono">${esc(c.sender_phone || '-')}</td><td class="mono">${esc(c.seed_phone || '-')}</td><td>${badge(c.status)}</td>
+        <td>${c.received ? badge('delivered', 'Masuk') : c.seed_verdict ? badge('failed', 'Tidak masuk') : '<span class="muted">-</span>'}</td>
+        <td>${c.seed_verdict ? verdictBadge(c.seed_verdict) : badge('sending', 'Menunggu')}</td></tr>`), '') : empty('Belum pernah dikirimi nomor pantau')}
+      <h4>Nomor WA yang dipakai blast</h4>
+      ${d.senders?.length ? table(['Nomor WA', 'Pesan', 'Centang 2', 'Dibaca', 'Pertama', 'Terakhir'], d.senders.map((x) => `<tr><td class="mono">${esc(x.sender_phone)} ${copyBtn(x.sender_phone, 'Nomor disalin')}</td>
+        <td>${num(x.n)}</td><td>${num(x.delivered)} <span class="muted small">${pct(x.delivered, x.n)}</span></td><td>${num(x.read)} <span class="muted small">${pct(x.read, x.n)}</span></td>
+        <td>${time(x.first_at)}</td><td>${time(x.last_at)}</td></tr>`), '') : empty('Belum ada')}`;
 }

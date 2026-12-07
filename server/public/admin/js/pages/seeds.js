@@ -1,5 +1,6 @@
 // Nomor pantau (super admin): nomor WhatsApp milik admin yang ditautkan langsung ke server (QR / kode pairing).
 // Sesekali blaster mendapat tugas ke nomor ini; server mencocokkan laporan blaster dengan pesan yang benar-benar masuk.
+import { openUser } from './users.js';
 import { $, $$, ago, api, isSuper, badge, confirmBox, esc, icon, modal, modalHead, num, pageHead, pager, panel, table, time, toast } from '../lib.js';
 
 const KIND = {
@@ -275,7 +276,7 @@ export default async function seeds(el, { embedded = false } = {}) {
     let { items, total } = await api('GET', `/admin/fraud?size=${F_SIZE}&page=${fPage}${showAll ? '&all=1' : ''}`);
     if (!items.length && fPage > 1) { fPage = Math.max(1, Math.ceil(total / F_SIZE)); ({ items, total } = await api('GET', `/admin/fraud?size=${F_SIZE}&page=${fPage}${showAll ? '&all=1' : ''}`)); }
     const rows = items.map((f) => `<tr>
-      <td><a href="#/users?q=${encodeURIComponent(f.username)}"><b>${esc(f.username)}</b></a><br>
+      <td><a href="#" data-uid="${f.user_id}"><b>${esc(f.username)}</b></a><br>
         ${f.wd_hold ? badge('failed', 'Penarikan ditahan') : ''} ${!f.active ? badge('blacklist') : ''}</td>
       <td>${badge('failed', KIND[f.kind] || f.kind)}</td>
       <td><small>${esc(f.detail || '')}</small></td>
@@ -287,6 +288,7 @@ export default async function seeds(el, { embedded = false } = {}) {
       actions: `<label class="check"><input type="checkbox" id="fAll" ${showAll ? 'checked' : ''}> Tampilkan yang sudah selesai</label>`,
       body: table(['Blaster', 'Jenis', 'Detail', 'Waktu', ''], rows, 'Belum ada kecurangan terdeteksi') + pager(fPage, F_SIZE, total, 'data-fpage'),
     });
+    $$('#sFraud [data-uid]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openUser(Number(a.dataset.uid), load); }));
     $('#fAll').addEventListener('change', (e) => { showAll = e.target.checked; fPage = 1; loadFraud(); });
     $$('[data-fpage]').forEach((b) => b.addEventListener('click', () => { fPage = Number(b.dataset.fpage); loadFraud().then(() => $('#sFraud')?.scrollIntoView({ behavior: 'smooth' })); }));
     $$('[data-resolve]').forEach((b) => b.addEventListener('click', () => {
@@ -306,6 +308,12 @@ export default async function seeds(el, { embedded = false } = {}) {
   }
 
   await load();
-  const t = setInterval(() => { if (document.body.contains(el) && !document.querySelector('dialog[open]')) load().catch(() => {}); }, 20_000);
+  // Segarkan tiap 30 detik; dilewati saat tab browser tidak dilihat atau ada jendela detail terbuka (ringan).
+  let busy = false;
+  const t = setInterval(() => {
+    if (busy || document.hidden || !document.body.contains(el) || document.querySelector('dialog[open]')) return;
+    busy = true;
+    load().catch(() => {}).finally(() => { busy = false; });
+  }, 30_000);
   return () => clearInterval(t);
 }
