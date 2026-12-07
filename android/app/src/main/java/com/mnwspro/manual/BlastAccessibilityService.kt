@@ -28,6 +28,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,6 +52,10 @@ class BlastAccessibilityService : AccessibilityService() {
     private lateinit var prefs: Prefs
     private lateinit var api: Api
     private var wakeLock: PowerManager.WakeLock? = null
+
+    /** Penutup layar selama blast & verifikasi: WhatsApp tidak terlihat dan tidak bisa disentuh manual. */
+    private lateinit var cover: BlastCover
+    private var coverStats: Job? = null
 
     /** Tugas yang sedang dikerjakan; dilepas ke antrean bila STOP sebelum tombol Kirim ditekan. */
     @Volatile private var currentTaskId: Long? = null
@@ -80,6 +86,7 @@ class BlastAccessibilityService : AccessibilityService() {
         prefs = Prefs(this)
         api = Api(prefs)
         Engine.service = this
+        cover = BlastCover(this) { stopBlast() }
         createChannel()
         ContextCompat.registerReceiver(
             this, stopReceiver, IntentFilter(ACTION_STOP), ContextCompat.RECEIVER_NOT_EXPORTED,
@@ -107,6 +114,7 @@ class BlastAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         stopBlast()
+        if (::cover.isInitialized) cover.hide()
         Engine.service = null
         runCatching { unregisterReceiver(stopReceiver) }
         scope.cancel()
@@ -138,6 +146,7 @@ class BlastAccessibilityService : AccessibilityService() {
     private suspend fun runLoop() {
         Engine.update { it.copy(running = true, sent = 0, delivered = 0, failed = 0, reward = 0.0) }
         Engine.status("Blast dimulai")
+        showCover("blast")
         acquireWakeLock()
         notify(tl("Blast berjalan", "Blast running", "群发中", "ब्लास्ट चल रहा है", "بلاسٹ جاری ہے"))
         var unconfirmedStreak = 0
@@ -182,7 +191,7 @@ class BlastAccessibilityService : AccessibilityService() {
                             break
                         }
                         Engine.status("Server: ${e.message}. Coba lagi 15 dtk")
-                        countdown(15)
+                        countdown(15, kind = "server")
                         continue
                     }
                     tasksSinceRefresh = 0
@@ -206,12 +215,12 @@ class BlastAccessibilityService : AccessibilityService() {
                         break
                     }
                     Engine.status("Server: ${e.message}. Coba lagi 15 dtk")
-                    countdown(15)
+                    countdown(15, kind = "server")
                     continue
                 }
 
                 when (claim) {
-                    is Claim.Wait -> countdown(claim.seconds, "Menunggu jeda kirim")
+                    is Claim.Wait -> countdown(claim.seconds, "Menunggu jeda kirim", kind = "wait")
                     is Claim.None -> {
                         Engine.notice("Tidak ada kampanye aktif saat ini. Blast dihentikan, coba lagi nanti.")
                         break
@@ -245,7 +254,7 @@ class BlastAccessibilityService : AccessibilityService() {
                             if (sinceRest >= restAt) {
                                 val secs = Random.nextInt(m.restSecMin, m.restSecMax + 1)
                                 Engine.status("Istirahat acak $secs dtk setelah $sinceRest pesan")
-                                countdown(secs, "Istirahat acak")
+                                countdown(secs, "Istirahat acak", kind = "rest")
                                 sinceRest = 0
                                 restAt = Random.nextInt(m.restEveryMin, m.restEveryMax + 1)
                             }
@@ -303,6 +312,7 @@ class BlastAccessibilityService : AccessibilityService() {
                 releaseWakeLock()
                 Engine.update { it.copy(running = false, countdown = 0) }
                 cancelNotification()
+                hideCover()
                 bringAppToFront()
                 if (prefs.autoA11yOff && Engine.service === this@BlastAccessibilityService) {
                     Engine.status("Aksesibilitas dimatikan otomatis. Aktifkan lagi sebelum START berikutnya.")
@@ -328,6 +338,7 @@ class BlastAccessibilityService : AccessibilityService() {
         val pkg = prefs.waPackage
         val screen = WaScreen(pkg)
         Engine.status("[${task.campaignName}] membuka chat ${task.phone}")
+        cover.phase("open", task.phone, 10, id = task.id)
         notify(tl("Mengirim ke", "Sending to", "正在发送给", "भेज रहे हैं:", "بھیج رہے ہیں:") + " " + task.phone)
 
         // Kampanye bergambar: unduh gambar sekali (disimpan di cache aplikasi, dipakai ulang).
@@ -380,10 +391,11 @@ class BlastAccessibilityService : AccessibilityService() {
                         return Outcome.INVALID
                     }
                 }
+                cover.phase("prep", task.phone, 35, id = task.id)
                 delay(Random.nextLong(600, 1200))
                 if (image != null) {
                     openImageChat(pkg, task, image)
-                } else if (!typeMessage(pkg, screen, task.message)) {
+                } else if (!typeMessage(pkg, screen, task.message, task)) {
                     Engine.status("${task.phone}: gagal mengetik pesan")
                     Engine.update { it.copy(failed = it.failed + 1) }
                     report(task, "failed", "Gagal mengetik pesan")
@@ -399,6 +411,7 @@ class BlastAccessibilityService : AccessibilityService() {
         }
 
         // 1) Tunggu chat terbuka lalu tekan Kirim (maks 25 dtk).
+        cover.phase("send", task.phone, 75, id = task.id)
         var clicked = false
         var picker = false
         var invalidText: String? = null
@@ -437,6 +450,8 @@ class BlastAccessibilityService : AccessibilityService() {
             if (screen.click(send)) {
                 clicked = true
                 currentClicked = true
+                cover.phase("send", task.phone, 100, id = task.id)
+                cover.row(task.id, task.phone, "pending")
                 break
             }
         }
@@ -475,6 +490,8 @@ class BlastAccessibilityService : AccessibilityService() {
         // Beri waktu pesan baru tampil di paling bawah, agar centang pesan lama di chat yang sama tidak terbaca.
         delay(1500)
         Engine.status("Terkirim ke ${task.phone}, memantau centang (jeda ${waitMs / 1000} dtk)")
+        val watching = { cover.phase("watch", task.phone, id = task.id) }
+        watching()
         // Pantau chat ini sebentar; sisa jeda dipakai mengecek ulang pesan lama yang masih centang 1.
         val watchUntil = SystemClock.elapsedRealtime() + WATCH_CURRENT_MS
         var leftChat = false
@@ -487,7 +504,7 @@ class BlastAccessibilityService : AccessibilityService() {
                 // Setelah ini layar menampilkan chat lain: centang pesan ini tidak dibaca lagi
                 // (bila masih centang 1, pesan ini ikut dicek ulang nanti).
                 leftChat = true
-                recheckOld(pkg, screen, end)
+                recheckOld(pkg, screen, end, watching)
                 continue
             }
             val tick = if (leftChat) null else waRoot(pkg)?.let { screen.lastOutgoingTick(it) }
@@ -510,6 +527,7 @@ class BlastAccessibilityService : AccessibilityService() {
 
         // Centang belum terbaca (mis. blaster membuka aplikasi lain selama jeda): buka lagi chatnya sebentar.
         if (best == null || best.rank < Tick.SENT.rank) {
+            cover.phase("check", task.phone, id = task.id)
             val again = try { openChatTo(pkg, task.phone, null); readTick(pkg, screen, 5_000) } catch (e: ActivityNotFoundException) { null }
             if (again != null && again.rank >= Tick.SENT.rank) {
                 best = again
@@ -534,9 +552,10 @@ class BlastAccessibilityService : AccessibilityService() {
      * Buka chat pesan lama yang masih centang 1 (tanpa mengirim apa pun), baca centangnya, laporkan
      * bila sudah centang 2 / dibaca. Berhenti sebelum [end] agar jeda kirim tidak bertambah.
      */
-    private suspend fun recheckOld(pkg: String, screen: WaScreen, end: Long) {
+    private suspend fun recheckOld(pkg: String, screen: WaScreen, end: Long, after: () -> Unit) {
         val items = try { api.recheck(2) } catch (e: ApiException) { emptyList() }
         if (items.isEmpty()) {
+            after()
             // Tidak ada yang perlu dicek: tunggu sisa jeda saja.
             while (end - SystemClock.elapsedRealtime() > 0) {
                 Engine.update { it.copy(countdown = ((end - SystemClock.elapsedRealtime() + 999) / 1000).toInt()) }
@@ -546,7 +565,8 @@ class BlastAccessibilityService : AccessibilityService() {
         }
         for ((id, phone, wasUnconfirmed) in items) {
             if (end - SystemClock.elapsedRealtime() < RECHECK_MIN_LEFT_MS) break
-            try { openChatTo(pkg, phone, null) } catch (e: ActivityNotFoundException) { return }
+            cover.phase("check", phone)
+            try { openChatTo(pkg, phone, null) } catch (e: ActivityNotFoundException) { after(); return }
             var tick: Tick? = null
             val deadline = minOf(end, SystemClock.elapsedRealtime() + 7_000)
             var entrySeen = 0L
@@ -565,6 +585,7 @@ class BlastAccessibilityService : AccessibilityService() {
             val status = tick?.takeIf { it.rank >= minRank }?.apiStatus ?: continue
             try {
                 val r = api.report(id, status)
+                cover.row(id, phone, status, r.rewarded)
                 Engine.update {
                     it.copy(
                         sent = it.sent + if (wasUnconfirmed) 1 else 0,
@@ -576,11 +597,13 @@ class BlastAccessibilityService : AccessibilityService() {
                 Engine.status("Cek ulang $phone: ${tickLabel(tick)}")
             } catch (e: ApiException) { /* dicoba lagi pada cek berikutnya */ }
         }
+        after()
     }
 
     /** Buka chat [task] tanpa mengetik apa pun; centang pesan itu bila ternyata sudah pernah terkirim, atau null. */
     private suspend fun findSentBefore(pkg: String, screen: WaScreen, task: Task): Tick? {
         Engine.status("${task.phone}: memeriksa apakah pesan sudah pernah terkirim")
+        cover.phase("check", task.phone, id = task.id)
         openChatTo(pkg, task.phone, null)
         val deadline = SystemClock.elapsedRealtime() + 8_000
         var entrySeen = 0L
@@ -656,10 +679,10 @@ class BlastAccessibilityService : AccessibilityService() {
         val screen = WaScreen(pkg)
         val tasks = when (val c = try { api.claimBatch(me.batchSize) } catch (e: ApiException) {
             if (e.code == 401 || e.code == 403) { Engine.notice("Blast berhenti: ${e.message}"); return false }
-            Engine.status("Server: ${e.message}. Coba lagi 15 dtk"); countdown(15); return true
+            Engine.status("Server: ${e.message}. Coba lagi 15 dtk"); countdown(15, kind = "server"); return true
         }) {
             is BatchClaim.None -> { Engine.notice("Tidak ada kampanye aktif saat ini. Blast dihentikan, coba lagi nanti."); return false }
-            is BatchClaim.Wait -> { countdown(c.seconds, "Menunggu jeda batch"); return true }
+            is BatchClaim.Wait -> { countdown(c.seconds, "Menunggu jeda batch", kind = "wait"); return true }
             is BatchClaim.Got -> c.tasks
         }
         batchOpen.addAll(tasks.map { it.id })
@@ -670,6 +693,7 @@ class BlastAccessibilityService : AccessibilityService() {
         val drafted = mutableListOf<Task>()
         for ((i, t) in tasks.withIndex()) {
             Engine.status("[Batch] draft ${i + 1}/${tasks.size} · ${t.phone}")
+            cover.phase("draft", t.phone, i * 100 / tasks.size, n = "${i + 1}/${tasks.size}", id = t.id)
             try { openChat(pkg, t, withText = true) } catch (e: ActivityNotFoundException) {
                 releaseRest(); Engine.notice("Aplikasi WhatsApp tidak ditemukan. Blast dihentikan."); return false
             }
@@ -701,6 +725,7 @@ class BlastAccessibilityService : AccessibilityService() {
         val pending = mutableListOf<Task>()
         for ((i, t) in drafted.withIndex()) {
             Engine.status("[Batch] kirim ${i + 1}/${drafted.size} · ${t.phone}")
+            cover.phase("send", t.phone, i * 100 / drafted.size, id = t.id)
             val res = sendDraft(pkg, screen, t)
             when (res) {
                 is SendRes.Tick -> { batchDone(t); reportTick(t, res.tick); streaks.unconfirmed = 0; streaks.failed = 0 }
@@ -724,6 +749,7 @@ class BlastAccessibilityService : AccessibilityService() {
         // 3) Cek ulang yang belum bercentang
         for (t in pending) {
             Engine.status("[Batch] cek centang · ${t.phone}")
+            cover.phase("check", t.phone, id = t.id)
             val tick = try { openChatTo(pkg, t.phone, null); readTick(pkg, screen, 3500) } catch (e: ActivityNotFoundException) { null }
             batchDone(t)
             if (tick != null && tick.rank >= Tick.SENT.rank) {
@@ -744,7 +770,9 @@ class BlastAccessibilityService : AccessibilityService() {
         val restEnd = SystemClock.elapsedRealtime() + Random.nextLong(45_000, 90_001)
         Engine.status("[Batch] selesai ${tasks.size} nomor. Istirahat sebelum batch berikutnya")
         notify(tl("Istirahat batch", "Batch rest", "批次休息", "बैच आराम", "بیچ وقفہ"))
-        while (SystemClock.elapsedRealtime() < restEnd - 1000) recheckOld(pkg, screen, restEnd)
+        val resting = { cover.phase("brest") }
+        resting()
+        while (SystemClock.elapsedRealtime() < restEnd - 1000) recheckOld(pkg, screen, restEnd, resting)
         Engine.update { it.copy(countdown = 0) }
         return true
     }
@@ -793,7 +821,7 @@ class BlastAccessibilityService : AccessibilityService() {
         while (SystemClock.elapsedRealtime() < deadline) {
             val root = waRoot(pkg)
             val send = root?.let { screen.findSendButton(it) }
-            if (send != null && screen.click(send)) { clicked = true; batchClicked.add(t.id); break }
+            if (send != null && screen.click(send)) { clicked = true; batchClicked.add(t.id); cover.row(t.id, t.phone, "pending"); break }
             delay(300)
         }
         if (!clicked) return SendRes.Failed
@@ -830,7 +858,7 @@ class BlastAccessibilityService : AccessibilityService() {
      * Efek mengetik: isi kolom ketik WhatsApp huruf demi huruf (bukan tempel sekaligus), dengan jeda acak
      * antar huruf dan jeda lebih lama setelah tanda baca / baris baru. Penerima melihat "sedang mengetik".
      */
-    private suspend fun typeMessage(pkg: String, screen: WaScreen, message: String): Boolean {
+    private suspend fun typeMessage(pkg: String, screen: WaScreen, message: String, task: Task): Boolean {
         Engine.status("Mengetik pesan (${message.length} karakter)")
         var entry = waRoot(pkg)?.let { screen.findEntry(it) } ?: return false
         WaScreen.lastClickAt = SystemClock.elapsedRealtime()
@@ -843,6 +871,7 @@ class BlastAccessibilityService : AccessibilityService() {
             val ch = String(Character.toChars(cp))
             i += Character.charCount(cp)
             typed.append(ch)
+            if (typed.length % 8 == 1) cover.phase("type", task.phone, 35 + 35 * i / message.length, id = task.id)
             val args = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, typed.toString())
             }
@@ -891,6 +920,7 @@ class BlastAccessibilityService : AccessibilityService() {
     private suspend fun verifySelf(pkg: String, phone: String): String? {
         Engine.update { it.copy(verifyStatus = "running", verifyPhone = phone, verifyMessage = "") }
         Engine.status("Memeriksa nomor WhatsApp $phone")
+        cover.phase("verify", phone)
         val screen = WaScreen(pkg)
         val err: String? = try {
             openChatTo(pkg, phone, null)
@@ -948,7 +978,11 @@ class BlastAccessibilityService : AccessibilityService() {
     /** Verifikasi dari tombol di aplikasi (saat blast tidak berjalan). */
     fun startVerify(phone: String): Boolean {
         if (job?.isActive == true) return false
-        job = scope.launch { verifySelf(prefs.waPackage, phone.filter { it.isDigit() }) }
+        val digits = phone.filter { it.isDigit() }
+        job = scope.launch {
+            showCover("verify", digits)
+            try { verifySelf(prefs.waPackage, digits) } finally { hideCover() }
+        }
         return true
     }
 
@@ -979,6 +1013,7 @@ class BlastAccessibilityService : AccessibilityService() {
                 return api.report(task.id, status, reason).also {
                     if (task.id == currentTaskId) currentReported = true
                     batchClicked.remove(task.id)
+                    cover.row(task.id, task.phone, status, it.rewarded)
                 }
             } catch (e: ApiException) {
                 if (e.code in 400..499) {
@@ -992,8 +1027,24 @@ class BlastAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private suspend fun countdown(seconds: Int, label: String? = null) {
+    private fun showCover(mode: String, phone: String = "") {
+        cover.show(mode, prefs.lang, phone)
+        coverStats?.cancel()
+        coverStats = scope.launch {
+            Engine.state.map { listOf(it.sent, it.delivered, it.reward, it.countdown) }.distinctUntilChanged()
+                .collect { cover.stats(Engine.state.value) }
+        }
+    }
+
+    private fun hideCover() {
+        coverStats?.cancel()
+        coverStats = null
+        cover.hide()
+    }
+
+    private suspend fun countdown(seconds: Int, label: String? = null, kind: String = "wait") {
         if (label != null) Engine.status(label, log = false)
+        cover.phase(kind)
         for (s in seconds downTo 1) {
             Engine.update { it.copy(countdown = s) }
             delay(1000)

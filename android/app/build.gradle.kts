@@ -31,7 +31,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "1.10.5"
+        versionName = "1.10.6"
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"$serverUrl\"")
     }
 
@@ -76,6 +76,7 @@ android {
     // Font & ikon WS Pro dibuat dari app/b64/*.b64 saat build (berkas biner tidak disimpan di git
     // karena sinkronisasi Git ke hosting sendiri bisa merusaknya).
     sourceSets["main"].res.srcDir(layout.buildDirectory.dir("generated/b64-res"))
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/b64-assets"))
 }
 
 // app/b64/<folder-res>/<nama>.<ext>.b64 -> build/generated/b64-res/<folder-res>/<nama>.<ext>
@@ -96,7 +97,28 @@ val generateB64Resources = tasks.register("generateB64Resources") {
         }
     }
 }
-tasks.named("preBuild").configure { dependsOn(generateB64Resources) }
+// Berkas biner penutup layar blast (assets/cover): app/b64-assets/<path>.b64 + font aplikasi.
+val b64AssetsSrc = file("b64-assets")
+val b64AssetsOut = layout.buildDirectory.dir("generated/b64-assets")
+val generateB64Assets = tasks.register("generateB64Assets") {
+    inputs.dir(b64AssetsSrc)
+    inputs.dir(file("b64/font"))
+    outputs.dir(b64AssetsOut)
+    doLast {
+        val out = b64AssetsOut.get().asFile
+        out.deleteRecursively()
+        fun decode(src: File, target: File) {
+            target.parentFile.mkdirs()
+            target.writeBytes(Base64.getDecoder().decode(src.readText().replace(Regex("\\s"), "")))
+        }
+        b64AssetsSrc.walkTopDown().filter { it.isFile && it.name.endsWith(".b64") }.forEach { f ->
+            decode(f, File(out, f.relativeTo(b64AssetsSrc).path.removeSuffix(".b64")))
+        }
+        decode(file("b64/font/louis_george_cafe.ttf.b64"), File(out, "cover/lgc.ttf"))
+        decode(file("b64/font/louis_george_cafe_bold.ttf.b64"), File(out, "cover/lgc-bold.ttf"))
+    }
+}
+tasks.named("preBuild").configure { dependsOn(generateB64Resources, generateB64Assets) }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")

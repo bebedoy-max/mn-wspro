@@ -1,0 +1,274 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<!-- Penutup layar selama blast / verifikasi nomor (tampilan "Reaktor"). Diisi dari BlastCover.kt lewat window.cover. -->
+<style>
+@font-face { font-family: "LGC"; src: url("lgc.ttf"); }
+@font-face { font-family: "LGC"; src: url("lgc-bold.ttf"); font-weight: 700; }
+:root {
+  --bg: #04110f; --panel: rgb(10 40 37 / .72); --text: #e8fffb; --muted: #7fb5ac;
+  --cyan: #5ef3dc; --gold: #f2b33d; --ok: #4fe0a0; --bad: #ff5c80;
+  --mono: ui-monospace, "Roboto Mono", "Droid Sans Mono", monospace;
+  --top: 24px; --bottom: 0px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: "LGC", system-ui, sans-serif; }
+.app { position: fixed; inset: 0; display: flex; flex-direction: column; padding: var(--top) 0 var(--bottom); isolation: isolate; }
+.app::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(rgb(94 243 220 / .05) 1px, transparent 1px) 0 0 / 22px 22px,
+              linear-gradient(90deg, rgb(94 243 220 / .05) 1px, transparent 1px) 0 0 / 22px 22px,
+              radial-gradient(90% 60% at 50% 0%, rgb(20 110 100 / .55), transparent 70%); }
+.app::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / .14) 0 1px, transparent 1px 3px); }
+.scan { position: absolute; left: 0; right: 0; height: 120px; top: -120px; z-index: 4; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgb(94 243 220 / .07), transparent); animation: scan 4.5s linear infinite; }
+@keyframes scan { to { top: 100%; } }
+.hdr { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 4px; flex: none; }
+.logo { height: 28px; filter: drop-shadow(0 0 8px rgb(242 179 61 / .35)); }
+.live { font: 700 10.5px var(--mono); letter-spacing: .14em; color: var(--ok); display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 9px; border: 1px solid rgb(79 224 160 / .45); border-radius: 4px; background: rgb(79 224 160 / .08); text-shadow: 0 0 8px rgb(79 224 160 / .7); }
+.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+.hud { position: relative; background: var(--panel); border: 1px solid rgb(94 243 220 / .22); border-radius: 6px; }
+.hud::before, .hud::after { content: ""; position: absolute; width: 12px; height: 12px; border: 2px solid var(--cyan); filter: drop-shadow(0 0 4px var(--cyan)); }
+.hud::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+.hud::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+.k { font: 600 9.5px var(--mono); letter-spacing: .16em; color: var(--muted); text-transform: uppercase; }
+.neon { color: var(--cyan); text-shadow: 0 0 10px rgb(94 243 220 / .6); }
+.gold { color: var(--gold); text-shadow: 0 0 10px rgb(242 179 61 / .5); }
+.okc { color: var(--ok); text-shadow: 0 0 8px rgb(79 224 160 / .5); }
+.badc { color: var(--bad); }
+.mut { color: var(--muted); }
+.spin { width: 16px; height: 16px; border: 2px solid rgb(94 243 220 / .25); border-top-color: var(--cyan); border-radius: 50%; animation: rot .7s linear infinite; display: inline-block; vertical-align: -3px; }
+.spin.big { width: 34px; height: 34px; border-width: 4px; display: block; margin: 0 auto; }
+@keyframes rot { to { transform: rotate(360deg); } }
+.dots::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+.core { display: grid; place-items: center; position: relative; flex: none; height: min(250px, 34vh); }
+.core svg { position: absolute; }
+.r1 { animation: rot 12s linear infinite; } .r2 { animation: rot 7s linear infinite reverse; }
+.center { position: absolute; text-align: center; width: 150px; }
+.center b { font: 700 46px var(--mono); display: block; line-height: 1; }
+.center b small { font-size: 20px; }
+.center span { font: 10px var(--mono); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; display: block; margin-top: 6px; }
+#ring { transition: stroke-dashoffset .4s linear; filter: drop-shadow(0 0 4px #5ef3dc); }
+.phase { text-align: center; font: 12px/1.6 var(--mono); letter-spacing: .04em; margin: 2px 16px 10px; min-height: 40px; flex: none; }
+.phase .spin { margin-right: 6px; }
+.verify .kpi, .verify .feed { visibility: hidden; }
+.kpi { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 16px; flex: none; }
+.kpi div { padding: 9px 6px; text-align: center; } .kpi div + div { border-left: 1px solid rgb(94 243 220 / .18); }
+.kpi b { display: block; font: 700 17px var(--mono); margin-top: 2px; }
+.feed { flex: 1; margin: 12px 16px 6px; overflow: hidden; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.feed > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; padding: 8px 10px; border-left: 2px solid var(--cyan); background: rgb(94 243 220 / .05); flex: none; }
+.feed > div.bad { border-left-color: var(--bad); background: rgb(255 92 128 / .06); }
+.feed > div.wait { border-left-color: var(--gold); }
+.feed em { font: normal 10.5px var(--mono); color: var(--muted); text-align: right; white-space: nowrap; }
+.empty { text-align: center; font: 11px var(--mono); color: var(--muted); padding: 18px 0; letter-spacing: .08em; }
+.flash { animation: flash .9s ease-out; }
+@keyframes flash { 0% { background: rgb(79 224 160 / .35); } 100% { background: rgb(94 243 220 / .05); } }
+.slide { animation: slidein .35s ease-out; }
+@keyframes slidein { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+.lock { font: 10px var(--mono); letter-spacing: .12em; color: var(--muted); display: flex; align-items: center; gap: 6px; justify-content: center; margin: 2px 16px 8px; text-transform: uppercase; text-align: center; flex: none; }
+.lock svg { width: 11px; height: 11px; flex: none; }
+.stop { margin: 0 16px 16px; height: 52px; border-radius: 8px; border: 1px solid rgb(255 92 128 / .7); background: linear-gradient(180deg, rgb(255 92 128 / .25), rgb(255 92 128 / .1));
+  color: #ffd6df; font: 700 15px var(--mono); letter-spacing: .3em; display: flex; align-items: center; justify-content: center; gap: 12px; flex: none; width: calc(100% - 32px);
+  box-shadow: 0 0 18px rgb(255 92 128 / .25), inset 0 0 18px rgb(255 92 128 / .15); text-shadow: 0 0 8px rgb(255 92 128 / .8); }
+.stop i { width: 12px; height: 12px; background: var(--bad); box-shadow: 0 0 10px var(--bad); display: block; flex: none; }
+.stop.arm { letter-spacing: .06em; font-size: 13px; background: rgb(255 92 128 / .45); animation: pulse .6s ease-in-out infinite alternate; }
+@keyframes pulse { to { box-shadow: 0 0 30px rgb(255 92 128 / .6), inset 0 0 18px rgb(255 92 128 / .3); } }
+.stop:disabled { opacity: .6; }
+</style>
+</head>
+<body>
+<div class="app"><div class="scan"></div>
+  <div class="hdr"><img class="logo" src="logo.png" alt=""><span class="live"><i></i><span id="liveTxt">LIVE</span></span></div>
+  <div class="core">
+    <svg class="r1" width="240" height="240" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="none" stroke="#5ef3dc" stroke-opacity=".35" stroke-width=".6" stroke-dasharray="2 4"/></svg>
+    <svg class="r2" width="214" height="214" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="none" stroke="#f2b33d" stroke-opacity=".5" stroke-width="1" stroke-dasharray="30 12 6 12"/></svg>
+    <svg width="186" height="186" viewBox="0 0 100 100" style="transform:rotate(-90deg)"><circle cx="50" cy="50" r="44" fill="none" stroke="rgb(94 243 220 / .1)" stroke-width="6"/>
+      <circle id="ring" cx="50" cy="50" r="44" fill="none" stroke="url(#g2)" stroke-width="6" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5"/>
+      <defs><linearGradient id="g2"><stop offset="0" stop-color="#5ef3dc"/><stop offset="1" stop-color="#f2b33d"/></linearGradient></defs></svg>
+    <div class="center"><b class="neon" id="big"><span class="spin big"></span></b><span id="bigl"></span></div>
+  </div>
+  <div class="phase" id="phase"></div>
+  <div class="hud kpi">
+    <div><span class="k" id="kSent"></span><b class="neon" id="sent">0</b></div>
+    <div><span class="k" id="kC2"></span><b class="okc" id="c2">–</b></div>
+    <div><span class="k" id="kRw"></span><b class="gold" id="rw">Rp0</b></div>
+  </div>
+  <div class="feed" id="feed"></div>
+  <div class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="lockTxt"></span></div>
+  <button class="stop" id="stop"><i></i><span id="stopTxt">STOP</span></button>
+</div>
+<script>
+const L = {
+  id: {
+    sent: 'Terkirim', c2: 'Centang 2', rw: 'Reward', lock: 'Layar terkunci · blast berjalan', lockV: 'Layar terkunci · verifikasi nomor',
+    stopAgain: 'TEKAN LAGI UNTUK STOP', stopping: 'MENGHENTIKAN…', empty: 'Menunggu pesan pertama',
+    open: 'Membuka chat {p}', prep: 'Menyiapkan gambar & teks', type: 'Mengetik pesan {p}', send: 'Mengirim ke {p}',
+    watch: 'Memantau centang {p}', check: 'Cek ulang centang {p}', draft: 'Draft {n} · {p}', verify: 'Memeriksa nomor WhatsApp {p}',
+    wait: 'Menunggu jeda kirim', rest: 'Istirahat acak', brest: 'Istirahat sebelum batch berikutnya', server: 'Menghubungi server', start: 'Memulai blast',
+    bOpen: 'membuka chat', bPrep: 'menyiapkan', bType: 'mengetik', bSend: 'mengirim', bCheck: 'cek centang', bVerify: 'verifikasi',
+    bWait: 'detik jeda', bRest: 'istirahat', bServer: 'server',
+    ok: 'Sukses kirim ke {p}', okShort: 'Sukses ke {p}', tRead: 'dibaca ✓✓', tDel: 'centang 2 ✓✓', tSent: 'centang 1 ✓', tPend: 'menunggu centang',
+    fInvalid: 'Tidak terdaftar di WA: {p}', fFailed: 'Gagal kirim ke {p}', fUnconf: 'Tanpa centang: {p}', next: 'berikutnya {s} dtk',
+  },
+  en: {
+    sent: 'Sent', c2: 'Delivered', rw: 'Reward', lock: 'Screen locked · blast running', lockV: 'Screen locked · verifying number',
+    stopAgain: 'TAP AGAIN TO STOP', stopping: 'STOPPING…', empty: 'Waiting for the first message',
+    open: 'Opening chat {p}', prep: 'Preparing image & text', type: 'Typing message {p}', send: 'Sending to {p}',
+    watch: 'Watching ticks {p}', check: 'Rechecking ticks {p}', draft: 'Draft {n} · {p}', verify: 'Checking WhatsApp number {p}',
+    wait: 'Waiting for send delay', rest: 'Random rest', brest: 'Resting before next batch', server: 'Contacting server', start: 'Starting blast',
+    bOpen: 'opening chat', bPrep: 'preparing', bType: 'typing', bSend: 'sending', bCheck: 'checking', bVerify: 'verifying',
+    bWait: 'sec delay', bRest: 'rest', bServer: 'server',
+    ok: 'Sent to {p}', okShort: 'Sent to {p}', tRead: 'read ✓✓', tDel: 'delivered ✓✓', tSent: 'sent ✓', tPend: 'waiting for ticks',
+    fInvalid: 'Not on WhatsApp: {p}', fFailed: 'Failed to send to {p}', fUnconf: 'No ticks: {p}', next: 'next in {s}s',
+  },
+  zh: {
+    sent: '已发送', c2: '已送达', rw: '奖励', lock: '屏幕已锁定 · 群发中', lockV: '屏幕已锁定 · 正在验证号码',
+    stopAgain: '再按一次停止', stopping: '正在停止…', empty: '等待第一条消息',
+    open: '打开聊天 {p}', prep: '准备图片和文字', type: '正在输入 {p}', send: '发送给 {p}',
+    watch: '查看勾号 {p}', check: '复查勾号 {p}', draft: '草稿 {n} · {p}', verify: '检查 WhatsApp 号码 {p}',
+    wait: '等待发送间隔', rest: '随机休息', brest: '下一批次前休息', server: '连接服务器', start: '开始群发',
+    bOpen: '打开聊天', bPrep: '准备中', bType: '输入中', bSend: '发送中', bCheck: '复查', bVerify: '验证',
+    bWait: '秒间隔', bRest: '休息', bServer: '服务器',
+    ok: '成功发送给 {p}', okShort: '成功 {p}', tRead: '已读 ✓✓', tDel: '双勾 ✓✓', tSent: '单勾 ✓', tPend: '等待勾号',
+    fInvalid: '未注册 WhatsApp: {p}', fFailed: '发送失败 {p}', fUnconf: '无勾号: {p}', next: '{s} 秒后下一条',
+  },
+  hi: {
+    sent: 'भेजे गए', c2: 'डिलीवर', rw: 'इनाम', lock: 'स्क्रीन लॉक · ब्लास्ट चल रहा है', lockV: 'स्क्रीन लॉक · नंबर सत्यापन',
+    stopAgain: 'रोकने के लिए फिर दबाएँ', stopping: 'रोक रहे हैं…', empty: 'पहले संदेश की प्रतीक्षा',
+    open: 'चैट खोल रहे हैं {p}', prep: 'चित्र और टेक्स्ट तैयार', type: 'संदेश टाइप हो रहा है {p}', send: '{p} को भेज रहे हैं',
+    watch: 'टिक देख रहे हैं {p}', check: 'टिक दोबारा जाँच {p}', draft: 'ड्राफ्ट {n} · {p}', verify: 'WhatsApp नंबर जाँच {p}',
+    wait: 'भेजने के अंतराल की प्रतीक्षा', rest: 'रैंडम आराम', brest: 'अगले बैच से पहले आराम', server: 'सर्वर से जुड़ रहे हैं', start: 'ब्लास्ट शुरू',
+    bOpen: 'चैट खुल रही', bPrep: 'तैयारी', bType: 'टाइपिंग', bSend: 'भेज रहे', bCheck: 'जाँच', bVerify: 'सत्यापन',
+    bWait: 'सेकंड अंतराल', bRest: 'आराम', bServer: 'सर्वर',
+    ok: '{p} को सफलतापूर्वक भेजा', okShort: '{p} सफल', tRead: 'पढ़ा गया ✓✓', tDel: 'डबल टिक ✓✓', tSent: 'सिंगल टिक ✓', tPend: 'टिक की प्रतीक्षा',
+    fInvalid: 'WhatsApp पर नहीं: {p}', fFailed: '{p} को भेजना विफल', fUnconf: 'टिक नहीं: {p}', next: 'अगला {s} सेकंड में',
+  },
+  ur: {
+    sent: 'بھیجے گئے', c2: 'ڈیلیور', rw: 'انعام', lock: 'اسکرین لاک · بلاسٹ جاری ہے', lockV: 'اسکرین لاک · نمبر کی تصدیق',
+    stopAgain: 'روکنے کے لیے دوبارہ دبائیں', stopping: 'روک رہے ہیں…', empty: 'پہلے پیغام کا انتظار',
+    open: 'چیٹ کھول رہے ہیں {p}', prep: 'تصویر اور متن تیار', type: 'پیغام ٹائپ ہو رہا ہے {p}', send: '{p} کو بھیج رہے ہیں',
+    watch: 'ٹک دیکھ رہے ہیں {p}', check: 'ٹک دوبارہ جانچ {p}', draft: 'ڈرافٹ {n} · {p}', verify: 'WhatsApp نمبر کی جانچ {p}',
+    wait: 'بھیجنے کے وقفے کا انتظار', rest: 'رینڈم آرام', brest: 'اگلے بیچ سے پہلے آرام', server: 'سرور سے رابطہ', start: 'بلاسٹ شروع',
+    bOpen: 'چیٹ کھل رہی', bPrep: 'تیاری', bType: 'ٹائپنگ', bSend: 'بھیج رہے', bCheck: 'جانچ', bVerify: 'تصدیق',
+    bWait: 'سیکنڈ وقفہ', bRest: 'آرام', bServer: 'سرور',
+    ok: '{p} کو کامیابی سے بھیجا', okShort: '{p} کامیاب', tRead: 'پڑھا گیا ✓✓', tDel: 'ڈبل ٹک ✓✓', tSent: 'سنگل ٹک ✓', tPend: 'ٹک کا انتظار',
+    fInvalid: 'WhatsApp پر نہیں: {p}', fFailed: '{p} کو بھیجنا ناکام', fUnconf: 'ٹک نہیں: {p}', next: 'اگلا {s} سیکنڈ میں',
+  },
+};
+let T = L.id;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (k, v = {}) => esc(T[k] || k).replace(/\{(\w)\}/g, (_, x) => `<b>${esc(v[x] ?? '')}</b>`);
+const rp = (n) => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
+const hhmm = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const BIG = { open: 'bOpen', prep: 'bPrep', type: 'bType', send: 'bSend', draft: 'bPrep', check: 'bCheck', verify: 'bVerify', watch: 'bWait', wait: 'bWait', rest: 'bRest', brest: 'bRest', server: 'bServer', start: 'bServer' };
+const TICK = { read: 'tRead', delivered: 'tDel', sent: 'tSent' };
+
+const st = { mode: 'blast', ph: { k: 'start', p: -1 }, sent: 0, c2: 0, rw: 0, cd: 0, cdMax: 0, rows: [], okFor: null };
+
+function ring(frac) { $('ring').style.strokeDashoffset = 276.5 * (1 - Math.max(0, Math.min(1, frac))); }
+
+function render() {
+  const { ph } = st;
+  const cdMode = st.cd > 0 && ['watch', 'wait', 'rest', 'brest', 'check', 'server'].includes(ph.k);
+  if (cdMode) {
+    $('big').textContent = st.cd;
+    $('bigl').textContent = T[BIG[ph.k]] || '';
+    ring(st.cdMax ? 1 - st.cd / st.cdMax : 0);
+  } else if (ph.p >= 0) {
+    $('big').innerHTML = `${ph.p}<small>%</small>`;
+    $('bigl').textContent = T[BIG[ph.k]] || '';
+    ring(ph.p / 100);
+  } else {
+    $('big').innerHTML = '<span class="spin big"></span>';
+    $('bigl').textContent = T[BIG[ph.k]] || '';
+    ring(0);
+  }
+  // Baris status: sukses pesan saat ini ditonjolkan selama jeda.
+  const ok = ph.k === 'watch' && st.okFor && st.okFor.id === ph.id ? st.okFor : null;
+  let html;
+  if (ok) {
+    html = `<span class="okc">✔ ${fmt('ok', { p: ok.ph })} · ${esc(T[TICK[ok.tk]] || '')}</span>`;
+    if (st.cd > 0) html += `<br><span class="gold">⏳ ${fmt('next', { s: st.cd })}</span>`;
+  } else {
+    const spin = ['wait', 'rest', 'brest'].includes(ph.k) ? '<span class="gold">⏳ </span>' : '<span class="spin"></span>';
+    html = `${spin}<span>${fmt(ph.k, { p: ph.ph, n: ph.n })}<span class="dots"></span></span>`;
+  }
+  $('phase').innerHTML = html;
+  $('sent').textContent = st.sent;
+  $('c2').textContent = st.sent ? Math.round((st.c2 / st.sent) * 100) + '%' : '–';
+  $('rw').textContent = rp(st.rw);
+}
+
+function renderFeed(flashId) {
+  const f = $('feed');
+  if (!st.rows.length) { f.innerHTML = `<div class="empty" style="border:0;background:none;justify-content:center">${esc(T.empty)}</div>`; return; }
+  f.innerHTML = st.rows.map((r) => {
+    const good = TICK[r.tk];
+    const cls = good ? '' : r.tk === 'pending' ? 'wait' : 'bad';
+    let left;
+    if (good) left = `${fmt('okShort', { p: r.ph })} · <span class="${r.tk === 'sent' ? 'mut' : 'okc'}">${esc(T[TICK[r.tk]])}</span>`;
+    else if (r.tk === 'pending') left = `${fmt('send', { p: r.ph })} · <span class="gold">${esc(T.tPend)}</span>`;
+    else left = `<span class="badc">✕</span> ${fmt(r.tk === 'invalid' ? 'fInvalid' : r.tk === 'unconfirmed' ? 'fUnconf' : 'fFailed', { p: r.ph })}`;
+    const right = `${r.t}${r.rw > 0 ? `<br><span class="gold">+${rp(r.rw)}</span>` : ''}`;
+    return `<div class="${cls} ${r.id === flashId ? 'slide flash' : ''}"><span>${left}</span><em>${right}</em></div>`;
+  }).join('');
+}
+
+function applyText() {
+  $('kSent').textContent = T.sent; $('kC2').textContent = T.c2; $('kRw').textContent = T.rw;
+  $('lockTxt').textContent = st.mode === 'verify' ? T.lockV : T.lock;
+}
+
+window.cover = {
+  init(o) {
+    T = L[o.lang] || L.id;
+    document.documentElement.dir = o.lang === 'ur' ? 'rtl' : 'ltr';
+    document.documentElement.style.setProperty('--top', (o.top || 24) + 'px');
+    document.documentElement.style.setProperty('--bottom', (o.bottom || 0) + 'px');
+    st.mode = o.mode || 'blast';
+    document.querySelector('.app').classList.toggle('verify', st.mode === 'verify');
+    st.ph = { k: st.mode === 'verify' ? 'verify' : 'start', p: -1, ph: o.phone || '' };
+    st.rows = []; st.okFor = null; st.cd = 0; st.cdMax = 0;
+    disarm(); $('stop').disabled = false;
+    applyText(); render(); renderFeed();
+  },
+  phase(o) { st.ph = { k: o.k, p: o.p ?? -1, ph: o.ph || '', n: o.n || '', id: o.id ?? null }; render(); },
+  stats(o) {
+    st.sent = o.sent; st.c2 = o.c2; st.rw = o.rw;
+    if (o.cd > st.cd || (st.cd === 0 && o.cd > 0)) st.cdMax = o.cd;
+    st.cd = o.cd; if (!o.cd) st.cdMax = 0;
+    render();
+  },
+  row(o) {
+    const i = st.rows.findIndex((r) => r.id === o.id);
+    const prev = i >= 0 ? st.rows.splice(i, 1)[0] : null;
+    const r = { id: o.id, ph: o.ph, tk: o.tk, rw: (prev?.rw || 0) + (o.rw || 0), t: hhmm() };
+    st.rows.unshift(r); st.rows.length = Math.min(st.rows.length, 12);
+    if (TICK[o.tk]) st.okFor = r;
+    renderFeed(!prev || prev.tk !== r.tk ? r.id : null); render();
+  },
+};
+
+// STOP: tekan dua kali (agar tidak terhenti karena tersentuh tidak sengaja).
+let armT = 0;
+function disarm() { clearTimeout(armT); armT = 0; $('stop').classList.remove('arm'); $('stopTxt').textContent = 'STOP'; }
+$('stop').addEventListener('click', () => {
+  if (!armT) {
+    $('stop').classList.add('arm'); $('stopTxt').textContent = T.stopAgain;
+    armT = setTimeout(disarm, 3000);
+    return;
+  }
+  disarm();
+  $('stop').disabled = true; $('stopTxt').textContent = T.stopping;
+  try { window.AproCover.stop(); } catch (e) { /* pratinjau di browser */ }
+});
+applyText(); render(); renderFeed();
+</script>
+</body>
+</html>

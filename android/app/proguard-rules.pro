@@ -12,3 +12,8 @@
 
 # WorkManager membuat Worker lewat refleksi (cek update berkala).
 -keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+
+# Jembatan penutup layar blast (window.AproCover.stop()).
+-keepclassmembers class com.mnwspro.manual.BlastCover$Bridge {
+    @android.webkit.JavascriptInterface <methods>;
+}
