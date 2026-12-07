@@ -1474,3 +1474,15 @@ test('hapus nomor pantau yang sudah punya riwayat tugas: tersembunyi, riwayat te
   await pool.query(`insert into seed_numbers (label, phone, status) values ('Lagi', $1, 'connected')`, [phone]);
   assert.equal((await call('DELETE', `/api/admin/seeds/${seed.id}`, null, T)).status, 404);
 });
+
+test('menu Nomor Pantau: admin biasa boleh mengelola nomor & melihat kecurangan; pengaturan & tindak lanjut khusus super admin', { skip }, async () => {
+  const adm = (await call('POST', '/api/auth/login', { username: 'adm1', password: 'rahasia1' })).body.token;
+  const r = await call('GET', '/api/admin/seeds', null, adm);
+  assert.equal(r.status, 200);
+  assert.deepEqual(Object.keys(r.body.settings), ['seed_rate']);
+  assert.equal((await call('GET', '/api/admin/fraud', null, adm)).status, 200);
+  assert.equal((await call('POST', '/api/admin/fraud/user/1/resolve', { release: true }, adm)).status, 403);
+  assert.equal((await call('GET', '/api/admin/devices', null, adm)).status, 403);
+  const id = r.body.items[0]?.id;
+  if (id) assert.equal((await call('PATCH', `/api/admin/seeds/${id}`, { label: 'Ubah admin' }, adm)).status, 200);
+});

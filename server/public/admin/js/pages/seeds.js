@@ -1,6 +1,6 @@
 // Nomor pantau (super admin): nomor WhatsApp milik admin yang ditautkan langsung ke server (QR / kode pairing).
 // Sesekali blaster mendapat tugas ke nomor ini; server mencocokkan laporan blaster dengan pesan yang benar-benar masuk.
-import { $, $$, ago, api, badge, confirmBox, esc, icon, modal, modalHead, num, pageHead, panel, table, time, toast } from '../lib.js';
+import { $, $$, ago, api, isSuper, badge, confirmBox, esc, icon, modal, modalHead, num, pageHead, panel, table, time, toast } from '../lib.js';
 
 const KIND = {
   missing: 'Pesan tidak masuk',
@@ -125,10 +125,14 @@ async function receiptsDialog(x) {
 
 export default async function seeds(el, { embedded = false } = {}) {
   const intro = 'Nomor WhatsApp milik admin yang ditautkan langsung ke server. Sesekali blaster mendapat tugas ke nomor ini; server memeriksa otomatis apakah pesannya benar-benar masuk.';
-  el.innerHTML = (embedded ? `<p class="hint" style="margin:0 0 14px">${intro}</p>` : pageHead('Nomor pantau', intro))
-    + '<div id="sWarn"></div><div id="sSeeds"></div><div class="grid-2"><div id="sSet"></div><div id="sHow"></div></div><div id="sFraud"></div><div id="sDev"></div>';
+  // Menu "Nomor Pantau" (admin & super admin): daftar nomor. Tab Pengaturan > Nomor pantau (super admin): pengaturan,
+  // cara kerja, kecurangan, perangkat.
+  el.innerHTML = embedded
+    ? `<p class="hint" style="margin:0 0 14px">${intro} Daftar & penautan nomor ada di menu <a href="#/seeds">Nomor Pantau</a>.</p>`
+      + '<div class="grid-2"><div id="sSet"></div><div id="sHow"></div></div><div id="sDev"></div>'
+    : pageHead('Nomor Pantau', intro) + '<div id="sWarn"></div><div id="sSeeds"></div><div id="sFraud"></div>';
 
-  $('#sHow').innerHTML = panel({
+  if (embedded) $('#sHow').innerHTML = panel({
     title: 'Cara kerja',
     body: `<ul class="steps">
       <li>Rata-rata 1 dari setiap <b>N</b> tugas diganti ke salah satu nomor pantau yang sedang tersambung (dipilih acak). Nama kampanye, teks &amp; gambar sama dengan kampanye yang berjalan, jadi blaster tidak bisa membedakan.</li>
@@ -141,10 +145,13 @@ export default async function seeds(el, { embedded = false } = {}) {
 
   async function load() {
     const r = await api('GET', '/admin/seeds');
-    renderWarn(r.items, r.settings);
-    renderSeeds(r.items);
+    if (!embedded) {
+      renderWarn(r.items, r.settings);
+      renderSeeds(r.items);
+      loadFraud();
+      return;
+    }
     if (!$('#seedForm')) renderSettings(r.settings);
-    loadFraud();
     loadDevices();
   }
 
@@ -270,7 +277,7 @@ export default async function seeds(el, { embedded = false } = {}) {
       <td><small>${esc(f.detail || '')}</small></td>
       <td>${time(f.created_at)}</td>
       <td>${f.resolved_at ? `<small class="muted">Selesai ${time(f.resolved_at)}${f.resolved_by_name ? ` · ${esc(f.resolved_by_name)}` : ''}</small>`
-        : `<button class="ghost sm" data-resolve="${f.user_id}" data-name="${esc(f.username)}">Tindak lanjut</button>`}</td></tr>`);
+        : isSuper() ? `<button class="ghost sm" data-resolve="${f.user_id}" data-name="${esc(f.username)}">Tindak lanjut</button>` : ''}</td></tr>`);
     $('#sFraud').innerHTML = panel({
       title: 'Tertangkap curang', desc: 'Dari pemeriksaan nomor pantau dan deteksi pola.',
       actions: `<label class="check"><input type="checkbox" id="fAll" ${showAll ? 'checked' : ''}> Tampilkan yang sudah selesai</label>`,

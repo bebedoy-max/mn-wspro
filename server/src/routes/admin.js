@@ -689,17 +689,18 @@ const pickSeedSettings = (s) => ({
   seed_fail_threshold: s.seed_fail_threshold, pattern_check: s.pattern_check, reward_hold_hours: s.reward_hold_hours,
   seed_trust_after: s.seed_trust_after, seed_trust_days: s.seed_trust_days, fraud_revert: s.fraud_revert, fraud_revert_days: s.fraud_revert_days,
 });
-adminRouter.get('/seeds', requireSuperAdmin, wrap(async (_req, res) => {
-  res.json({ items: await listSeeds(), settings: pickSeedSettings(await getSettings()) });
+adminRouter.get('/seeds', wrap(async (req, res) => {
+  const s = await getSettings();
+  res.json({ items: await listSeeds(), settings: req.user.role === 'superadmin' ? pickSeedSettings(s) : { seed_rate: s.seed_rate } });
 }));
 /** Tambah nomor pantau lalu langsung mulai menautkan (QR, atau kode pairing bila `phone` diisi). */
-adminRouter.post('/seeds', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.post('/seeds', wrap(async (req, res) => {
   const phone = pairPhone(req.body?.phone);
   const id = await createSeed(req.body ?? {});
   await startPairing(id, { phone });
   res.status(201).json({ id });
 }));
-adminRouter.post('/seeds/:id/pair', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.post('/seeds/:id/pair', wrap(async (req, res) => {
   const id = idParam(req);
   const phone = pairPhone(req.body?.phone);
   await seedStatus(id);
@@ -707,24 +708,24 @@ adminRouter.post('/seeds/:id/pair', requireSuperAdmin, wrap(async (req, res) => 
   res.json({ ok: true });
 }));
 /** Dipanggil berkala oleh dialog tautkan: status + QR / kode pairing terbaru. */
-adminRouter.get('/seeds/:id/pair', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.get('/seeds/:id/pair', wrap(async (req, res) => {
   const id = idParam(req);
   res.json({ ...(await seedStatus(id)), ...(await pairingInfo(id)) });
 }));
-adminRouter.get('/seeds/:id/receipts', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.get('/seeds/:id/receipts', wrap(async (req, res) => {
   res.json({ items: await listReceipts(idParam(req)) });
 }));
-adminRouter.patch('/seeds/:id', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.patch('/seeds/:id', wrap(async (req, res) => {
   await updateSeed(idParam(req), req.body ?? {});
   res.json({ ok: true });
 }));
-adminRouter.post('/seeds/:id/unlink', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.post('/seeds/:id/unlink', wrap(async (req, res) => {
   const id = idParam(req);
   await seedStatus(id);
   await unlinkSeed(id);
   res.json({ ok: true });
 }));
-adminRouter.delete('/seeds/:id', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.delete('/seeds/:id', wrap(async (req, res) => {
   const id = idParam(req);
   await seedStatus(id);
   await unlinkSeed(id);
@@ -734,7 +735,7 @@ adminRouter.delete('/seeds/:id', requireSuperAdmin, wrap(async (req, res) => {
 adminRouter.get('/devices', requireSuperAdmin, wrap(async (_req, res) => {
   res.json(await deviceSummary());
 }));
-adminRouter.get('/fraud', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.get('/fraud', wrap(async (req, res) => {
   res.json({ items: await listFraud({ open: req.query.all !== '1', userId: req.query.user ? Number(req.query.user) : null }) });
 }));
 /** Manual: kembalikan nomor kampanye blaster ke antrean & tarik reward pesannya (N hari terakhir). */
