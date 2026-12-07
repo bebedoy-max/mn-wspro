@@ -18,6 +18,25 @@ async function baileys() {
   return lib;
 }
 
+/**
+ * Versi WhatsApp Web terbaru (dibaca dari web.whatsapp.com, disimpan 6 jam). Versi bawaan Baileys cepat usang
+ * dan ditolak WhatsApp dengan kode 405.
+ */
+let waVersion = null;
+let waVersionAt = 0;
+async function latestVersion(B) {
+  if (waVersion && Date.now() - waVersionAt < 6 * 3600_000) return waVersion;
+  try {
+    const r = await B.fetchLatestWaWebVersion({ signal: AbortSignal.timeout(10_000) });
+    if (r?.version?.length === 3 && r.isLatest !== false) { waVersion = r.version; waVersionAt = Date.now(); return waVersion; }
+  } catch { /* coba sumber berikutnya */ }
+  try {
+    const r = await B.fetchLatestBaileysVersion();
+    if (r?.version?.length === 3) { waVersion = r.version; waVersionAt = Date.now() - 5 * 3600_000; return waVersion; }
+  } catch { /* pakai bawaan */ }
+  return undefined;
+}
+
 /** Logger sunyi (Baileys sangat cerewet); galat penting tetap ke konsol. */
 const logger = {
   level: 'silent',
@@ -157,7 +176,9 @@ async function connect(id, { pairPhone = null } = {}) {
   const B = await baileys();
   const makeWASocket = B.default || B.makeWASocket;
   const { state, saveCreds } = await dbAuthState(id, B);
+  const version = await latestVersion(B);
   const sock = makeWASocket({
+    ...(version ? { version } : {}),
     auth: { creds: state.creds, keys: B.makeCacheableSignalKeyStore(state.keys, logger) },
     logger,
     browser: B.Browsers.ubuntu('Chrome'),
@@ -220,6 +241,7 @@ async function connect(id, { pairPhone = null } = {}) {
         await setStatus(id, 'banned', 'Nomor diblokir / dibatasi WhatsApp', ', offline_since = coalesce(offline_since, now())');
         return;
       }
+      if (code === 405) waVersionAt = 0;
       if (code === R.restartRequired) { connect(id).catch((e) => console.error('[nomor pantau]', e.message)); return; }
       if (!state.creds.registered) {
         // QR / kode pairing kedaluwarsa tanpa ditautkan: berhenti, admin menekan "Tautkan" lagi.

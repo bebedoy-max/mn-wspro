@@ -123,9 +123,9 @@ async function receiptsDialog(x) {
     <div class="modal-body">${table(['Waktu', 'Dari', 'Isi', ''], rows, 'Belum ada pesan masuk')}</div>`, { wide: true });
 }
 
-export default async function seeds(el) {
-  el.innerHTML = pageHead('Nomor pantau',
-    'Nomor WhatsApp milik admin yang ditautkan langsung ke server. Sesekali blaster mendapat tugas ke nomor ini; server memeriksa otomatis apakah pesannya benar-benar masuk.')
+export default async function seeds(el, { embedded = false } = {}) {
+  const intro = 'Nomor WhatsApp milik admin yang ditautkan langsung ke server. Sesekali blaster mendapat tugas ke nomor ini; server memeriksa otomatis apakah pesannya benar-benar masuk.';
+  el.innerHTML = (embedded ? `<p class="hint" style="margin:0 0 14px">${intro}</p>` : pageHead('Nomor pantau', intro))
     + '<div id="sWarn"></div><div id="sSeeds"></div><div class="grid-2"><div id="sSet"></div><div id="sHow"></div></div><div id="sFraud"></div>';
 
   $('#sHow').innerHTML = panel({
@@ -200,7 +200,7 @@ export default async function seeds(el) {
         ${x.phone ? `<button class="ghost sm" data-rec="${x.id}">Pesan</button>` : ''}
         <button class="ghost sm" data-toggle="${x.id}" data-active="${x.active}">${x.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
         ${x.status === 'connected' ? `<button class="ghost sm" data-unlink="${x.id}">Keluarkan</button>` : ''}
-        <button class="ghost sm danger" data-del="${x.id}">Hapus</button>
+        <button class="ghost sm danger" data-seed-del="${x.id}">Hapus</button>
       </td></tr>`);
     $('#sSeeds').innerHTML = panel({
       title: 'Daftar nomor pantau', desc: 'Dipakai bergantian; nomor yang terputus / dibatasi otomatis dilewati.',
@@ -218,9 +218,9 @@ export default async function seeds(el) {
       if (!await confirmBox('Keluarkan perangkat?', 'Server keluar dari WhatsApp nomor ini. Untuk memakainya lagi harus ditautkan ulang.', 'Keluarkan', 'danger')) return;
       try { await api('POST', `/admin/seeds/${b.dataset.unlink}/unlink`); load(); } catch (ex) { toast(ex.message, 'bad'); }
     }));
-    $$('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+    $$('[data-seed-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!await confirmBox('Hapus nomor pantau?', 'Server keluar dari WhatsApp nomor ini dan nomornya dihapus dari daftar. Catatan kecurangan tetap tersimpan.', 'Hapus', 'danger')) return;
-      try { await api('DELETE', `/admin/seeds/${b.dataset.del}`); load(); } catch (ex) { toast(ex.message, 'bad'); }
+      try { await api('DELETE', `/admin/seeds/${b.dataset.seedDel}`); load(); } catch (ex) { toast(ex.message, 'bad'); }
     }));
   }
 

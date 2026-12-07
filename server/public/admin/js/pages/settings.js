@@ -2,17 +2,18 @@
 import {
   $, $$, api, badge, esc, icon, num, pageHead, panel, rp, tabs, time, toast,
 } from '../lib.js';
+import seedsPage from './seeds.js';
 
 const mb = (n) => `${(Number(n || 0) / 1048576).toFixed(1)} MB`;
 
 export default async function settings(el) {
-  const state = { tab: 'send', settings: null, providers: [] };
+  const state = { tab: new URLSearchParams(location.hash.split('?')[1] || '').get('tab') || 'send', settings: null, providers: [] };
   el.innerHTML = pageHead('Pengaturan', 'Khusus super admin. Perubahan langsung berlaku untuk semua blaster.') + '<div id="sTabs"></div><div id="sBody"></div>';
 
   const field = (name, label, attrs = '', hint = '') => `<label>${label}<input name="${name}" ${attrs}>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 
   function renderTabs() {
-    $('#sTabs').innerHTML = tabs([['send', 'Pengiriman'], ['money', 'Reward & Penarikan'], ['usdt', 'USDT & Binance'], ['referral', 'Referral'], ['telegram', 'Telegram'], ['apk', 'Aplikasi (APK)'], ['account', 'Akun & pendaftaran']], state.tab, 'data-stab');
+    $('#sTabs').innerHTML = tabs([['send', 'Pengiriman'], ['money', 'Reward & Penarikan'], ['usdt', 'USDT & Binance'], ['referral', 'Referral'], ['telegram', 'Telegram'], ['apk', 'Aplikasi (APK)'], ['seeds', 'Nomor pantau'], ['account', 'Akun & pendaftaran']], state.tab, 'data-stab');
   }
 
   function render() {
@@ -116,6 +117,10 @@ export default async function settings(el) {
         } catch (ex) { toast(ex.message, 'bad'); }
         btn.disabled = false;
       });
+      return;
+    } else if (state.tab === 'seeds') {
+      $('#sBody').innerHTML = '<div id="seedHost"></div>';
+      seedsPage($('#seedHost'), { embedded: true }).catch((ex) => { $('#seedHost').innerHTML = `<div class="loading error">${esc(ex.message)}</div>`; });
       return;
     } else if (state.tab === 'apk') {
       $('#sBody').innerHTML = `<div class="grid-2"><div id="apkPanel"></div>${panel({ title: 'Cara update blaster',
