@@ -1285,8 +1285,10 @@ test('nomor pantau otomatis: tugas tersamar, pesan masuk dicocokkan, kecurangan 
   await wa.onMessages(seedId, { signalRepository: { lidMapping: { getPNForLID: async () => null } } }, [
     { key: { id: 'M5', remoteJid: '999@lid' }, message: { ephemeralMessage: { message: { extendedTextMessage: { text: t4.message } } } } },
   ]);
+  // Tugas pantau lain (teks sama) sudah lama selesai: tidak ada kembaran di waktu yang sama.
+  await pool.query(`update targets set claimed_at = now() - interval '3 hours' where seed_id is not null and seed_verdict is not null`);
   await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [t4.id]);
-  await pool.query(`update seed_receipts set received_at = now() - interval '39 minutes'`);
+  await pool.query(`update seed_receipts set received_at = now() - interval '39 minutes' where target_id is null`);
   await checkSeeds();
   assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t4.id])).rows[0].seed_verdict, 'ok');
 
@@ -1703,4 +1705,35 @@ test('nomor pantau: pesan masuk dari nomor WA lain (ganti akun WA di HP) tetap d
   await pool.query('update seed_numbers set active = false where id = $1', [sid]);
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2 }, T);
+});
+
+test('nomor pantau: pesan dari nomor akun lain / teks kembar tidak dihitung milik blaster ini', { skip }, async () => {
+  const { checkSeeds } = await import('../src/seeds.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await pool.query(`update seed_numbers set active = false`);
+  await call('PUT', '/api/admin/settings', { seed_rate: 1, seed_window_minutes: 30, seed_trust_after: 0, seed_action: 'hold', seed_fail_threshold: 1, fraud_revert: false }, T);
+  const sid = (await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('X', '6281299900701', 'connected', now() - interval '2 hours', now()) returning id`)).rows[0].id;
+  // Teks tanpa variabel: semua pesan kampanye ini sama persis.
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'TeksSama', message: 'Faz tempo que nao te vemos, sentimos sua falta', targets: '081266660001,A\n081266660002,B' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const jujur = (await call('POST', '/api/auth/register', { username: 'tsjujur', password: 'rahasia1' })).body;
+  const palsu = (await call('POST', '/api/auth/register', { username: 'tspalsu', password: 'rahasia1' })).body;
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700011', verified: true }, jujur.token);
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700012', verified: true }, palsu.token);
+  await pool.query('update users set last_claim_at = null');
+  const tp = (await call('POST', '/api/tasks/claim', null, palsu.token)).body.task; // dievaluasi duluan (id lebih kecil)
+  const tj = (await call('POST', '/api/tasks/claim', null, jujur.token)).body.task;
+  await call('POST', `/api/tasks/${tp.id}/report`, { status: 'delivered' }, palsu.token);
+  await call('POST', `/api/tasks/${tj.id}/report`, { status: 'delivered' }, jujur.token);
+  // Hanya blaster jujur yang benar-benar mengirim (dari nomor terdaftarnya).
+  await pool.query(`insert into seed_receipts (seed_id, sender_phone, body, received_at) values ($1, '6281277700011', $2, now() - interval '39 minutes')`, [sid, tj.message]);
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = any($1)`, [[tp.id, tj.id]]);
+  await checkSeeds();
+  const v = Object.fromEntries((await pool.query('select id, seed_verdict from targets where id = any($1)', [[tp.id, tj.id]])).rows.map((r) => [r.id, r.seed_verdict]));
+  assert.equal(v[tj.id], 'ok');
+  assert.equal(v[tp.id], 'missing');
+  await pool.query('update seed_numbers set active = false where id = $1', [sid]);
+  await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, fraud_revert: true }, T);
 });

@@ -105,7 +105,9 @@ export async function maybeSeedTask(c, userId, s, pick, sendImage, { batch = 1 }
 }
 
 // Pencocokan teks bila WhatsApp menyembunyikan nomor pengirim (LID): 40 huruf/angka pertama sama.
-const TEXT_KEY = (col) => `left(regexp_replace(lower(coalesce(${col}, '')), '[^a-z0-9]', '', 'g'), 40)`;
+const RECEIPT_WINDOW = `r.seed_id = t.seed_id and r.target_id is null
+  and r.received_at between t.claimed_at - interval '2 minutes' and t.claimed_at + make_interval(mins => $1::int)`;
+const TEXT_KEY = (col) => `left(regexp_replace(lower(coalesce(${col}, '')), '[^a-z0-9]', '', 'g'), 500)`;
 
 /**
  * Pemeriksaan berkala tugas pancingan yang sudah lewat batas waktu. Mengembalikan jumlah yang dinilai.
@@ -148,13 +150,21 @@ export async function checkSeeds(s = null) {
       `select t.id, t.status, t.claimed_by, t.claimed_at, t.sender_phone, t.seed_id, sn.phone as seed_phone,
          (${SEED_LIVE_SQL.replace('sn.active and ', '')} and sn.connected_at < now() - interval '1 minute') as live,
          (select r.id from seed_receipts r
-          where r.seed_id = t.seed_id and r.target_id is null
-            and r.received_at between t.claimed_at - interval '2 minutes' and t.claimed_at + make_interval(mins => $1::int)
-            and (r.sender_phone in (t.sender_phone, u.wa_phone, u.wa_business_phone)
-                 -- Teks sama dari nomor mana pun: WhatsApp menyembunyikan nomor (LID), atau blaster mengirim dari akun WA
-                 -- lain di HP-nya (ganti nomor). Pesan tetap benar-benar masuk = bukan laporan karangan.
-                 or (length(${TEXT_KEY('t.message')}) >= 8 and ${TEXT_KEY('r.body')} = ${TEXT_KEY('t.message')}))
-          order by (r.sender_phone in (t.sender_phone, u.wa_phone, u.wa_business_phone)) desc nulls last, r.received_at limit 1) as receipt_id
+          where ${RECEIPT_WINDOW} and r.sender_phone in (t.sender_phone, u.wa_phone, u.wa_business_phone)
+          order by r.received_at limit 1) as receipt_id,
+         -- Teks sama persis dari nomor lain: WhatsApp menyembunyikan nomor (LID), atau blaster mengirim dari akun WA lain
+         -- di HP-nya (ganti nomor). Nomor asal tidak boleh terdaftar di akun lain.
+         (select r.id from seed_receipts r
+          where ${RECEIPT_WINDOW} and length(${TEXT_KEY('t.message')}) >= 8 and ${TEXT_KEY('r.body')} = ${TEXT_KEY('t.message')}
+            and (r.sender_phone is null or not exists (select 1 from users o where o.id <> t.claimed_by
+                   and r.sender_phone in (o.wa_phone, o.wa_business_phone)))
+          order by r.received_at limit 1) as text_receipt_id,
+         -- Tugas pantau blaster lain ke nomor pantau ini dengan teks sama di waktu berdekatan: pesan tanpa nomor jelas
+         -- bisa milik siapa saja, jadi tidak bisa dipakai sebagai bukti untuk / melawan blaster ini.
+         exists (select 1 from targets o where o.seed_id = t.seed_id and o.id <> t.id
+           and o.claimed_by is distinct from t.claimed_by
+           and o.claimed_at between t.claimed_at - make_interval(mins => $1::int) and t.claimed_at + make_interval(mins => $1::int)
+           and ${TEXT_KEY('o.message')} = ${TEXT_KEY('t.message')}) as text_twin
        from targets t join seed_numbers sn on sn.id = t.seed_id left join users u on u.id = t.claimed_by
        where t.seed_id is not null and t.seed_verdict is null and t.status <> 'claimed'
          and t.claimed_at < now() - make_interval(mins => $1::int)
@@ -164,13 +174,21 @@ export async function checkSeeds(s = null) {
     let n = 0;
     const used = new Set();
     for (const t of rows) {
+      // Pesan dari nomor lain dengan teks sama: dipakai hanya bila tidak ada tugas kembar milik blaster lain.
+      // Bila ada kembaran, pesan itu bisa milik siapa saja: tugas ini tidak bisa dinilai (bukan curang, bukan jujur).
+      let ambiguous = false;
+      if (!t.receipt_id && t.text_receipt_id) {
+        if (t.text_twin) ambiguous = true;
+        else t.receipt_id = t.text_receipt_id;
+      }
       // Pesan yang sama terpilih untuk dua tugas di putaran ini: tugas kedua dinilai ulang di putaran berikutnya.
       if (t.receipt_id && used.has(t.receipt_id)) continue;
       const deadline = new Date(t.claimed_at).getTime() + win * 60_000;
       let verdict = null;
       // Lapor dibaca padahal nomor pantau tidak pernah membuka chat. Bila pesannya benar-benar masuk, blaster jujur
       // mengirim (salah baca centang di HP-nya, tanpa untung apa pun): dicatat, bukan curang.
-      if (t.status === 'read') verdict = t.receipt_id ? 'read_mismatch' : 'fake_read';
+      if (ambiguous) verdict = 'unverified';
+      else if (t.status === 'read') verdict = t.receipt_id ? 'read_mismatch' : 'fake_read';
       else if (t.receipt_id) verdict = 'ok';
       else if (!t.live) verdict = null; // tunggu nomor pantau tersambung lagi (pesan antre di WhatsApp)
       else if (t.status === 'invalid') verdict = 'fake_invalid';
