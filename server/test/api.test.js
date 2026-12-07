@@ -1676,3 +1676,31 @@ test('nomor pantau: lapor dibaca tapi pesan benar-benar masuk = bukan curang (re
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, seed_action: 'hold' }, T);
 });
+
+test('nomor pantau: pesan masuk dari nomor WA lain (ganti akun WA di HP) tetap dihitung masuk', { skip }, async () => {
+  const { checkSeeds } = await import('../src/seeds.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await pool.query(`update seed_numbers set active = false`);
+  await call('PUT', '/api/admin/settings', { seed_rate: 1, seed_window_minutes: 30, seed_trust_after: 0, seed_action: 'hold', seed_fail_threshold: 1 }, T);
+  const sid = (await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('G', '6281299900601', 'connected', now() - interval '2 hours', now()) returning id`)).rows[0].id;
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'GantiNomor', message: 'Halo {nama} promo spesial hari ini', targets: '081266770001,Budiman' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const r = (await call('POST', '/api/auth/register', { username: 'gantinomor', password: 'rahasia1' })).body;
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700022', verified: true }, r.token);
+  await pool.query('update users set last_claim_at = null');
+  const t = (await call('POST', '/api/tasks/claim', null, r.token)).body.task;
+  assert.equal(t.phone, '6281299900601');
+  await call('POST', `/api/tasks/${t.id}/report`, { status: 'delivered' }, r.token);
+  // Masuk dari nomor lain (bukan nomor terdaftar), teks sama.
+  await pool.query(`insert into seed_receipts (seed_id, sender_phone, body, received_at) values ($1, '6285700000999', $2, now() - interval '39 minutes')`, [sid, t.message]);
+  await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [t.id]);
+  await checkSeeds();
+  assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t.id])).rows[0].seed_verdict, 'ok');
+  assert.equal((await call('GET', `/api/admin/fraud?user=${r.user.id}`, null, T)).body.items.length, 0);
+  const det = (await call('GET', `/api/admin/users/${r.user.id}`, null, T)).body;
+  assert.equal(det.seed_checks[0].received_from, '6285700000999');
+  await pool.query('update seed_numbers set active = false where id = $1', [sid]);
+  await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2 }, T);
+});

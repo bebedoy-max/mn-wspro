@@ -151,8 +151,10 @@ export async function checkSeeds(s = null) {
           where r.seed_id = t.seed_id and r.target_id is null
             and r.received_at between t.claimed_at - interval '2 minutes' and t.claimed_at + make_interval(mins => $1::int)
             and (r.sender_phone in (t.sender_phone, u.wa_phone, u.wa_business_phone)
-                 or (r.sender_phone is null and length(${TEXT_KEY('t.message')}) >= 8 and ${TEXT_KEY('r.body')} = ${TEXT_KEY('t.message')}))
-          order by (r.sender_phone is not null) desc, r.received_at limit 1) as receipt_id
+                 -- Teks sama dari nomor mana pun: WhatsApp menyembunyikan nomor (LID), atau blaster mengirim dari akun WA
+                 -- lain di HP-nya (ganti nomor). Pesan tetap benar-benar masuk = bukan laporan karangan.
+                 or (length(${TEXT_KEY('t.message')}) >= 8 and ${TEXT_KEY('r.body')} = ${TEXT_KEY('t.message')}))
+          order by (r.sender_phone in (t.sender_phone, u.wa_phone, u.wa_business_phone)) desc nulls last, r.received_at limit 1) as receipt_id
        from targets t join seed_numbers sn on sn.id = t.seed_id left join users u on u.id = t.claimed_by
        where t.seed_id is not null and t.seed_verdict is null and t.status <> 'claimed'
          and t.claimed_at < now() - make_interval(mins => $1::int)

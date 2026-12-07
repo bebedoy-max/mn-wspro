@@ -323,7 +323,7 @@ function analysis(d, s) {
       <h4>Cek nomor pantau</h4>
       ${d.seed_checks?.length ? table(['Waktu', 'Nomor blast', 'Nomor pantau', 'Lapor', 'Pesan masuk?', 'Hasil'], d.seed_checks.map((c) => `<tr><td>${time(c.at)}</td>
         <td class="mono">${esc(c.sender_phone || '-')}</td><td class="mono">${esc(c.seed_phone || '-')}</td><td>${badge(c.status)}</td>
-        <td>${c.received ? badge('delivered', 'Masuk') : c.seed_verdict ? badge('failed', 'Tidak masuk') : '<span class="muted">-</span>'}</td>
+        <td>${c.received ? `${badge('delivered', 'Masuk')}${c.received_from && c.received_from !== c.sender_phone ? `<span class="sub mono">dari +${esc(c.received_from)}</span>` : ''}` : c.seed_verdict ? badge('failed', 'Tidak masuk') : '<span class="muted">-</span>'}</td>
         <td>${c.seed_verdict ? verdictBadge(c.seed_verdict) : badge('sending', 'Menunggu')}</td></tr>`), '') : empty('Belum pernah dikirimi nomor pantau')}
       <h4>Nomor WA yang dipakai blast</h4>
       ${d.senders?.length ? table(['Nomor WA', 'Pesan', 'Centang 2', 'Dibaca', 'Pertama', 'Terakhir'], d.senders.map((x) => `<tr><td class="mono">${esc(x.sender_phone)} ${copyBtn(x.sender_phone, 'Nomor disalin')}</td>

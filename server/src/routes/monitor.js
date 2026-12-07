@@ -264,7 +264,8 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
     from hist where sender_phone is not null and sender_phone <> '' group by sender_phone order by max(at) desc nulls last limit 30`, [id]);
   const { rows: seedChecks } = await pool.query(
     `select t.claimed_at as at, t.sender_phone, sn.phone as seed_phone, t.status, t.seed_verdict,
-       exists (select 1 from seed_receipts r where r.target_id = t.id) as received
+       exists (select 1 from seed_receipts r where r.target_id = t.id) as received,
+       (select r.sender_phone from seed_receipts r where r.target_id = t.id limit 1) as received_from
      from targets t left join seed_numbers sn on sn.id = t.seed_id
      where t.seed_id is not null and t.claimed_by = $1 order by t.claimed_at desc limit 30`, [id]);
   const { rows: frauds } = await pool.query(
