@@ -163,6 +163,30 @@ class WaScreen(private val pkg: String) {
         } != null
     }
 
+    /** Jumlah gelembung chat berisi [message] (pesan lama dengan teks sama di chat yang sama ikut terhitung). */
+    fun countBubbleText(root: AccessibilityNodeInfo, message: String): Int {
+        val want = normText(message).take(40)
+        if (want.length < 6) return 0
+        var n = 0
+        walk(root) { node ->
+            if (node.className?.toString() != "android.widget.EditText" && !node.isEditable) {
+                val t = node.text?.toString()
+                if (t != null && t.length >= 6 && normText(t).startsWith(want)) n++
+            }
+            true
+        }
+        return n
+    }
+
+    /** Kolom ketik masih berisi [message] = pesan belum terkirim (masih draft). */
+    fun entryHolds(root: AccessibilityNodeInfo, message: String): Boolean {
+        val e = findEntry(root) ?: return false
+        if (e.isShowingHintText) return false
+        val t = e.text?.toString() ?: return false
+        val want = normText(message).take(20)
+        return want.length >= 6 && normText(t).startsWith(want)
+    }
+
     fun click(node: AccessibilityNodeInfo): Boolean {
         lastClickAt = android.os.SystemClock.elapsedRealtime()
         var n: AccessibilityNodeInfo? = node

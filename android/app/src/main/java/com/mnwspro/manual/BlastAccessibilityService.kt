@@ -418,10 +418,14 @@ class BlastAccessibilityService : AccessibilityService() {
         var clicked = false
         var picker = false
         var invalidText: String? = null
+        // Gelembung lama dengan teks sama (mis. pesan kampanye yang sama ke nomor ini beberapa hari lalu, sudah
+        // centang biru) tidak boleh dianggap pesan baru: dihitung saat chat terbuka, sebelum Kirim ditekan.
+        var baseline = -1
         val openDeadline = SystemClock.elapsedRealtime() + 25_000
         while (SystemClock.elapsedRealtime() < openDeadline) {
             delay(700)
             val root = waRoot(pkg) ?: continue
+            if (baseline < 0 && screen.findEntry(root) != null) baseline = screen.countBubbleText(root, task.message)
             val send = screen.findSendButton(root)
             if (send == null) {
                 // Tanpa tombol Kirim: mungkin dialog "nomor tidak terdaftar". Teks chat/pesan
@@ -451,7 +455,8 @@ class BlastAccessibilityService : AccessibilityService() {
                 continue
             }
             delay(Random.nextLong(500, 1500)) // jeda kecil seperti manusia
-            if (screen.click(send)) {
+            if (baseline < 0) baseline = screen.countBubbleText(root, task.message)
+            if (screen.click(send) && confirmSent(pkg, screen, task.message, baseline)) {
                 clicked = true
                 currentClicked = true
                 cover.phase("send", task.phone, 100, id = task.id)
@@ -474,7 +479,10 @@ class BlastAccessibilityService : AccessibilityService() {
         }
         if (!clicked) {
             // Tombol Kirim tidak ada: mungkin pesannya sudah terkirim (ditekan blaster / klik tidak terbaca).
-            val already = waRoot(pkg)?.takeIf { screen.hasBubbleText(it, task.message) }?.let { screen.lastOutgoingTick(it) ?: Tick.PENDING }
+            // Hanya bila kolom ketik sudah kosong DAN ada gelembung baru (bukan pesan lama dengan teks sama).
+            val already = waRoot(pkg)?.takeIf {
+                !screen.entryHolds(it, task.message) && screen.countBubbleText(it, task.message) > maxOf(baseline, 0)
+            }?.let { screen.lastOutgoingTick(it) ?: Tick.PENDING }
             if (already != null) {
                 currentClicked = true
                 return finishAlreadySent(task, already)
@@ -624,6 +632,20 @@ class BlastAccessibilityService : AccessibilityService() {
             if (SystemClock.elapsedRealtime() - entrySeen > 1_800) break
         }
         return null
+    }
+
+    /**
+     * Kirim benar-benar terjadi: kolom ketik kosong atau gelembung pesan bertambah (maks 4 dtk). Bila tidak (klik
+     * tidak berpengaruh, mis. tertutup pop up WhatsApp), centang yang terbaca nanti milik pesan lama: jangan dilapor.
+     */
+    private suspend fun confirmSent(pkg: String, screen: WaScreen, message: String, baseline: Int): Boolean {
+        val end = SystemClock.elapsedRealtime() + 4_000
+        while (SystemClock.elapsedRealtime() < end) {
+            delay(400)
+            val root = waRoot(pkg) ?: continue
+            if (!screen.entryHolds(root, message) || screen.countBubbleText(root, message) > maxOf(baseline, 0)) return true
+        }
+        return false
     }
 
     /** Pesan ternyata sudah ada di chat: laporkan centangnya tanpa mengirim lagi. */
@@ -832,6 +854,7 @@ class BlastAccessibilityService : AccessibilityService() {
             delay(300)
         }
         if (entry == null) return SendRes.Failed("Kolom ketik tidak ditemukan")
+        val baseline = waRoot(pkg)?.let { screen.countBubbleText(it, t.message) } ?: 0
         if (entry.isShowingHintText || entry.text.isNullOrBlank()) {
             // Draft hilang: isi ulang pesannya.
             val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t.message) }
@@ -845,14 +868,16 @@ class BlastAccessibilityService : AccessibilityService() {
         while (SystemClock.elapsedRealtime() < deadline) {
             val root = waRoot(pkg)
             val send = root?.let { screen.findSendButton(it) }
-            if (send != null && screen.click(send)) { clicked = true; batchClicked.add(t.id); cover.row(t.id, t.phone, "pending"); break }
+            if (send != null && screen.click(send) && confirmSent(pkg, screen, t.message, baseline)) {
+                clicked = true; batchClicked.add(t.id); cover.row(t.id, t.phone, "pending"); break
+            }
             delay(300)
         }
         if (!clicked) {
             // Mungkin sudah terkirim (pesan sudah ada di chat dan kolom ketik kosong): jangan dianggap gagal.
             val root = waRoot(pkg)
             val left = root?.let { screen.findEntry(it) }
-            if (root != null && (left == null || left.isShowingHintText || left.text.isNullOrBlank()) && screen.hasBubbleText(root, t.message)) {
+            if (root != null && !screen.entryHolds(root, t.message) && screen.countBubbleText(root, t.message) > baseline) {
                 batchClicked.add(t.id)
                 return SendRes.Pending
             }
