@@ -56,6 +56,7 @@ class BlastAccessibilityService : AccessibilityService() {
     /** Penutup layar selama blast & verifikasi: WhatsApp tidak terlihat dan tidak bisa disentuh manual. */
     private lateinit var cover: BlastCover
     private var coverStats: Job? = null
+    private var coverWatch: Job? = null
 
     /** Tugas yang sedang dikerjakan; dilepas ke antrean bila STOP sebelum tombol Kirim ditekan. */
     @Volatile private var currentTaskId: Long? = null
@@ -1087,10 +1088,16 @@ class BlastAccessibilityService : AccessibilityService() {
         return roots.firstOrNull()
     }
 
+    /** Daftar jendela yang tampil (paket & judul), untuk diagnosa. */
+    private fun windowSummary(): String = runCatching {
+        windows.joinToString(" ; ") { w -> "${w.root?.packageName ?: "?"}:${w.title ?: ""}:t${w.type}" + if (w.isActive) "*" else "" }
+    }.getOrDefault("?")
+
     /** Kirim isi semua jendela WhatsApp ke server untuk diagnosa. */
     private suspend fun diag(kind: String, pkg: String, taskId: Long? = null, note: String = "") {
         val screen = WaScreen(pkg)
-        val text = waRoots(pkg).mapIndexed { i, r -> "[w$i] " + screen.dump(r) }.joinToString("\n").ifBlank { "(WhatsApp tidak tampil)" }
+        val text = waRoots(pkg).mapIndexed { i, r -> "[w$i] " + screen.dump(r) }.joinToString("\n")
+            .ifBlank { "(WhatsApp tidak tampil) jendela: " + windowSummary() }
         api.diag(kind, (if (note.isNotBlank()) "$note\n" else "") + text, taskId)
     }
 
@@ -1122,11 +1129,30 @@ class BlastAccessibilityService : AccessibilityService() {
             Engine.state.map { listOf(it.sent, it.delivered, it.reward, it.countdown) }.distinctUntilChanged()
                 .collect { cover.stats(Engine.state.value) }
         }
+        // WhatsApp tidak tampil > 3 dtk (mis. HP menahan dengan dialog izin buka aplikasi): penutup minggir sementara.
+        coverWatch?.cancel()
+        coverWatch = scope.launch {
+            var missing = 0
+            var reported = false
+            while (isActive) {
+                delay(700)
+                val wa = waRoots(prefs.waPackage).isNotEmpty()
+                missing = if (wa) 0 else missing + 1
+                cover.setPassThrough(missing >= 5)
+                if (missing >= 8 && !reported) {
+                    reported = true
+                    api.diag("wa_hidden", "WhatsApp tidak tampil saat ditutup penutup. Jendela: " + windowSummary())
+                }
+                if (wa) reported = false
+            }
+        }
     }
 
     private fun hideCover() {
         coverStats?.cancel()
         coverStats = null
+        coverWatch?.cancel()
+        coverWatch = null
         cover.hide()
     }
 

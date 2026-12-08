@@ -30,6 +30,23 @@ class BlastCover(private val svc: AccessibilityService, private val onStop: () -
     private val pending = ArrayList<String>()
 
     val showing get() = web != null
+    private var lp: WindowManager.LayoutParams? = null
+    private var passThrough = false
+
+    /**
+     * Minggir sementara (tidak terlihat & tidak menahan sentuhan) selama WhatsApp tidak tampil: dialog sistem HP
+     * (mis. "Izinkan membuka WhatsApp?" di Oppo/Realme/Vivo) harus bisa dilihat & ditekan blaster. Begitu
+     * WhatsApp tampil lagi, penutup kembali.
+     */
+    fun setPassThrough(on: Boolean) = main.post {
+        val w = web ?: return@post
+        val p = lp ?: return@post
+        if (passThrough == on) return@post
+        passThrough = on
+        p.flags = if (on) p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        p.alpha = if (on) 0f else 1f
+        runCatching { wm.updateViewLayout(w, p) }
+    }
 
     /** Tampilkan penutup. [mode] "blast" atau "verify"; [phone] nomor yang diverifikasi. */
     fun show(mode: String, lang: String, phone: String = "") = main.post {
@@ -43,6 +60,8 @@ class BlastCover(private val svc: AccessibilityService, private val onStop: () -
     fun hide() = main.post {
         val w = web ?: return@post
         web = null
+        lp = null
+        passThrough = false
         ready = false
         pending.clear()
         runCatching { wm.removeView(w) }
@@ -114,6 +133,8 @@ class BlastCover(private val svc: AccessibilityService, private val onStop: () -
             }
         }
         web = w
+        this.lp = lp
+        passThrough = false
         ready = false
         wm.addView(w, lp)
         w.loadUrl("file:///android_asset/cover/index.html")
