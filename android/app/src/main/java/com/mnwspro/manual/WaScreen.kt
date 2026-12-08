@@ -29,7 +29,18 @@ class WaScreen(private val pkg: String) {
     /** Kolom ketik pesan di layar chat (tanda chat sudah terbuka). */
     fun findEntry(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         byId(root, "entry").firstOrNull { it.isVisibleToUser }?.let { return it }
-        return findFirst(root) { n -> n.className?.toString() == "android.widget.EditText" && n.isVisibleToUser }
+        // Cadangan: kolom ketik lain, tapi bukan kolom cari di daftar chat (mis. "Tanya Meta AI atau cari"),
+        // yang tampil sesaat sebelum chat terbuka dan membuat chat dikira sudah terbuka.
+        return findFirst(root) { n ->
+            n.className?.toString() == "android.widget.EditText" && n.isVisibleToUser && !isSearchField(n)
+        }
+    }
+
+    private fun isSearchField(n: AccessibilityNodeInfo): Boolean {
+        if (n.viewIdResourceName?.lowercase()?.contains("search") == true) return true
+        val label = listOfNotNull(n.hintText?.toString(), n.contentDescription?.toString(), n.text?.toString())
+            .joinToString(" ").lowercase()
+        return SEARCH_WORDS.any { label.contains(it) }
     }
 
     /** Layar pilih penerima "Send to..." (muncul bila WhatsApp mengabaikan nomor tujuan). */
@@ -208,6 +219,7 @@ class WaScreen(private val pkg: String) {
             "połączenie", "звонок", "видеозвонок", "аудиозвонок", "دعوة", "مكالمة", "اتصال", "تماس",
             "通话", "通話", "कॉल", "کال", "โทร", "gọi", "tawag",
         )
+        private val SEARCH_WORDS = listOf("search", "cari", "meta ai", "buscar", "pesquisar", "rechercher", "suchen", "搜索", "खोज", "تلاش")
         private val SEND_WORDS = setOf("send", "kirim", "enviar", "envoyer", "senden", "भेजें")
         private val OK_WORDS = setOf("ok", "oke", "baik", "aceptar")
         private val SELF_ISSUE_WORDS = listOf(

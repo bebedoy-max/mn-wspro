@@ -730,11 +730,12 @@ class BlastAccessibilityService : AccessibilityService() {
             when (res) {
                 is SendRes.Tick -> { batchDone(t); reportTick(t, res.tick); streaks.unconfirmed = 0; streaks.failed = 0 }
                 SendRes.Pending -> pending.add(t)
-                SendRes.Failed -> {
-                    batchDone(t); report(t, "failed", "Tombol kirim tidak ditemukan"); Engine.update { it.copy(failed = it.failed + 1) }
+                is SendRes.Failed -> {
+                    batchDone(t); report(t, "failed", res.reason); Engine.update { it.copy(failed = it.failed + 1) }
+                    Engine.status("[Batch] ${t.phone}: gagal (${res.reason})")
                     if (++streaks.failed >= MAX_FAILED_STREAK) {
                         releaseRest()
-                        Engine.notice("Blast berhenti: ${streaks.failed} pesan beruntun gagal dikirim. Periksa WhatsApp kamu (mungkin dibatasi atau logout).")
+                        Engine.notice("Blast berhenti: ${streaks.failed} pesan beruntun gagal dikirim (${res.reason}). Coba START lagi; bila terulang, buka WhatsApp untuk memeriksanya.")
                         return false
                     }
                 }
@@ -797,34 +798,63 @@ class BlastAccessibilityService : AccessibilityService() {
     private sealed class SendRes {
         data class Tick(val tick: com.mnwspro.manual.Tick) : SendRes()
         object Pending : SendRes()
-        object Failed : SendRes()
+        data class Failed(val reason: String) : SendRes()
         object Blocked : SendRes()
     }
 
-    /** Buka lagi chat draft, pastikan pesan terisi, tekan Kirim, baca centang 2-3 dtk. */
+    /** Buka lagi chat draft, pastikan pesan terisi, tekan Kirim, baca centang 2-3 dtk. Gagal dicoba sekali lagi. */
     private suspend fun sendDraft(pkg: String, screen: WaScreen, t: Task): SendRes {
-        try { openChatTo(pkg, t.phone, null) } catch (e: ActivityNotFoundException) { return SendRes.Failed }
+        val first = sendDraftOnce(pkg, screen, t)
+        if (first !is SendRes.Failed) return first
+        Engine.status("[Batch] ${t.phone}: ${first.reason}, dicoba sekali lagi")
+        delay(Random.nextLong(1_500, 2_500))
+        return sendDraftOnce(pkg, screen, t)
+    }
+
+    private suspend fun sendDraftOnce(pkg: String, screen: WaScreen, t: Task): SendRes {
+        try { openChatTo(pkg, t.phone, null) } catch (e: ActivityNotFoundException) { return SendRes.Failed("WhatsApp tidak terpasang") }
         when (val r = waitChatOpen(pkg, screen)) {
             "ok" -> {}
-            null -> return SendRes.Failed
-            else -> return if (r.startsWith(BLOCKED_PREFIX) || r.startsWith(SELF_PREFIX)) SendRes.Blocked else SendRes.Failed
+            null -> return SendRes.Failed("Chat tidak terbuka")
+            else -> return if (r.startsWith(BLOCKED_PREFIX) || r.startsWith(SELF_PREFIX)) SendRes.Blocked else SendRes.Failed(r.take(80))
         }
-        // Draft biasanya sudah ada di kolom ketik; bila hilang, isi ulang pesannya.
-        val entry = waRoot(pkg)?.let { screen.findEntry(it) } ?: return SendRes.Failed
+        // Draft dimuat WhatsApp sesaat setelah chat terbuka: tunggu sebentar sebelum dianggap hilang.
+        var entry: AccessibilityNodeInfo? = null
+        val draftWait = SystemClock.elapsedRealtime() + 2_500
+        while (SystemClock.elapsedRealtime() < draftWait) {
+            entry = waRoot(pkg)?.let { screen.findEntry(it) }
+            if (entry != null && !entry.isShowingHintText && !entry.text.isNullOrBlank()) break
+            delay(300)
+        }
+        if (entry == null) return SendRes.Failed("Kolom ketik tidak ditemukan")
         if (entry.isShowingHintText || entry.text.isNullOrBlank()) {
+            // Draft hilang: isi ulang pesannya.
             val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t.message) }
-            entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-            delay(400)
+            if (!entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+                waRoot(pkg)?.let { screen.findEntry(it) }?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            }
+            delay(600)
         }
         var clicked = false
-        val deadline = SystemClock.elapsedRealtime() + 5_000
+        val deadline = SystemClock.elapsedRealtime() + 10_000
         while (SystemClock.elapsedRealtime() < deadline) {
             val root = waRoot(pkg)
             val send = root?.let { screen.findSendButton(it) }
             if (send != null && screen.click(send)) { clicked = true; batchClicked.add(t.id); cover.row(t.id, t.phone, "pending"); break }
             delay(300)
         }
-        if (!clicked) return SendRes.Failed
+        if (!clicked) {
+            // Mungkin sudah terkirim (pesan sudah ada di chat dan kolom ketik kosong): jangan dianggap gagal.
+            val root = waRoot(pkg)
+            val left = root?.let { screen.findEntry(it) }
+            if (root != null && (left == null || left.isShowingHintText || left.text.isNullOrBlank()) && screen.hasBubbleText(root, t.message)) {
+                batchClicked.add(t.id)
+                return SendRes.Pending
+            }
+            // Jangan tinggalkan draft siap kirim di WhatsApp blaster (nomor ini kembali ke antrean).
+            left?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "") })
+            return SendRes.Failed("Tombol kirim tidak ditemukan")
+        }
         val tick = readTick(pkg, screen, Random.nextLong(2_000, 3_001))
         return if (tick != null && tick.rank >= Tick.SENT.rank) SendRes.Tick(tick) else SendRes.Pending
     }
