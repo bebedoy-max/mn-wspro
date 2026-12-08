@@ -125,6 +125,26 @@ class WaScreen(private val pkg: String) {
         return found
     }
 
+    /**
+     * Pop up informasi WhatsApp di atas chat (mis. "Pesan sementara dinyalakan di chat ini", info akun bisnis):
+     * tekan tombol tanda mengerti ("Oke" / "OK" / "Mengerti"). Hanya pop up yang dikenal, agar tidak menekan
+     * tombol lain sembarangan. Mengembalikan true bila ada yang ditekan.
+     */
+    fun dismissInfoPopup(root: AccessibilityNodeInfo): Boolean {
+        val isInfo = findFirst(root) { n ->
+            val t = n.text?.toString()?.lowercase() ?: return@findFirst false
+            t.length <= 200 && INFO_POPUP_WORDS.any { t.contains(it) }
+        } != null
+        if (!isInfo) return false
+        // Di jendela chat sendiri, kata "Oke" bisa berupa isi pesan: hanya tombol sungguhan yang ditekan.
+        val inChat = findEntry(root) != null
+        val ack = findFirst(root) { n ->
+            val t = (n.text ?: n.contentDescription)?.toString()?.trim()?.lowercase() ?: return@findFirst false
+            t in ACK_WORDS && n.isVisibleToUser && (!inChat || n.className?.toString()?.contains("Button") == true)
+        } ?: return false
+        return click(ack)
+    }
+
     fun dismissDialog(root: AccessibilityNodeInfo) {
         val ok = root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull()
             ?: findFirst(root) { n ->
@@ -262,6 +282,13 @@ class WaScreen(private val pkg: String) {
         private val SEARCH_WORDS = listOf("search", "cari", "meta ai", "buscar", "pesquisar", "rechercher", "suchen", "搜索", "खोज", "تلاش")
         private val SEND_WORDS = setOf("send", "kirim", "enviar", "envoyer", "senden", "भेजें")
         private val OK_WORDS = setOf("ok", "oke", "baik", "aceptar")
+        private val ACK_WORDS = setOf("ok", "oke", "okay", "mengerti", "saya mengerti", "got it", "understood", "entendido", "entendi", "compris", "知道了", "好", "ठीक है", "ٹھیک ہے")
+        private val INFO_POPUP_WORDS = listOf(
+            "pesan sementara", "disappearing messages", "mensajes temporales", "mensagens temporárias", "messages éphémères",
+            "消失的消息", "限时消息", "गायब होने वाले मैसेज", "غائب ہونے والے پیغامات",
+            "this business", "bisnis ini", "akun bisnis", "business account", "official business",
+            "dikelola oleh", "managed by", "uses a secure service", "menggunakan layanan aman",
+        )
         private val SELF_ISSUE_WORDS = listOf(
             "nomor telepon anda", "your phone number", "aplikasi whatsapp business", "with whatsapp business",
             "whatsapp business app", "tu número de teléfono", "seu número de telefone",

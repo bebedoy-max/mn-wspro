@@ -425,6 +425,7 @@ class BlastAccessibilityService : AccessibilityService() {
         val openDeadline = SystemClock.elapsedRealtime() + 25_000
         while (SystemClock.elapsedRealtime() < openDeadline) {
             delay(700)
+            if (dismissPopups(pkg, screen)) { delay(500); continue }
             val root = waRoot(pkg) ?: continue
             if (baseline < 0 && screen.findEntry(root) != null) baseline = screen.countBubbleText(root, task.message)
             val send = screen.findSendButton(root)
@@ -867,6 +868,7 @@ class BlastAccessibilityService : AccessibilityService() {
         var clicked = false
         val deadline = SystemClock.elapsedRealtime() + 10_000
         while (SystemClock.elapsedRealtime() < deadline) {
+            if (dismissPopups(pkg, screen)) { delay(500); continue }
             val root = waRoot(pkg)
             val send = root?.let { screen.findSendButton(it) }
             if (send != null && screen.click(send) && confirmSent(pkg, screen, t.message, baseline)) {
@@ -960,6 +962,7 @@ class BlastAccessibilityService : AccessibilityService() {
         val deadline = SystemClock.elapsedRealtime() + 25_000
         while (SystemClock.elapsedRealtime() < deadline) {
             delay(700)
+            dismissPopups(pkg, screen)
             val root = waRoot(pkg) ?: continue
             if (screen.findEntry(root) == null) {
                 screen.findSelfIssueText(root)?.let { screen.dismissDialog(root); return SELF_PREFIX + it }
@@ -1061,6 +1064,21 @@ class BlastAccessibilityService : AccessibilityService() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         }
         startActivity(intent)
+    }
+
+    /** Tutup pop up informasi WhatsApp di atas chat (semua jendela WhatsApp). True bila ada yang ditutup. */
+    private var popupDismissed = 0L
+
+    private fun dismissPopups(pkg: String, screen: WaScreen): Boolean {
+        // Maks sekali per 3 dtk: bila tombolnya ternyata tidak menutup apa pun, siklus kirim tetap berjalan.
+        if (SystemClock.elapsedRealtime() - popupDismissed < 3_000) return false
+        var any = false
+        for (r in waRoots(pkg)) if (screen.dismissInfoPopup(r)) any = true
+        if (any) {
+            popupDismissed = SystemClock.elapsedRealtime()
+            Engine.status("Pop up WhatsApp ditutup otomatis", log = false)
+        }
+        return any
     }
 
     /** Semua jendela WhatsApp yang tampil (jendela aktif dulu): chat + pop up / dialog di atasnya. */
