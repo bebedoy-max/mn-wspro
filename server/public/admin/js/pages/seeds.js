@@ -192,7 +192,8 @@ export default async function seeds(el, { embedded = false } = {}) {
     if (!items.length) msgs.push('Belum ada nomor pantau. Tambahkan minimal 2-3 nomor.');
     else if (!live) msgs.push('Tidak ada nomor pantau yang tersambung: pemeriksaan otomatis sedang tidak berjalan.');
     else if (live < 2) msgs.push('Hanya 1 nomor pantau tersambung. Tambah nomor agar tetap berjalan bila satu nomor terputus / dibatasi.');
-    if (!s.seed_rate) msgs.push('Frekuensi pancingan = 0 (mati).');
+    if (!s.seed_enabled) msgs.push('Nomor pantau dinonaktifkan: blaster tidak dikirimi tugas pantau.');
+    else if (!s.seed_rate) msgs.push('Frekuensi pancingan = 0 (mati).');
     $('#sWarn').innerHTML = msgs.map((m) => `<div class="alert warn">${icon('alert')}<span>${esc(m)}</span></div>`).join('');
   }
 
@@ -200,6 +201,8 @@ export default async function seeds(el, { embedded = false } = {}) {
     $('#sSet').innerHTML = panel({
       title: 'Pengaturan', desc: 'Berlaku untuk semua blaster.',
       body: `<form id="seedForm" class="form-col">
+        <label class="check"><input type="checkbox" name="seed_enabled" ${s.seed_enabled ? 'checked' : ''}> <b>Aktifkan nomor pantau</b></label>
+        <small class="hint" style="margin-top:-6px">Matikan bila sistem sudah dirasa aman: blaster tidak dikirimi tugas ke nomor pantau lagi. Tugas pantau yang sudah terkirim tetap dinilai. Tugas pantau tidak mendapat reward.</small>
         <div class="form-2">
           <label>Frekuensi: 1 tiap N tugas<input name="seed_rate" type="number" min="0" max="1000" value="${s.seed_rate}"><small class="hint">0 = mati. Acak, tapi pasti dikirimi paling lambat tiap N tugas (selama ada nomor pantau yang belum dikirimi akun itu dalam 24 jam). Tugas pantau yang 2x berturut-turut dilepas / gagal = tercatat "Menghindari nomor pantau".</small></label>
           <label>Batas waktu pesan masuk (menit)<input name="seed_window_minutes" type="number" min="5" max="240" value="${s.seed_window_minutes}"><small class="hint">Disarankan 30. Terlalu pendek: pesan yang tertunda (sinyal / pending) dianggap tidak masuk.</small></label>
@@ -225,6 +228,7 @@ export default async function seeds(el, { embedded = false } = {}) {
       const body = Object.fromEntries(['seed_rate', 'seed_window_minutes', 'seed_fail_threshold', 'reward_hold_hours', 'seed_trust_after', 'seed_trust_days', 'fraud_revert_days'].map((k) => [k, Number(f[k].value)]));
       body.seed_action = f.seed_action.value;
       body.pattern_check = f.pattern_check.checked;
+      body.seed_enabled = f.seed_enabled.checked;
       body.fraud_revert = f.fraud_revert.checked;
       $('[data-err]', f).textContent = '';
       try { await api('PUT', '/admin/settings', body); toast('Pengaturan disimpan'); } catch (ex) { $('[data-err]', f).textContent = ex.message; }

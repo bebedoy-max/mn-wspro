@@ -685,13 +685,13 @@ function pairPhone(raw) {
   return p;
 }
 const pickSeedSettings = (s) => ({
-  seed_rate: s.seed_rate, seed_window_minutes: s.seed_window_minutes, seed_action: s.seed_action,
+  seed_enabled: s.seed_enabled, seed_rate: s.seed_rate, seed_window_minutes: s.seed_window_minutes, seed_action: s.seed_action,
   seed_fail_threshold: s.seed_fail_threshold, pattern_check: s.pattern_check, reward_hold_hours: s.reward_hold_hours,
   seed_trust_after: s.seed_trust_after, seed_trust_days: s.seed_trust_days, fraud_revert: s.fraud_revert, fraud_revert_days: s.fraud_revert_days,
 });
 adminRouter.get('/seeds', wrap(async (req, res) => {
   const s = await getSettings();
-  res.json({ items: await listSeeds(), settings: req.user.role === 'superadmin' ? pickSeedSettings(s) : { seed_rate: s.seed_rate } });
+  res.json({ items: await listSeeds(), settings: req.user.role === 'superadmin' ? pickSeedSettings(s) : { seed_enabled: s.seed_enabled, seed_rate: s.seed_rate } });
 }));
 /** Tambah nomor pantau lalu langsung mulai menautkan (QR, atau kode pairing bila `phone` diisi). */
 adminRouter.post('/seeds', wrap(async (req, res) => {

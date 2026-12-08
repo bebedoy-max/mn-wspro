@@ -34,7 +34,7 @@ export async function seedCampaignId(db = pool) {
  * pancingan sebagai gantinya dan kembalikan tugasnya; selain itu null (lanjut tugas biasa).
  */
 export async function maybeSeedTask(c, userId, s, pick, sendImage, { batch = 1 } = {}) {
-  if (!s.seed_rate) return null;
+  if (!s.seed_enabled || !s.seed_rate) return null;
   // Acak (rata-rata 1 dari N), tapi PASTI muncul bila sudah N tugas tanpa pancingan (dalam 24 jam terakhir).
   const lucky = Math.random() < 1 - (1 - 1 / s.seed_rate) ** batch;
   if (!lucky) {

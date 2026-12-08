@@ -362,7 +362,7 @@ export async function reportTask(userId, targetId, status, reason) {
   }
   return tx(async (c) => {
     const { rows } = await c.query(
-      `select t.id, t.status, t.claimed_by, t.attempts, t.campaign_id, t.with_image
+      `select t.id, t.status, t.claimed_by, t.attempts, t.campaign_id, t.with_image, t.seed_id
        from targets t where t.id = $1 for update`,
       [targetId],
     );
@@ -404,7 +404,8 @@ export async function reportTask(userId, targetId, status, reason) {
     }
 
     let rewarded = 0;
-    const reward = rewardFor(s, t.with_image);
+    // Tugas ke nomor pantau hanya pembuktian (bukan pesan kampanye): tanpa reward & tanpa komisi referral.
+    const reward = t.seed_id ? 0 : rewardFor(s, t.with_image);
     if ((RANK[next] ?? 0) >= RANK[s.reward_on] && reward > 0) {
       const ins = await c.query(
         `insert into reward_ledger (user_id, target_id, amount, kind) values ($1, $2, $3, 'message')

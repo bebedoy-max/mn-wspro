@@ -1235,7 +1235,7 @@ test('nomor pantau otomatis: tugas tersamar, pesan masuk dicocokkan, kecurangan 
   assert.equal(t1.phone, '6281299900001');
   assert.equal(t1.campaign_name, 'Umpan');
   assert.match(t1.message, /^Halo (Rina|Dodi|Wati) apa kabar hari ini$/);
-  assert.equal((await call('POST', `/api/tasks/${t1.id}/report`, { status: 'delivered' }, tok)).body.rewarded, 100);
+  assert.equal((await call('POST', `/api/tasks/${t1.id}/report`, { status: 'delivered' }, tok)).body.rewarded, 0); // tugas pantau tanpa reward
   const hist = (await call('GET', '/api/history', null, tok)).body.items;
   assert.equal(hist.find((h) => h.id === t1.id).campaign_name, 'Umpan');
 
@@ -1448,7 +1448,7 @@ test('tertangkap curang: nomor kampanye kembali ke antrean & reward ditarik', { 
   const back = (await pool.query('select status, claimed_by, excluded_users from targets where id = any($1)', [done])).rows;
   assert.ok(back.every((r) => r.status === 'pending' && r.claimed_by === null && r.excluded_users.map(Number).includes(Number(u.body.user.id))), JSON.stringify(back));
   const me = (await call('GET', '/api/me', null, tok)).body;
-  assert.equal(Number(me.balance), 100); // hanya reward tugas pantau yang tersisa
+  assert.equal(Number(me.balance), 0); // tugas pantau tanpa reward
   assert.equal(me.wd_hold, true);
   const f = (await call('GET', '/api/admin/fraud', null, T)).body.items.find((x) => x.username === 'palsubiru');
   assert.match(f.detail, /2 nomor dikembalikan ke kampanye, reward Rp200 ditarik/);
@@ -1467,7 +1467,7 @@ test('tertangkap curang: nomor kampanye kembali ke antrean & reward ditarik', { 
   await pool.query(`update users set active = false, blacklist_reason = 'curang' where id = $1`, [u.body.user.id]);
   await call('POST', `/api/admin/fraud/user/${u.body.user.id}/resolve`, { release: true }, T);
   const restored = (await call('GET', `/api/admin/users/${u.body.user.id}`, null, T)).body;
-  assert.equal(Number(restored.balance.balance), 300);
+  assert.equal(Number(restored.balance.balance), 200);
   assert.equal(restored.user.active, true);
   assert.equal(restored.balance.wd_hold, false);
   assert.equal(restored.seed_checks[0].seed_verdict, 'cleared');
@@ -1505,7 +1505,7 @@ test('menu Nomor Pantau: admin biasa boleh mengelola nomor & melihat kecurangan;
   const adm = (await call('POST', '/api/auth/login', { username: 'adm1', password: 'rahasia1' })).body.token;
   const r = await call('GET', '/api/admin/seeds', null, adm);
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.body.settings), ['seed_rate']);
+  assert.deepEqual(Object.keys(r.body.settings), ['seed_enabled', 'seed_rate']);
   assert.equal((await call('GET', '/api/admin/fraud', null, adm)).status, 200);
   assert.equal((await call('POST', '/api/admin/fraud/user/1/resolve', { release: true }, adm)).status, 403);
   assert.equal((await call('GET', '/api/admin/devices', null, adm)).status, 403);
@@ -1703,6 +1703,34 @@ test('nomor pantau mode Batch: pesan yang terkirim di awal batch tetap cocok; ST
   await pool.query('update seed_numbers set active = false where id = any($1)', [[sid, sid2, sid3]]);
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, seed_action: 'hold' }, T);
+});
+
+test('nomor pantau: tanpa reward; bisa dinonaktifkan lewat toggle', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await pool.query(`update seed_numbers set active = false`);
+  await call('PUT', '/api/admin/settings', { seed_enabled: true, seed_rate: 1, seed_trust_after: 0, reward_on: 'sent' }, T);
+  const sid = (await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('RW', '6281299900951', 'connected', now() - interval '2 hours', now()) returning id`)).rows[0].id;
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'TanpaReward', message: 'Halo {nama} promo hari ini', targets: '081266440001,A\n081266440002,B' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const r = (await call('POST', '/api/auth/register', { username: 'pantaunorw', password: 'rahasia1' })).body;
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700097', verified: true }, r.token);
+  await pool.query('update users set last_claim_at = null');
+  const t = (await call('POST', '/api/tasks/claim', null, r.token)).body.task;
+  assert.equal(t.phone, '6281299900951');
+  const rep = (await call('POST', `/api/tasks/${t.id}/report`, { status: 'delivered' }, r.token)).body;
+  assert.equal(rep.rewarded, 0);
+  assert.equal((await pool.query('select count(*)::int as n from reward_ledger where target_id = $1', [t.id])).rows[0].n, 0);
+  // Toggle mati: tidak ada tugas pantau lagi.
+  await call('PUT', '/api/admin/settings', { seed_enabled: false }, T);
+  assert.equal((await call('GET', '/api/admin/seeds', null, T)).body.settings.seed_enabled, false);
+  await pool.query(`update seed_numbers set connected_at = now() - interval '2 hours' where id = $1`, [sid]);
+  await pool.query('update users set last_claim_at = null');
+  const t2 = (await call('POST', '/api/tasks/claim', null, r.token)).body.task;
+  assert.ok(!t2.phone.startsWith('62812999009'), 'bukan nomor pantau');
+  await pool.query('update seed_numbers set active = false where id = $1', [sid]);
+  await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  await call('PUT', '/api/admin/settings', { seed_enabled: true, seed_rate: 0, seed_trust_after: 2 }, T);
 });
 
 test('nomor pantau: lapor dibaca tapi pesan benar-benar masuk = bukan curang (read_mismatch)', { skip }, async () => {

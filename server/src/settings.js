@@ -58,6 +58,7 @@ export const DEFAULTS = {
   usdt_verify_required: true,
   tronscan_api_key: '',
   // Nomor pantau (anti kecurangan) & penahanan saldo
+  seed_enabled: true, // toggle utama nomor pantau; mati = tidak ada tugas pantau baru
   seed_rate: 40, // rata-rata 1 dari N tugas diganti nomor pantau; 0 = mati
   seed_window_minutes: 30, // batas waktu pesan harus masuk ke nomor pantau
   seed_action: 'hold', // flag | hold | block
@@ -175,6 +176,7 @@ export function normalizeSettings(raw) {
     seed_action: ['flag', 'hold', 'block'].includes(s.seed_action) ? s.seed_action : DEFAULTS.seed_action,
     seed_fail_threshold: clamp(int(s.seed_fail_threshold, DEFAULTS.seed_fail_threshold), 1, 20),
     pattern_check: bool(s.pattern_check, true),
+    seed_enabled: bool(s.seed_enabled, true),
     reward_hold_hours: clamp(int(s.reward_hold_hours, DEFAULTS.reward_hold_hours), 0, 720),
     fraud_revert: bool(s.fraud_revert, true),
     fraud_revert_days: clamp(int(s.fraud_revert_days, DEFAULTS.fraud_revert_days), 1, 90),
