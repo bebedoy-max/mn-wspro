@@ -220,7 +220,10 @@ export async function checkSeeds(s = null) {
         await recordFraud(c, s, t.claimed_by, t.id, 'revoked', `${FRAUD_TEXT[tamper]} (pengirim +${t.sender_phone || '?'} → nomor pantau +${t.seed_phone})`);
       }
       if (['missing', 'fake_read', 'fake_invalid'].includes(verdict) && t.claimed_by) {
-        await recordFraud(c, s, t.claimed_by, t.id, verdict,
+        // Pengirim beda negara dengan nomor pantau: pesan internasional bisa tampil centang 2 di HP pengirim tapi
+        // tidak pernah sampai (nomor baru / dibatasi WhatsApp / rute antarnegara). Bukan bukti pasti: dugaan saja.
+        const kind = verdict === 'missing' && !sameCountry(t.sender_phone, t.seed_phone) ? 'missing_intl' : verdict;
+        await recordFraud(c, s, t.claimed_by, t.id, kind,
           `${FRAUD_TEXT[verdict]} (pengirim +${t.sender_phone || '?'} → nomor pantau +${t.seed_phone}; pesan ${t.receipt_id ? 'masuk ke nomor pantau' : 'TIDAK masuk ke nomor pantau'})`);
       }
     }
@@ -230,6 +233,7 @@ export async function checkSeeds(s = null) {
 
 export const FRAUD_TEXT = {
   missing: 'Lapor centang 2 (sampai), tapi pesan tidak pernah masuk ke nomor pantau',
+  missing_intl: 'Lapor centang 2 dari nomor luar negeri, tapi pesan tidak masuk ke nomor pantau (dugaan, penarikan ditahan untuk dicek admin)',
   fake_read: 'Lapor dibaca (centang biru), padahal nomor pantau tidak pernah membuka chat',
   fake_invalid: 'Lapor nomor tidak terdaftar, padahal nomor pantau aktif di WhatsApp',
   pattern_read: 'Pola tidak wajar: hampir semua pesan langsung dibaca (centang biru) begitu dikirim',
@@ -259,9 +263,9 @@ export async function recordSeedTamper(targetId, how) {
  * kampanyenya (dikirim ulang oleh blaster lain, tidak pernah ke dia lagi) dan reward pesannya (beserta komisi
  * referral dari pesan itu) ditarik. Riwayat lama disimpan di target_rounds. Mengembalikan { n, amount }.
  */
-export async function revertUserTasks(c, userId, days) {
+export async function revertUserTasks(c, userId, days, s = null) {
   const { rows } = await c.query(
-    `select t.id, t.campaign_id from targets t join campaigns c on c.id = t.campaign_id
+    `select t.id, t.campaign_id, t.status, t.with_image, t.claimed_at > now() - interval '30 minutes' as inflight from targets t join campaigns c on c.id = t.campaign_id
      where t.claimed_by = $1 and t.seed_id is null and c.status in ('running', 'paused', 'completed')
        and t.status in ('claimed', 'sent', 'delivered', 'read', 'unconfirmed')
        and t.claimed_at > now() - make_interval(days => $2::int)
@@ -279,6 +283,10 @@ export async function revertUserTasks(c, userId, days) {
     `select user_id, sum(amount)::numeric as amount from reward_ledger
      where target_id = any($1) and (kind = 'message' or kind = 'referral') group by user_id`, [ids],
   );
+  // Tugas yang sedang dikerjakan saat tertangkap (batch / pesan berjalan): HP blaster tetap mengirimnya, tapi laporannya
+  // ditolak karena nomornya sudah dikembalikan. Dicatat agar dibayar bila admin menandai "Salah deteksi".
+  const fly = rows.filter((r) => r.status === 'claimed' && r.inflight);
+  const inflight = s ? fly.reduce((a, r) => a + Number(r.with_image ? s.reward_per_message : s.reward_per_message_text), 0) : 0;
   await c.query(`delete from reward_ledger where target_id = any($1) and (kind = 'message' or kind = 'referral')`, [ids]);
   await c.query(
     `insert into target_rounds (target_id, round, user_id, sender_phone, status, sent_at, fail_reason)
@@ -297,11 +305,22 @@ export async function revertUserTasks(c, userId, days) {
     `update campaigns set status = 'running', updated_at = now() where status = 'completed' and id = any($1)`,
     [[...new Set(rows.map((r) => r.campaign_id))]],
   );
-  return { n: ids.length, amount: Number(amt[0].amount), reverted: byUser.map((r) => ({ user_id: Number(r.user_id), amount: Number(r.amount) })) };
+  return { n: ids.length, amount: Number(amt[0].amount), reverted: [
+    ...byUser.map((r) => ({ user_id: Number(r.user_id), amount: Number(r.amount) })),
+    ...(inflight > 0 ? [{ user_id: Number(userId), amount: inflight, inflight: fly.length }] : []),
+  ] };
 }
 
 // Dugaan (bukan bukti langsung dari nomor pantau): tidak mengembalikan nomor & tidak menonaktifkan akun.
-const SUSPECT_KINDS = ['pattern_read', 'seed_skip'];
+const SUSPECT_KINDS = ['pattern_read', 'seed_skip', 'missing_intl'];
+
+/** Kode negara sama (dibandingkan 2 digit awal; cukup untuk membedakan +62 dengan +223, +55, +856, dst.). */
+export function sameCountry(a, b) {
+  const x = String(a || '').replace(/\D/g, '');
+  const y = String(b || '').replace(/\D/g, '');
+  if (!x || !y) return true;
+  return x.slice(0, 2) === y.slice(0, 2);
+}
 export const SKIP_STREAK = 2;
 
 async function recordFraud(c, s, userId, targetId, kind, detail, propagate = true) {
@@ -309,7 +328,7 @@ async function recordFraud(c, s, userId, targetId, kind, detail, propagate = tru
   const proof = !SUSPECT_KINDS.includes(kind);
   let reverted = [];
   if (s.fraud_revert && proof && s.seed_action !== 'flag') {
-    const r = await revertUserTasks(c, userId, s.fraud_revert_days);
+    const r = await revertUserTasks(c, userId, s.fraud_revert_days, s);
     if (r.n) detail += ` · ${r.n} nomor dikembalikan ke kampanye, reward Rp${Math.round(r.amount).toLocaleString('id-ID')} ditarik`;
     reverted = r.reverted;
   }

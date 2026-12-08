@@ -7,7 +7,7 @@ const KIND = {
   missing: 'Pesan tidak masuk',
   fake_read: 'Centang biru palsu',
   fake_invalid: '"Tidak terdaftar" palsu',
-  pattern_read: 'Pola centang biru tidak wajar',
+  pattern_read: 'Pola centang biru tidak wajar', missing_intl: 'Centang 2 dari nomor luar negeri (dugaan)',
   read_all: 'Semua pesan dibaca (100%)',
   seed_skip: 'Menghindari nomor pantau',
   revoked: 'Pesan ditarik / diedit',

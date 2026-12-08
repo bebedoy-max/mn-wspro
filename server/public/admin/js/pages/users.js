@@ -307,7 +307,7 @@ const VERDICT = {
 };
 const FRAUD_KIND = {
   missing: 'Centang 2 palsu', fake_read: 'Centang biru palsu', fake_invalid: 'Tidak terdaftar palsu',
-  pattern_read: 'Pola centang biru tidak wajar', read_all: 'Semua pesan dibaca (100%)', seed_skip: 'Menghindari nomor pantau', revoked: 'Pesan ditarik / diedit',
+  pattern_read: 'Pola centang biru tidak wajar', missing_intl: 'Centang 2 dari nomor luar negeri (dugaan)', read_all: 'Semua pesan dibaca (100%)', seed_skip: 'Menghindari nomor pantau', revoked: 'Pesan ditarik / diedit',
 };
 function verdictBadge(v) {
   const [tone, label] = VERDICT[v] || ['muted', v];
