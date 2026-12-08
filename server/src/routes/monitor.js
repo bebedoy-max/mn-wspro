@@ -251,9 +251,9 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
         coalesce(dc.name, c.name) as campaign_name, r.amount as reward
       from hist h join campaigns c on c.id = h.campaign_id left join campaigns dc on dc.id = h.decoy_campaign_id
         left join reward_ledger r on r.target_id = h.target_id and r.kind = 'message' and not h.cancelled
-      order by h.at desc nulls last limit 50`, [id]),
+      order by h.at desc nulls last limit 200`, [id]),
     pool.query(`select id, amount, method, account, status, note, created_at, processed_at
-      from withdrawals where user_id = $1 order by created_at desc limit 10`, [id]),
+      from withdrawals where user_id = $1 order by created_at desc limit 100`, [id]),
     listAccounts(id),
     getBalance(id),
   ]);
@@ -261,7 +261,7 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
   const { rows: senders } = await pool.query(`${HIST}
     select sender_phone, count(*)::int as n, min(at) as first_at, max(at) as last_at,
       count(*) filter (where status in ('delivered', 'read'))::int as delivered, count(*) filter (where status = 'read')::int as read
-    from hist where sender_phone is not null and sender_phone <> '' group by sender_phone order by max(at) desc nulls last limit 30`, [id]);
+    from hist where sender_phone is not null and sender_phone <> '' group by sender_phone order by max(at) desc nulls last limit 200`, [id]);
   const { rows: seedChecks } = await pool.query(
     `select t.claimed_at as at, t.sender_phone, sn.phone as seed_phone, t.status, t.seed_verdict,
        exists (select 1 from seed_receipts r where r.target_id = t.id) as received,

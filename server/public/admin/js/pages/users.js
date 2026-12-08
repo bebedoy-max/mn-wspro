@@ -175,13 +175,10 @@ export async function openUser(id, onChange) {
         </div>
       </div>
       ${u.role === 'blaster' ? analysis(d, s) : ''}
-      <h4>Pengiriman terakhir <span class="muted small">(50 terakhir, termasuk ronde lama &amp; yang dibatalkan)</span></h4>
-      ${d.sends.length ? table(['Waktu', 'Kampanye', 'Nomor blast', 'Nomor tujuan', 'Status', 'Reward'], d.sends.map((x) => `<tr><td class="m-t">${time(x.at)}</td><td class="m-hide">${esc(x.campaign_name)}${x.seed ? ` ${badge('admin', 'Nomor pantau')}` : ''}</td>
-        <td class="mono m-s">${x.sender_phone ? esc(x.sender_phone) : '<span class="muted">-</span>'}</td><td class="mono m-d">${esc(x.phone)}</td>
-        <td class="m-c">${badge(x.status)}${x.cancelled ? ` ${badge('failed', 'Dibatalkan')}` : ''}${x.seed && x.seed_verdict ? ` ${verdictBadge(x.seed_verdict)}` : ''}</td><td class="m-hide">${x.reward ? rp(x.reward) : '-'}</td></tr>`), 'Belum pernah mengirim', 'm-rows m-sends') : empty('Belum pernah mengirim')}
+      <h4>Pengiriman terakhir <span class="muted small">(200 terakhir, termasuk ronde lama &amp; yang dibatalkan)</span></h4>
+      <div data-pg="sends"></div>
       <h4>Riwayat penarikan</h4>
-      ${d.withdrawals.length ? table(['Diajukan', 'Jumlah', 'Tujuan', 'Status'], d.withdrawals.map((w) => `<tr><td>${time(w.created_at)}</td><td><b>${rp(w.amount)}</b></td>
-        <td>${esc(w.method)} · <span class="mono">${esc(w.account)}</span></td><td>${badge(w.status)}${w.note ? ` <span class="muted small">${esc(w.note)}</span>` : ''}</td></tr>`), 'Belum ada penarikan', 'm-rows m-wdh') : empty('Belum ada penarikan')}
+      <div data-pg="wds"></div>
     </div>
     <div class="modal-foot spread">
       <div class="row-btns">
@@ -198,6 +195,15 @@ export async function openUser(id, onChange) {
     </div>`;
   let changed = false;
   const dlg = modal(html, { wide: true, onClose: () => { if (changed) onChange?.(); } });
+  const pct = (n, base) => (base ? `${Math.round((Number(n) / base) * 100)}%` : '-');
+  if (u.role === 'blaster') pagedTable(dlg, 'senders', d.senders || [], 10, (rows) => table(['Nomor WA', 'Pesan', 'Centang 2', 'Dibaca', 'Pertama', 'Terakhir'], rows.map((x) => `<tr><td class="mono">${esc(x.sender_phone)} ${copyBtn(x.sender_phone, 'Nomor disalin')}</td>
+        <td>${num(x.n)}</td><td>${num(x.delivered)} <span class="muted small">${pct(x.delivered, x.n)}</span></td><td>${num(x.read)} <span class="muted small">${pct(x.read, x.n)}</span></td>
+        <td>${time(x.first_at)}</td><td>${time(x.last_at)}</td></tr>`), ''), 'Belum ada');
+  pagedTable(dlg, 'sends', d.sends || [], 20, (rows) => table(['Waktu', 'Kampanye', 'Nomor blast', 'Nomor tujuan', 'Status', 'Reward'], rows.map((x) => `<tr><td class="m-t">${time(x.at)}</td><td class="m-hide">${esc(x.campaign_name)}${x.seed ? ` ${badge('admin', 'Nomor pantau')}` : ''}</td>
+        <td class="mono m-s">${x.sender_phone ? esc(x.sender_phone) : '<span class="muted">-</span>'}</td><td class="mono m-d">${esc(x.phone)}</td>
+        <td class="m-c">${badge(x.status)}${x.cancelled ? ` ${badge('failed', 'Dibatalkan')}` : ''}${x.seed && x.seed_verdict ? ` ${verdictBadge(x.seed_verdict)}` : ''}</td><td class="m-hide">${x.reward ? rp(x.reward) : '-'}</td></tr>`), 'Belum pernah mengirim', 'm-rows m-sends'), 'Belum pernah mengirim');
+  pagedTable(dlg, 'wds', d.withdrawals || [], 5, (rows) => table(['Diajukan', 'Jumlah', 'Tujuan', 'Status'], rows.map((w) => `<tr><td>${time(w.created_at)}</td><td><b>${rp(w.amount)}</b></td>
+        <td>${esc(w.method)} · <span class="mono">${esc(w.account)}</span></td><td>${badge(w.status)}${w.note ? ` <span class="muted small">${esc(w.note)}</span>` : ''}</td></tr>`), 'Belum ada penarikan', 'm-rows m-wdh'), 'Belum ada penarikan');
   $('[data-goto-fraud]', dlg)?.addEventListener('click', (e) => { e.preventDefault(); $('#uFraud', dlg)?.scrollIntoView({ behavior: 'smooth' }); });
 
   $('[data-role]', dlg)?.addEventListener('change', async (e) => {
@@ -279,6 +285,21 @@ export async function openUser(id, onChange) {
   $$('[data-close]', dlg);
 }
 
+/** Tabel dengan halaman di sisi klien (data sudah dimuat semua). */
+function pagedTable(root, key, rows, size, render, emptyText) {
+  const box = $(`[data-pg="${key}"]`, root);
+  if (!box) return;
+  const show = (page) => {
+    box.innerHTML = rows.length ? render(rows.slice((page - 1) * size, page * size)) + pager(page, size, rows.length, `data-pg-${key}`) : empty(emptyText);
+  };
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest(`[data-pg-${key}]`);
+    if (!b || b.disabled) return;
+    show(Number(b.getAttribute(`data-pg-${key}`)));
+  });
+  show(1);
+}
+
 const VERDICT = {
   ok: ['delivered', 'Lolos'], missing: ['failed', 'Palsu: tidak masuk'], fake_read: ['failed', 'Palsu: dibaca'],
   fake_invalid: ['failed', 'Palsu: tidak terdaftar'], unverified: ['unconfirmed', 'Centang 1 (tidak dinilai)'],
@@ -326,7 +347,5 @@ function analysis(d, s) {
         <td>${c.received ? `${badge('delivered', 'Masuk')}${c.received_from && c.received_from !== c.sender_phone ? `<span class="sub mono">dari +${esc(c.received_from)}</span>` : ''}` : c.seed_verdict ? badge('failed', 'Tidak masuk') : '<span class="muted">-</span>'}</td>
         <td>${c.seed_verdict ? verdictBadge(c.seed_verdict) : badge('sending', 'Menunggu')}</td></tr>`), '') : empty('Belum pernah dikirimi nomor pantau')}
       <h4>Nomor WA yang dipakai blast</h4>
-      ${d.senders?.length ? table(['Nomor WA', 'Pesan', 'Centang 2', 'Dibaca', 'Pertama', 'Terakhir'], d.senders.map((x) => `<tr><td class="mono">${esc(x.sender_phone)} ${copyBtn(x.sender_phone, 'Nomor disalin')}</td>
-        <td>${num(x.n)}</td><td>${num(x.delivered)} <span class="muted small">${pct(x.delivered, x.n)}</span></td><td>${num(x.read)} <span class="muted small">${pct(x.read, x.n)}</span></td>
-        <td>${time(x.first_at)}</td><td>${time(x.last_at)}</td></tr>`), '') : empty('Belum ada')}`;
+      <div data-pg="senders"></div>`;
 }
