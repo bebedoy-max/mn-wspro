@@ -63,7 +63,9 @@ export const DEFAULTS = {
   seed_window_minutes: 30, // batas waktu pesan harus masuk ke nomor pantau
   seed_action: 'hold', // flag | hold | block
   seed_fail_threshold: 1, // ambil tindakan setelah N catatan curang terbuka
-  pattern_check: true, // deteksi pola: hampir semua pesan langsung dibaca
+  pattern_check: true, // deteksi otomatis: N pesan terakhir 100% dibaca = blacklist (tanpa nomor pantau)
+  read_all_count: 20, // N pesan terakhir yang dinilai
+  read_all_scope: 'all', // all = semua blaster | new = hanya akun < 24 jam
   reward_hold_hours: 0, // reward baru bisa ditarik setelah N jam; 0 = langsung
   fraud_revert: true, // tertangkap curang (nomor pantau): nomor & reward kampanye dikembalikan ke antrean
   fraud_revert_days: 7, // pesan N hari terakhir yang dikembalikan
@@ -176,6 +178,8 @@ export function normalizeSettings(raw) {
     seed_action: ['flag', 'hold', 'block'].includes(s.seed_action) ? s.seed_action : DEFAULTS.seed_action,
     seed_fail_threshold: clamp(int(s.seed_fail_threshold, DEFAULTS.seed_fail_threshold), 1, 20),
     pattern_check: bool(s.pattern_check, true),
+    read_all_count: clamp(int(s.read_all_count, DEFAULTS.read_all_count), 10, 100),
+    read_all_scope: ['all', 'new'].includes(s.read_all_scope) ? s.read_all_scope : DEFAULTS.read_all_scope,
     seed_enabled: bool(s.seed_enabled, true),
     reward_hold_hours: clamp(int(s.reward_hold_hours, DEFAULTS.reward_hold_hours), 0, 720),
     fraud_revert: bool(s.fraud_revert, true),

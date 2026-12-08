@@ -1332,19 +1332,48 @@ test('nomor pantau otomatis: tugas tersamar, pesan masuk dicocokkan, kecurangan 
   assert.ok(!t6 || t6.phone !== '6281299900001');
   if (t6) await call('POST', `/api/tasks/${t6.id}/release`, null, t5u.body.token);
 
-  // Deteksi pola: hampir semua pesan langsung dibaca -> ditahan (tidak diblokir).
-  const pola = await call('POST', '/api/auth/register', { username: 'polabiru', password: 'rahasia1' });
-  await pool.query(
-    `insert into targets (campaign_id, phone, status, claimed_by, claimed_at, sent_at, delivered_at, read_at)
-     select $1, '62813' || lpad(g::text, 8, '0'), 'read', $2, now() - interval '1 hour', now() - interval '1 hour', now() - interval '1 hour', now() - interval '1 hour'
-     from generate_series(1, 55) g`,
-    [camp.id, pola.body.user.id],
-  );
-  assert.equal(await checkPatterns(), 1);
+  // Auto blacklist tanpa nomor pantau: 20 pesan terakhir 100% dibaca -> blacklist; 19/20 dibaca -> aman.
+  let seq = 0;
+  const mkSends = async (name, statuses) => {
+    seq++;
+    const u = (await call('POST', '/api/auth/register', { username: name, password: 'rahasia1' })).body;
+    await pool.query('update users set last_claim_at = now() where id = $1', [u.user.id]);
+    for (const [i, st] of statuses.entries()) {
+      await pool.query(
+        `insert into targets (campaign_id, phone, status, claimed_by, claimed_at, sent_at)
+         values ($1, $2, $3, $4, now() - make_interval(mins => $5::int), now() - make_interval(mins => $5::int))`,
+        [camp.id, `628139${seq}${String(i).padStart(6, '0')}`, st, u.user.id, i + 1],
+      );
+    }
+    return u;
+  };
+  const licik = await mkSends('bacasemua', Array(20).fill('read'));
+  const jujurBiru = await mkSends('bacahampir', [...Array(19).fill('read'), 'delivered']);
+  // Pesan lama tidak dibaca, tapi 20 terakhir semuanya dibaca: tetap tertangkap.
+  const licik2 = await mkSends('bacabaru', [...Array(20).fill('read'), 'sent', 'delivered']);
+  assert.equal(await checkPatterns(), 2);
   assert.equal(await checkPatterns(), 0); // tidak menumpuk
-  const pme = (await call('GET', '/api/me', null, pola.body.token)).body;
-  assert.equal(pme.wd_hold, true);
-  assert.equal((await pool.query('select active from users where id = $1', [pola.body.user.id])).rows[0].active, true);
+  const st = async (u) => (await pool.query('select active, wd_hold, blacklist_reason from users where id = $1', [u.user.id])).rows[0];
+  const a1 = await st(licik);
+  assert.equal(a1.active, false);
+  assert.equal(a1.wd_hold, true);
+  assert.match(a1.blacklist_reason, /20 pesan terakhir 100% dibaca · akun baru/);
+  assert.equal((await st(licik2)).active, false);
+  assert.equal((await st(jujurBiru)).active, true);
+  const fr = (await call('GET', `/api/admin/fraud?user=${licik.user.id}`, null, T)).body.items[0];
+  assert.equal(fr.kind, 'read_all');
+  // Salah deteksi: dipulihkan, dan 20 pesan yang sama tidak menangkapnya lagi.
+  await call('POST', `/api/admin/fraud/user/${licik.user.id}/resolve`, { release: true }, T);
+  assert.equal((await st(licik)).active, true);
+  assert.equal(await checkPatterns(), 0);
+  // Hanya akun baru: akun lama dengan 100% dibaca tidak ditangkap.
+  await call('PUT', '/api/admin/settings', { read_all_scope: 'new' }, T);
+  const lama = await mkSends('bacalama', Array(20).fill('read'));
+  await pool.query(`update users set created_at = now() - interval '3 days' where id = $1`, [lama.user.id]);
+  assert.equal(await checkPatterns(), 0);
+  await call('PUT', '/api/admin/settings', { read_all_scope: 'all' }, T);
+  assert.equal(await checkPatterns(), 1);
+  assert.equal((await st(lama)).active, false);
 });
 
 test('sidik perangkat: WhatsApp modifikasi terdeteksi & bisa ditolak', { skip }, async () => {

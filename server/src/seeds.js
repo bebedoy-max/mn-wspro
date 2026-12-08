@@ -233,6 +233,7 @@ export const FRAUD_TEXT = {
   fake_read: 'Lapor dibaca (centang biru), padahal nomor pantau tidak pernah membuka chat',
   fake_invalid: 'Lapor nomor tidak terdaftar, padahal nomor pantau aktif di WhatsApp',
   pattern_read: 'Pola tidak wajar: hampir semua pesan langsung dibaca (centang biru) begitu dikirim',
+  read_all: 'Semua pesan terakhir dilaporkan dibaca (centang biru), tidak wajar untuk blaster jujur',
   seed_skip: 'Menghindari nomor pantau: tugas ke nomor pantau selalu dilepas / gagal / tidak dikirim',
   revoked: 'Pesan ditarik ("hapus untuk semua orang") setelah terkirim ke nomor pantau',
   edited: 'Isi pesan diedit setelah terkirim ke nomor pantau',
@@ -339,35 +340,47 @@ async function recordFraud(c, s, userId, targetId, kind, detail, propagate = tru
 }
 
 /**
- * Deteksi pola: dalam 3 hari terakhir minimal PATTERN_MIN pesan centang 2, >= 90% dibaca, dan separuhnya
- * dibaca dalam <= 5 detik setelah terkirim. Pada blaster jujur rasio dibaca biasanya 0-10%.
- * Satu catatan terbuka per blaster (tidak menumpuk).
+ * Deteksi otomatis tanpa nomor pantau: N pesan terakhir blaster (dari semua nomor WA-nya, 3 hari terakhir) SEMUA
+ * berstatus dibaca (centang biru) = laporan centang palsu -> blacklist otomatis. Satu saja yang tidak dibaca
+ * (centang 1 / centang 2 / tanpa centang) = tidak ditangkap: blaster jujur hampir tidak pernah 100% dibaca.
+ * Akun baru (< 24 jam) dicatat sebagai penilaian tambahan; pengaturan read_all_scope bisa membatasi ke akun baru saja.
  */
-export const PATTERN_MIN = 50;
 export async function checkPatterns(s = null) {
   s = s || await getSettings();
   if (!s.pattern_check) return 0;
+  const N = s.read_all_count;
   return tx(async (c) => {
     const { rows } = await c.query(
-      `select t.claimed_by as user_id,
-         count(*) filter (where t.status in ('delivered', 'read'))::int as delivered,
-         count(*) filter (where t.status = 'read')::int as read,
-         percentile_cont(0.5) within group (order by extract(epoch from t.read_at - t.sent_at))
-           filter (where t.read_at is not null) as median_read
-       from targets t
-       where t.sent_at > now() - interval '3 days' and t.claimed_by is not null and t.seed_id is null
-       group by t.claimed_by
-       having count(*) filter (where t.status in ('delivered', 'read')) >= ${PATTERN_MIN}`,
+      `select u.id as user_id, u.username, x.n, x.reads, x.last_at, x.first_at,
+         u.created_at > now() - interval '24 hours' as fresh,
+         round(extract(epoch from now() - u.created_at) / 3600)::int as age_h
+       from users u
+       cross join lateral (
+         select count(*)::int as n, count(*) filter (where z.status = 'read')::int as reads,
+           max(z.at) as last_at, min(z.at) as first_at
+         from (select t.status, coalesce(t.sent_at, t.claimed_at) as at from targets t
+               where t.claimed_by = u.id and t.seed_id is null
+                 and t.status in ('sent', 'delivered', 'read', 'unconfirmed')
+                 and coalesce(t.sent_at, t.claimed_at) > now() - interval '3 days'
+               order by coalesce(t.sent_at, t.claimed_at) desc limit $1) z) x
+       where u.role = 'blaster' and u.active and u.last_claim_at > now() - interval '3 days'
+         and x.n >= $1 and x.reads = x.n
+         and ($2 = 'all' or u.created_at > now() - interval '24 hours')
+         and not exists (select 1 from fraud_events f where f.user_id = u.id and f.kind = 'read_all'
+                           and (f.resolved_at is null or f.created_at >= x.last_at))
+       for update of u skip locked`,
+      [N, s.read_all_scope],
     );
     let n = 0;
     for (const r of rows) {
-      if (r.read < r.delivered * 0.9 || r.median_read === null || Number(r.median_read) > 5) continue;
-      const { rowCount } = await c.query(
-        `select 1 from fraud_events where user_id = $1 and kind = 'pattern_read' and resolved_at is null`, [r.user_id],
+      const fresh = r.fresh ? ` · akun baru (${r.age_h} jam sejak daftar)` : '';
+      const reason = `Auto blacklist: ${r.n} pesan terakhir 100% dibaca${fresh}`;
+      await recordFraud(c, s, r.user_id, null, 'read_all', `${FRAUD_TEXT.read_all}: ${r.reads} dari ${r.n} pesan terakhir dibaca (100%)${fresh}`);
+      await c.query(
+        `update users set active = false, wd_hold = true, wd_hold_reason = coalesce(wd_hold_reason, $2),
+           blacklist_reason = $2, blacklisted_at = now(), blacklisted_by = null
+         where id = $1`, [r.user_id, reason],
       );
-      if (rowCount) continue;
-      await recordFraud(c, s, r.user_id, null, 'pattern_read',
-        `${FRAUD_TEXT.pattern_read}: ${r.read} dari ${r.delivered} pesan centang 2 dibaca (${Math.round((100 * r.read) / r.delivered)}%), median ${Math.round(Number(r.median_read))} dtk, 3 hari terakhir`);
       n++;
     }
     return n;
