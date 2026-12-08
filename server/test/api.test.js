@@ -1874,3 +1874,13 @@ test('nomor pantau: pesan ditarik / diedit setelah terkirim = curang', { skip },
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, fraud_revert: true }, T);
 });
+
+test('catatan diagnosa APK tersimpan (dibatasi per jam)', { skip }, async () => {
+  const r = (await call('POST', '/api/auth/register', { username: 'diagtes', password: 'rahasia1' })).body;
+  const ok = await call('POST', '/api/diag', { kind: 'send_missing', detail: '[w0] #entry Halo | #send Kirim', target_id: 1 }, r.token);
+  assert.equal(ok.body.ok, true);
+  const row = (await pool.query('select kind, detail from app_diag where user_id = $1', [r.user.id])).rows[0];
+  assert.equal(row.kind, 'send_missing');
+  assert.match(row.detail, /#send/);
+  assert.equal((await call('POST', '/api/diag', { kind: '' }, r.token)).body.ok, false);
+});

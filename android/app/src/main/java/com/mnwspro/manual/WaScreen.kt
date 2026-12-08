@@ -192,6 +192,22 @@ class WaScreen(private val pkg: String) {
     }
 
     /** Telusuri pohon; berhenti saat [visit] mengembalikan false. */
+    /** Ringkasan teks yang tampil di layar (untuk diagnosa saat gagal), dipotong [max] huruf. */
+    fun dump(root: AccessibilityNodeInfo, max: Int = 900): String {
+        val sb = StringBuilder()
+        walk(root) { n ->
+            val id = n.viewIdResourceName?.substringAfter(":id/")
+            val t = listOfNotNull(n.text?.toString(), n.contentDescription?.toString()).joinToString("/").replace('\n', ' ').take(60)
+            if (t.isNotBlank() || (id != null && n.isClickable)) {
+                if (sb.isNotEmpty()) sb.append(" | ")
+                if (id != null) sb.append('#').append(id).append(' ')
+                sb.append(t)
+            }
+            sb.length < max
+        }
+        return sb.toString().take(max)
+    }
+
     private fun walk(root: AccessibilityNodeInfo, visit: (AccessibilityNodeInfo) -> Boolean) {
         val stack = ArrayDeque<AccessibilityNodeInfo>()
         stack.addLast(root)

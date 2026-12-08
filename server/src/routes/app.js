@@ -232,6 +232,22 @@ appRouter.post('/verify/bio-key', wrap(async (req, res) => {
 }));
 
 // Peringkat harian (WIB): pesan berbayar hari ini.
+// Catatan diagnosa dari aplikasi (isi layar WhatsApp saat gagal). Dibatasi agar tidak membanjiri database.
+appRouter.post('/diag', wrap(async (req, res) => {
+  const kind = String(req.body?.kind || '').slice(0, 40);
+  const detail = String(req.body?.detail || '').slice(0, 4000);
+  if (!kind || !detail) return res.json({ ok: false });
+  const { rows } = await pool.query(
+    `select count(*)::int as n from app_diag where user_id = $1 and created_at > now() - interval '1 hour'`, [req.user.id],
+  );
+  if (rows[0].n >= 60) return res.json({ ok: false });
+  const tid = Number(req.body?.target_id) || null;
+  const ver = String(req.get('user-agent') || '').match(/ManualWSPro\/([\w.]+)/)?.[1] || null;
+  await pool.query('insert into app_diag (user_id, target_id, kind, detail, app_version) values ($1, $2, $3, $4, $5)',
+    [req.user.id, tid, kind, detail, ver]);
+  res.json({ ok: true });
+}));
+
 appRouter.get('/rank', wrap(async (req, res) => {
   const { rows } = await pool.query(
     `with day as (select (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta') as start),

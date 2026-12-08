@@ -278,6 +278,13 @@ class Api(private val prefs: Prefs) {
         }
     }
 
+    /** Catatan diagnosa (isi layar WhatsApp saat gagal) untuk admin. Gagal kirim diabaikan. */
+    suspend fun diag(kind: String, detail: String, taskId: Long? = null) {
+        val body = JSONObject().put("kind", kind).put("detail", detail.take(4000))
+        if (taskId != null) body.put("target_id", taskId)
+        runCatching { request("POST", "/diag", body) }
+    }
+
     suspend fun report(taskId: Long, status: String, reason: String? = null): ReportResult {
         val body = JSONObject().put("status", status)
         if (reason != null) body.put("reason", reason)

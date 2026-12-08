@@ -174,7 +174,10 @@ class BlastAccessibilityService : AccessibilityService() {
                 // Cek ulang berkala & setiap kali WhatsApp disentuh blaster: mendeteksi akun WhatsApp
                 // yang diganti di tengah sesi (pesan harus terkirim dari nomor yang terverifikasi).
                 if (tasksSinceVerify >= REVERIFY_EVERY || touchedWa) {
-                    if (touchedWa) Engine.status("WhatsApp disentuh saat blast: memeriksa ulang nomor pengirim")
+                    if (touchedWa) {
+                        Engine.status("WhatsApp disentuh saat blast: memeriksa ulang nomor pengirim")
+                        api.diag("touched", "Event klik WhatsApp terdeteksi saat blast: periksa ulang nomor")
+                    }
                     touchedWa = false
                     verifySelf(prefs.waPackage, expected)?.let { err ->
                         Engine.notice(err)
@@ -435,6 +438,7 @@ class BlastAccessibilityService : AccessibilityService() {
                     return Outcome.WA_NOT_READY
                 }
                 if (screen.findEntry(root) == null && screen.findBlockedText(root) != null) {
+                    diag("blocked", pkg, task.id, note = screen.findBlockedText(root) ?: "")
                     report(task, "failed", "WhatsApp dibatasi / logout")
                     return Outcome.BLOCKED
                 }
@@ -476,6 +480,7 @@ class BlastAccessibilityService : AccessibilityService() {
                 return finishAlreadySent(task, already)
             }
             Engine.status("${task.phone}: tombol Kirim tidak ditemukan")
+            diag("send_missing", pkg, task.id)
             Engine.update { it.copy(failed = it.failed + 1) }
             report(task, "failed", "Tombol kirim tidak ditemukan")
             return Outcome.FAILED
@@ -852,6 +857,7 @@ class BlastAccessibilityService : AccessibilityService() {
                 return SendRes.Pending
             }
             // Jangan tinggalkan draft siap kirim di WhatsApp blaster (nomor ini kembali ke antrean).
+            diag("send_missing_batch", pkg, t.id)
             left?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "") })
             return SendRes.Failed("Tombol kirim tidak ditemukan")
         }
@@ -995,6 +1001,7 @@ class BlastAccessibilityService : AccessibilityService() {
                     break
                 }
             }
+            if (result != null) diag("verify_fail", pkg, note = result)
             result
         } catch (e: ActivityNotFoundException) {
             "Aplikasi WhatsApp tidak ditemukan."
@@ -1030,10 +1037,36 @@ class BlastAccessibilityService : AccessibilityService() {
         startActivity(intent)
     }
 
-    /** Akar layar WhatsApp yang sedang tampil, atau null bila yang tampil aplikasi lain. */
+    /** Semua jendela WhatsApp yang tampil (jendela aktif dulu): chat + pop up / dialog di atasnya. */
+    private fun waRoots(pkg: String): List<AccessibilityNodeInfo> {
+        val out = ArrayList<AccessibilityNodeInfo>()
+        rootInActiveWindow?.let { if (it.packageName?.toString() == pkg) out.add(it) }
+        runCatching { windows }.getOrNull()?.forEach { w ->
+            val r = w.root ?: return@forEach
+            if (r.packageName?.toString() == pkg && out.none { it == r }) out.add(r)
+        }
+        return out
+    }
+
+    /**
+     * Akar layar WhatsApp yang dibaca. Bila WhatsApp menampilkan pop up di atas chat (mis. info akun bisnis),
+     * jendela aktifnya adalah pop up itu: tombol Kirim & centang ada di jendela chat di bawahnya, jadi jendela
+     * yang punya kolom ketik didahulukan. Null bila yang tampil aplikasi lain.
+     */
     private fun waRoot(pkg: String): AccessibilityNodeInfo? {
-        rootInActiveWindow?.let { if (it.packageName?.toString() == pkg) return it }
-        return windows.firstNotNullOfOrNull { w -> w.root?.takeIf { it.packageName?.toString() == pkg } }
+        val roots = waRoots(pkg)
+        if (roots.size > 1) {
+            val screen = WaScreen(pkg)
+            roots.firstOrNull { screen.findEntry(it) != null }?.let { return it }
+        }
+        return roots.firstOrNull()
+    }
+
+    /** Kirim isi semua jendela WhatsApp ke server untuk diagnosa. */
+    private suspend fun diag(kind: String, pkg: String, taskId: Long? = null, note: String = "") {
+        val screen = WaScreen(pkg)
+        val text = waRoots(pkg).mapIndexed { i, r -> "[w$i] " + screen.dump(r) }.joinToString("\n").ifBlank { "(WhatsApp tidak tampil)" }
+        api.diag(kind, (if (note.isNotBlank()) "$note\n" else "") + text, taskId)
     }
 
     /** Lapor ke server, coba ulang sampai 3 kali bila jaringan bermasalah. */
