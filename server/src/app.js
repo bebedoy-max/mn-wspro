@@ -79,6 +79,8 @@ export function createApp() {
 
   app.use('/admin', express.static(path.join(here, '..', 'public', 'admin')));
   // Aplikasi worker (dibuka di WebView APK; bisa juga di browser untuk klaim/referal).
+  // Aplikasi PC versi lama (alamat pc.apro.fly) membuka /app/: arahkan ke aplikasi worker versi PC.
+  app.use('/app', (req, res, next) => (pcHost(req) ? res.redirect(302, `/app-pc${req.url}`) : next()));
   app.use('/app', express.static(path.join(here, '..', 'public', 'app')));
   // Aplikasi worker versi PC (dibuka di panel kiri aplikasi desktop APRO BC PC).
   app.use('/app-pc', express.static(path.join(here, '..', 'public', 'app-pc')));

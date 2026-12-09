@@ -111,4 +111,5 @@ export const pcUpdateFileHandler = wrap(async (req, res) => {
 });
 
 /** Permintaan dari aplikasi PC (header X-Platform: pc dari aplikasi desktop, atau ?platform=pc dari panel). */
-export const platformOf = (req) => (String(req.get('x-platform') || req.query?.platform || '').toLowerCase() === 'pc' ? 'pc' : 'hp');
+export const platformOf = (req) => (String(req.get('x-platform') || req.query?.platform || '').toLowerCase() === 'pc'
+  || /^pc\./i.test(req.hostname || '') ? 'pc' : 'hp');
