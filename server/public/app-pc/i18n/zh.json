@@ -1,0 +1,797 @@
+{
+"t": {
+"Beranda": "首页",
+"WhatsApp": "WhatsApp",
+"Klaim": "提现",
+"Referal": "推荐",
+"Pengaturan": "设置",
+"Bantuan": "帮助",
+"Memuat...": "加载中...",
+"OK": "确定",
+"Batal": "取消",
+"Simpan": "保存",
+"Tutup": "关闭",
+"Ubah": "修改",
+"Hapus": "删除",
+"Lanjut": "继续",
+"Lanjutkan": "继续",
+"Nanti": "稍后",
+"Salin": "复制",
+"Disalin": "已复制",
+"Gagal menyalin, salin manual.": "复制失败，请手动复制。",
+"Belum ada data": "暂无数据",
+"Atur": "设置",
+"Aktifkan": "开启",
+"Matikan": "关闭",
+"Verifikasi": "验证",
+"Info blast": "群发提示",
+"Tidak tersedia": "不可用",
+"Belum tersedia": "暂不可用",
+"Belum aktif": "未开启",
+"Aktif": "已开启",
+"baru saja": "刚刚",
+"Menunggu": "待处理",
+"Dikerjakan": "进行中",
+"Centang 1": "单勾",
+"Centang 2": "双勾",
+"Dibaca": "已读",
+"Tanpa centang": "无对勾",
+"Gagal": "失败",
+"Tidak terdaftar": "未注册",
+"Dibayar": "已支付",
+"Ditolak": "已拒绝",
+"Selesai": "已完成",
+"Semua": "全部",
+"Berjalan": "运行中",
+"Dijeda": "已暂停",
+"APRO BC sedang berjalan di Island / profil kerja / aplikasi kloning": "APRO BC 正在 Island / 工作资料 / 应用分身中运行",
+"Android tidak mengizinkan Aksesibilitas untuk aplikasi di profil seperti ini, jadi blast tidak bisa berjalan di sini walaupun di Pengaturan terlihat ON (itu milik APRO BC di profil utama). Pakai APRO BC di profil utama. Butuh akun WhatsApp kedua? Pakai WhatsApp Business di profil utama.": "Android 不允许此类资料中的应用使用无障碍，因此即使设置中显示已开启（那是主资料中的 APRO BC），这里也无法群发。请使用主资料中的 APRO BC。需要第二个 WhatsApp 账号？请在主资料中使用 WhatsApp Business。",
+"Blast otomatis dari WhatsApp asli di HP kamu": "用你手机上的正版 WhatsApp 自动群发",
+"Masuk": "登录",
+"Daftar": "注册",
+"Daftar akun": "注册账号",
+"Username": "用户名",
+"Kata sandi": "密码",
+"Kode referral (opsional)": "推荐码（可选）",
+"Contoh: AB3K9XQ": "例如：AB3K9XQ",
+"Username atau kata sandi salah": "用户名或密码错误",
+"Akun admin dipakai di halaman admin, bukan di aplikasi blaster.": "管理员账号请在管理后台使用，不能用于本应用。",
+"Sesi berakhir, silakan login lagi.": "会话已过期，请重新登录。",
+"Sesi berakhir, silakan login lagi": "会话已过期，请重新登录",
+"Silakan login": "请登录",
+"Username sudah dipakai": "用户名已被使用",
+"Username 3-32 karakter: huruf, angka, titik, garis bawah": "用户名 3-32 个字符：字母、数字、点、下划线",
+"Kata sandi minimal 6 karakter": "密码至少 6 个字符",
+"Kode referral tidak ditemukan": "推荐码不存在",
+"Pendaftaran ditutup. Hubungi admin.": "注册已关闭，请联系管理员。",
+"Akun diblacklist admin": "账号已被管理员拉黑",
+"Akun nonaktif": "账号已停用",
+"Selamat datang,": "欢迎，",
+"Total saldo tersedia": "可用总余额",
+"Blast berhenti": "群发已停止",
+"Blast berjalan": "群发中",
+"Klaim saldo": "提现",
+"Aksi cepat": "快捷操作",
+"Ringkasan": "概览",
+"Terkirim hari ini": "今日已发送",
+"Reward hari ini": "今日奖励",
+"Terkirim all time": "累计已发送",
+"Reward all time": "累计奖励",
+"termasuk komisi referal": "含推荐佣金",
+"Rekening terhubung": "已绑定收款账户",
+"Rekening belum terhubung": "尚未绑定收款账户",
+"Atur rekening sekarang": "立即设置账户",
+"Peringkat harian": "每日排行",
+"Reset setiap hari pukul 00.00 WIB": "每天 00:00（UTC+7）重置",
+"Belum ada pesan terbayar hari ini. Jadilah yang pertama!": "今天还没有已付费消息，来做第一个吧！",
+"Program afiliasi": "推广计划",
+"Ajak teman bergabung dengan kode referal kamu": "用你的推荐码邀请朋友加入",
+"Aktivitas terbaru": "最近动态",
+"Belum ada pesan terkirim. Tekan START untuk mulai blast.": "还没有发送消息。点击 START 开始群发。",
+"tanpa gambar": "无图片",
+"pakai gambar": "带图片",
+"Ketuk untuk memasang (tanpa uninstall)": "点击安装（无需卸载）",
+"Akun WhatsApp di HP ini dipakai untuk mengirim pesan kampanye.": "本机的 WhatsApp 账号用于发送推广消息。",
+"Blast berjalan dari WhatsApp asli di HP kamu.": "群发通过你手机上的正版 WhatsApp 进行。",
+"Buka di aplikasi APRO BC": "请在 APRO BC 应用中打开",
+"Fitur blast hanya bisa dijalankan dari aplikasi Android karena perlu menekan tombol Kirim di WhatsApp.": "群发只能在 Android 应用中运行，因为需要点击 WhatsApp 的发送按钮。",
+"Aplikasi WhatsApp yang dipakai": "使用的 WhatsApp 应用",
+"Pastikan sudah login di HP ini.": "请确保已在本机登录。",
+"Terpasang": "已安装",
+"Belum terpasang": "未安装",
+"Nomor WhatsApp di HP ini": "本机的 WhatsApp 号码",
+"Nomor WA Business di HP ini": "本机的 WA Business 号码",
+"Cari negara atau kode": "搜索国家或区号",
+"Nomor WhatsApp": "WhatsApp 号码",
+"Terverifikasi.": "已验证。",
+"Dicek ulang otomatis setiap START.": "每次 START 时自动重新检查。",
+"Wajib diverifikasi sebelum START.": "START 前必须验证。",
+"Pilih kode negara, isi nomor WhatsApp kamu sendiri, lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat \"Anda\"). Tidak ada pesan yang dikirim.": "选择国家区号，输入你自己的 WhatsApp 号码，然后点击验证。应用会打开与该号码的聊天，确认是你的账号（“你”聊天）。不会发送任何消息。",
+"Memverifikasi... WhatsApp akan terbuka sebentar, jangan sentuh layar.": "验证中... WhatsApp 会短暂打开，请勿触碰屏幕。",
+"Kirim pesan": "发送消息",
+"Normal": "普通",
+"Batch": "批量",
+"Pakai Gambar": "带图片",
+"Tanpa Gambar": "无图片",
+"Gambar kampanye ikut dikirim bersama pesan.": "推广图片会随消息一起发送。",
+"Hanya teks yang dikirim, gambar kampanye dilewati.": "只发送文字，跳过推广图片。",
+"Kecepatan kirim": "发送速度",
+"Maks pesan": "最多消息数",
+"0 = Unlimited": "0 = 不限",
+"Istirahat Acak": "随机休息",
+"Jeda istirahat acak anti deteksi": "随机休息，防止被检测",
+"Efek Mengetik": "打字效果",
+"Khusus Aman Banget dan Tanpa Gambar": "仅限 Aman Banget 且无图片",
+"Jumlah per batch": "每批数量",
+"Aplikasi membuat": "应用会先为",
+"draft": "草稿",
+"Semua draft": "所有草稿",
+"dikirim beruntun": "依次发送",
+", jeda 2–3 detik per pesan sambil membaca centang.": "，每条间隔 2–3 秒，同时读取对勾。",
+"Istirahat": "休息",
+"45–90 detik antar batch (sekalian cek ulang centang 2), lalu batch berikutnya.": "每批之间休息 45–90 秒（同时复查双勾），然后下一批。",
+"Batch hanya untuk pesan teks (draft WhatsApp tidak bisa menyimpan gambar). Pengiriman beruntun lebih berisiko dibatasi WhatsApp.": "批量模式仅限文字（WhatsApp 草稿无法保存图片）。连续发送更容易被 WhatsApp 限制。",
+"Izin HP": "手机权限",
+"Wajib aktif agar aplikasi bisa menekan tombol Kirim.": "必须开启，应用才能点击发送按钮。",
+"Aksesibilitas belum aktif": "无障碍未开启",
+"Aksesibilitas aktif": "无障碍已开启",
+"Ketuk Aktifkan, pilih APRO BC, lalu nyalakan.": "点击开启，选择 APRO BC，然后打开开关。",
+"Siap blast.": "可以开始群发。",
+"Tombol abu-abu / \"restricted setting\"? Buka": "开关是灰色 / “受限设置”？打开",
+"Info aplikasi": "应用信息",
+"→ titik tiga / \"Remove restriction\" → izinkan, lalu nyalakan lagi.": "→ 三个点 / “解除限制” → 允许，然后重新开启。",
+"Mau buka aplikasi bank?": "要打开银行应用？",
+"Livin, BCA mobile, dll. menolak dibuka selama Aksesibilitas aplikasi lain aktif. Matikan dulu, nyalakan lagi sebelum START.": "其他应用的无障碍开启时，银行应用会拒绝打开。先关闭，START 前再开启。",
+"Matikan Aksesibilitas otomatis saat blast berhenti": "群发停止时自动关闭无障碍",
+"Aksesibilitas dimatikan. Aplikasi bank sudah bisa dibuka.": "无障碍已关闭，现在可以打开银行应用。",
+"Penghemat baterai": "省电",
+"Pilih \"Tanpa batasan\" agar blast tidak dihentikan HP.": "选择“无限制”，避免手机中断群发。",
+"Siap": "就绪",
+"Selama blast: biarkan layar menyala dan HP tidak terkunci, jangan sentuh layar saat WhatsApp terbuka otomatis. Hentikan kapan saja dengan tombol STOP di bawah atau di notifikasi.": "群发期间：保持屏幕亮着、手机不锁屏，WhatsApp 自动打开时不要触碰屏幕。随时可用下方或通知栏的 STOP 按钮停止。",
+"Log aktivitas blast muncul di sini.": "群发日志会显示在这里。",
+"Maks pesan: Unlimited": "最多消息数：不限",
+"Istirahat Acak aktif": "随机休息已开启",
+"Istirahat Acak mati": "随机休息已关闭",
+"Efek Mengetik aktif": "打字效果已开启",
+"Efek Mengetik mati": "打字效果已关闭",
+"Kecepatan kirim tersimpan": "发送速度已保存",
+"Mode Batch aktif": "批量模式已开启",
+"Mode Normal aktif": "普通模式已开启",
+"Update aplikasi APRO BC ke versi terbaru untuk verifikasi nomor.": "请将 APRO BC 更新到最新版本以验证号码。",
+"Isi nomor WhatsApp dulu": "请先输入 WhatsApp 号码",
+"Aktifkan Aksesibilitas dulu agar nomor bisa diverifikasi.": "请先开启无障碍才能验证号码。",
+"Nomor WhatsApp terverifikasi": "WhatsApp 号码已验证",
+"Verifikasi gagal": "验证失败",
+"Nomor WhatsApp tidak valid": "WhatsApp 号码无效",
+"Buka aplikasi APRO BC di HP untuk mulai blast.": "请在手机上打开 APRO BC 应用开始群发。",
+"Pasang update aplikasi dulu sebelum START.": "START 前请先安装应用更新。",
+"Tidak ada kampanye aktif": "暂无进行中的活动",
+"Belum ada kampanye yang berjalan saat ini. Coba lagi nanti.": "目前没有进行中的活动，请稍后再试。",
+"Tidak bisa mulai blast": "无法开始群发",
+"Isi dan verifikasi dulu nomor WhatsApp kamu.": "请先填写并验证你的 WhatsApp 号码。",
+"Isi dan verifikasi dulu nomor WA Business kamu.": "请先填写并验证你的 WA Business 号码。",
+"Aplikasi WhatsApp tidak dikenal": "未知的 WhatsApp 应用",
+"Kecepatan kirim tidak dikenal": "未知的发送速度",
+"Mode kirim tidak dikenal": "未知的发送模式",
+"Jumlah batch tidak valid": "批量数量无效",
+"Maks pesan harus angka 0 - 100.000 (0 = tanpa batas)": "最多消息数须为 0 - 100,000（0 = 不限）",
+"Tarik saldo ke bank, e-wallet, USDT, atau Binance.": "提现到银行、电子钱包、USDT 或 Binance。",
+"Saldo bisa ditarik": "可提现余额",
+"Tarik saldo": "提现",
+"Batas penarikan hari ini sudah tercapai.": "今日提现次数已达上限。",
+"Rekening penarikan": "收款账户",
+"Maksimal 2 rekening, pilih salah satu saat menarik saldo. Tidak bisa diubah/dihapus selama ada penarikan yang diproses.": "最多 2 个账户，提现时选择其一。提现处理中时不能修改/删除。",
+"Tambah": "添加",
+"Belum ada rekening. Atur rekening dulu sebelum menarik saldo.": "还没有账户，请先添加账户再提现。",
+"Riwayat penarikan": "提现记录",
+"Belum ada penarikan.": "暂无提现记录。",
+"Hapus rekening?": "删除账户？",
+"Rekening dihapus": "账户已删除",
+"Tambah rekening": "添加账户",
+"Ubah rekening": "修改账户",
+"Pastikan data sesuai. Salah alamat/nomor = dana tidak bisa dikembalikan.": "请确认信息正确。地址/号码错误将无法退回资金。",
+"Bank": "银行",
+"E-wallet": "电子钱包",
+"USDT": "USDT",
+"Binance": "Binance",
+"Jaringan": "网络",
+"Metode": "方式",
+"Nama pemilik rekening": "账户持有人姓名",
+"Nomor rekening / HP e-wallet": "账号 / 电子钱包手机号",
+"Binance ID": "Binance ID",
+"Alamat dompet USDT": "USDT 钱包地址",
+"6-12 angka": "6-12 位数字",
+"Diawali huruf T, 34 karakter": "以 T 开头，34 个字符",
+"Diawali 0x, 42 karakter": "以 0x 开头，42 个字符",
+"Binance ID ada di profil aplikasi Binance (bukan email/nomor HP).": "Binance ID 在 Binance 应用的个人资料中（不是邮箱/手机号）。",
+"Pastikan jaringan sama dengan alamat dompet kamu. Salah jaringan = USDT hilang.": "请确保网络与钱包地址一致。网络错误 = USDT 丢失。",
+"Rekening tersimpan": "账户已保存",
+"Belum ada metode penarikan yang tersedia. Hubungi admin.": "暂无可用的提现方式，请联系管理员。",
+"Pilih rekening tujuan dan jumlah": "选择收款账户和金额",
+"Jumlah (Rp)": "金额 (Rp)",
+"Isi jumlah untuk melihat rincian.": "输入金额查看明细。",
+"Ajukan": "提交",
+"Diajukan": "申请金额",
+"Biaya penarikan": "提现手续费",
+"Diterima": "到账",
+"Kurs": "汇率",
+"Biaya jaringan": "网络手续费",
+"Kurs dikunci saat diajukan.": "提交时锁定汇率。",
+"Penarikan diajukan. Admin akan memproses.": "提现已提交，管理员将处理。",
+"Kurs USDT belum tersedia. Coba lagi nanti.": "USDT 汇率暂不可用，请稍后再试。",
+"Jumlah tidak valid": "金额无效",
+"Isi rekening penarikan dulu": "请先添加收款账户",
+"Rekening tidak ditemukan": "找不到账户",
+"Rekening ini sudah tersimpan": "该账户已保存",
+"Rekening tidak bisa diubah saat ada penarikan yang sedang diproses": "提现处理中时不能修改账户",
+"Pilih metode penarikan": "请选择提现方式",
+"Metode penarikan ini sedang tidak tersedia": "该提现方式暂不可用",
+"Nama pemilik rekening 3-60 huruf": "持有人姓名 3-60 个字母",
+"Nama 2-60 karakter": "名称 2-60 个字符",
+"Binance ID harus 6-12 angka (lihat di profil aplikasi Binance)": "Binance ID 须为 6-12 位数字（见 Binance 应用个人资料）",
+"Alamat TRC20 diawali huruf T, 34 karakter": "TRC20 地址以 T 开头，34 个字符",
+"Hubungkan akun Telegram kamu dulu, lalu join channel pembayaran APRO BC.": "请先绑定 Telegram 账号，然后加入 APRO BC 付款频道。",
+"Join channel pembayaran APRO BC dulu sebelum menarik saldo.": "提现前请先加入 APRO BC 付款频道。",
+"Ajak teman bergabung dan dapatkan komisi dari setiap pesan yang mereka kirim.": "邀请朋友加入，他们每发一条消息你都能获得佣金。",
+"Tim": "团队",
+"anggota": "成员",
+"Pesan tim": "团队消息",
+"terkirim": "已发送",
+"Bonus": "奖金",
+"Dapat": "可获得",
+"(level 1),": "（一级），",
+"(level 2),": "（二级），",
+"(level 1)": "（一级）",
+"(level 2) untuk setiap pesan berbayar yang dikirim tim kamu.": "（二级），团队每发送一条已付费消息即可获得。",
+"(level 3) untuk setiap pesan berbayar yang dikirim tim kamu.": "（三级），团队每发送一条已付费消息即可获得。",
+"(level 1) untuk setiap pesan berbayar yang dikirim tim kamu.": "（一级），团队每发送一条已付费消息即可获得。",
+"Kode referal kamu": "你的推荐码",
+"Link cepat": "快捷链接",
+"Bagikan ke teman": "分享给朋友",
+"Anggota tim": "团队成员",
+"Belum ada anggota tim. Bagikan kode referal kamu!": "还没有团队成员，快分享你的推荐码吧！",
+"Program referal sedang tidak aktif. Kode tetap bisa dibagikan.": "推荐计划暂未开启，仍可分享推荐码。",
+"Kode disalin": "推荐码已复制",
+"Link disalin": "链接已复制",
+"Akun dan aplikasi APRO BC.": "APRO BC 账号与应用。",
+"Kode referal:": "推荐码：",
+"Bahasa": "语言",
+"Telegram": "Telegram",
+"Sidik jari": "指纹",
+"Belum aktif · ketuk untuk mengaktifkan": "未开启 · 点击开启",
+"Ganti kata sandi": "修改密码",
+"Ubah kata sandi akun": "修改账号密码",
+"Aksesibilitas": "无障碍",
+"Atur ke \"Tanpa batasan\"": "设为“无限制”",
+"Izin & \"Remove restriction\"": "权限与“解除限制”",
+"Aplikasi": "应用",
+"Keluar": "退出登录",
+"Keluar dari akun?": "退出账号？",
+"Blast yang berjalan akan dihentikan.": "正在进行的群发将被停止。",
+"Kata sandi lama": "旧密码",
+"Kata sandi baru": "新密码",
+"Ulangi kata sandi baru": "再次输入新密码",
+"Kata sandi baru tidak sama": "两次新密码不一致",
+"Kata sandi diganti": "密码已修改",
+"Kata sandi lama salah": "旧密码错误",
+"Kata sandi salah": "密码错误",
+"Setelah unduhan selesai, buka file APK lalu tekan Instal / Update. Tidak perlu uninstall; akun & saldo aman.": "下载完成后打开 APK 文件，点击安装 / 更新。无需卸载，账号和余额安全。",
+"Update sekarang": "立即更新",
+"Terhubung": "已绑定",
+"Belum terhubung · ketuk untuk menghubungkan": "未绑定 · 点击绑定",
+"Akun Telegram": "Telegram 账号",
+"Buka channel pembayaran": "打开付款频道",
+"Wajib join sebelum menarik saldo": "提现前必须加入",
+"Ganti akun Telegram": "更换 Telegram 账号",
+"Verifikasi dulu dengan sidik jari atau kode ke Telegram lama": "需先用指纹或发送到旧 Telegram 的验证码验证",
+"Akun Telegram lama hilang / tidak bisa dibuka? Hubungi admin untuk reset.": "旧 Telegram 账号丢失/无法打开？请联系管理员重置。",
+"Fitur Telegram belum diaktifkan admin.": "管理员尚未开启 Telegram 功能。",
+"Akun Telegram sudah terhubung": "Telegram 账号已绑定",
+"Buka bot dengan akun Telegram baru lalu tekan START.": "用新的 Telegram 账号打开机器人并点击 START。",
+"Tekan START di bot Telegram, lalu kembali ke aplikasi.": "在 Telegram 机器人中点击 START，然后返回应用。",
+"Bot Telegram belum diatur admin": "管理员尚未设置 Telegram 机器人",
+"Akun Telegram belum terhubung": "Telegram 账号未绑定",
+"Butuh bantuan?": "需要帮助？",
+"Ada kendala saat blast, penarikan, atau akun? Tim APRO BC siap membantu lewat Telegram official.": "群发、提现或账号有问题？APRO BC 团队通过官方 Telegram 为你提供帮助。",
+"Kendala blast / WhatsApp": "群发 / WhatsApp 问题",
+"Penarikan saldo belum masuk": "提现尚未到账",
+"Lupa kata sandi / akun diblokir": "忘记密码 / 账号被封",
+"Sertakan username APRO BC kamu agar cepat dibantu.": "请附上你的 APRO BC 用户名，以便快速处理。",
+"Join channel pembayaran": "加入付款频道",
+"Wajib sebelum menarik saldo": "提现前必须完成",
+"Bukti setiap penarikan diumumkan di channel Telegram APRO BC. Selesaikan langkah berikut, lalu tarik saldo lagi.": "每笔提现凭证都会在 APRO BC Telegram 频道公布。完成以下步骤后再次提现。",
+"Hubungkan akun Telegram": "绑定 Telegram 账号",
+"Sudah terhubung": "已绑定",
+"Buka bot APRO BC lalu tekan START": "打开 APRO BC 机器人并点击 START",
+"Hubungkan": "绑定",
+"Pakai akun Telegram yang sama": "使用同一个 Telegram 账号",
+"Buka channel": "打开频道",
+"Sudah, tarik lagi": "已完成，再次提现",
+"Hubungkan Telegram": "绑定 Telegram",
+"Ikuti 3 langkah ini": "按照以下 3 个步骤操作",
+"Buka bot APRO BC di Telegram": "在 Telegram 中打开 APRO BC 机器人",
+"Tekan tombol di bawah, aplikasi Telegram akan terbuka.": "点击下方按钮，将打开 Telegram 应用。",
+"Buka Telegram": "打开 Telegram",
+"Tekan START di bot": "在机器人中点击 START",
+"Kembali ke aplikasi APRO BC": "返回 APRO BC 应用",
+"Status terhubung dicek otomatis.": "会自动检查绑定状态。",
+"Telegram tidak terbuka?": "Telegram 没有打开？",
+"Buka aplikasi Telegram sendiri, cari": "自己打开 Telegram 应用，搜索",
+", lalu kirim pesan ini ke bot:": "，然后向机器人发送以下消息：",
+"Kode berlaku 15 menit.": "验证码 15 分钟内有效。",
+"Menunggu kamu menekan START di bot...": "等待你在机器人中点击 START...",
+"Saya sudah tekan START": "我已点击 START",
+"Telegram tidak bisa dibuka otomatis. Pakai cara di kotak \"Telegram tidak terbuka?\".": "无法自动打开 Telegram，请使用“Telegram 没有打开？”框中的方法。",
+"Telegram terhubung": "Telegram 已绑定",
+"Konfirmasi penarikan": "确认提现",
+"Konfirmasi ganti kata sandi": "确认修改密码",
+"Konfirmasi ganti akun Telegram": "确认更换 Telegram 账号",
+"Aktifkan sidik jari": "开启指纹",
+"Aktifkan sidik jari?": "开启指纹？",
+"Kode 6 angka dikirim ke akun Telegram kamu yang terhubung.": "6 位验证码已发送到你绑定的 Telegram 账号。",
+"Kode verifikasi": "验证码",
+"Kirim ulang": "重新发送",
+"Mengirim kode...": "正在发送验证码...",
+"Kode terkirim ke Telegram. Buka chat bot APRO BC.": "验证码已发送到 Telegram，请打开 APRO BC 机器人聊天。",
+"Kode salah": "验证码错误",
+"Sesi verifikasi kedaluwarsa. Ulangi lagi.": "验证会话已过期，请重试。",
+"Terlalu banyak percobaan. Ulangi verifikasi.": "尝试次数过多，请重新验证。",
+"Sidik jari tidak cocok dengan akun ini. Pakai kode Telegram.": "指纹与此账号不匹配，请使用 Telegram 验证码。",
+"Verifikasi dulu dengan sidik jari atau kode Telegram": "请先用指纹或 Telegram 验证码验证",
+"Verifikasi dulu sebelum mengaktifkan sidik jari": "开启指纹前请先验证",
+"Kunci sidik jari tidak valid": "指纹密钥无效",
+"Tanda tangan sidik jari tidak valid": "指纹签名无效",
+"Jenis verifikasi tidak dikenal": "未知的验证类型",
+"Berikutnya cukup tempel sidik jari untuk penarikan, ganti kata sandi, dan ganti akun Telegram, tanpa menunggu kode.": "以后提现、修改密码和更换 Telegram 只需验证指纹，无需等待验证码。",
+"Sidik jari aktif": "指纹已开启",
+"Sidik jari sudah aktif": "指纹已开启",
+"Gagal mengaktifkan sidik jari": "开启指纹失败",
+"Sidik jari hanya di aplikasi APRO BC versi terbaru": "指纹仅限最新版 APRO BC 应用",
+"Sidik jari HP ini belum terdaftar. Hubungkan Telegram dulu atau hubungi admin.": "本机指纹未注册。请先绑定 Telegram 或联系管理员。",
+"Hubungkan akun Telegram dulu.": "请先绑定 Telegram 账号。",
+"HP ini tidak punya sidik jari yang terdaftar. Verifikasi memakai kode Telegram.": "本机没有已注册的指纹，将使用 Telegram 验证码验证。",
+"Hubungkan akun Telegram dulu, atau hubungi admin untuk reset.": "请先绑定 Telegram 账号，或联系管理员重置。",
+"Masukkan kata sandi": "输入密码",
+"Kata sandi akun": "账号密码",
+"Sidik jari di HP berubah, aktifkan ulang": "手机指纹已变更，请重新开启",
+"Sidik jari tidak tersedia di HP ini": "本机不支持指纹",
+"Blast dimulai": "群发已开始",
+"Blast dihentikan": "群发已停止",
+"Status blast": "群发状态",
+"Menunggu jeda kirim": "等待发送间隔",
+"Menunggu jeda batch": "等待批次间隔",
+"Istirahat acak": "随机休息",
+"Istirahat batch": "批次休息",
+"Nomor yang belum terkirim dikembalikan ke antrean": "未发送的号码已退回队列",
+"Nomor terverifikasi": "号码已验证",
+"Akun WhatsApp di HP ini dibatasi/diblokir atau belum login.": "本机的 WhatsApp 账号被限制/封禁或未登录。",
+"WhatsApp tidak terbuka. Pastikan WhatsApp sudah login di HP ini.": "WhatsApp 未打开。请确保本机已登录 WhatsApp。",
+"Aplikasi WhatsApp tidak ditemukan.": "未找到 WhatsApp 应用。",
+"Aplikasi WhatsApp tidak ditemukan. Blast dihentikan.": "未找到 WhatsApp 应用，群发已停止。",
+"Berhenti: aplikasi WhatsApp tidak ditemukan": "已停止：未找到 WhatsApp 应用",
+"Isi dan verifikasi nomor WhatsApp kamu dulu di menu WhatsApp.": "请先在 WhatsApp 菜单填写并验证你的 WhatsApp 号码。",
+"Tidak ada kampanye aktif saat ini. Blast dihentikan, coba lagi nanti.": "目前没有进行中的活动，群发已停止，请稍后再试。",
+"WhatsApp yang dipilih belum terdaftar / belum login di HP ini. Kalau kamu memakai WhatsApp Business, pilih \"WA Business\" di menu WhatsApp lalu START lagi.": "所选 WhatsApp 未在本机注册/登录。如果你使用 WhatsApp Business，请在 WhatsApp 菜单选择“WA Business”后再次 START。",
+"WhatsApp di HP kamu belum terdaftar / belum login di aplikasi yang dipilih. Kalau kamu memakai WhatsApp Business, pilih \"WA Business\" di menu WhatsApp, lalu START lagi.": "你手机上所选应用的 WhatsApp 未注册/登录。如果你使用 WhatsApp Business，请在 WhatsApp 菜单选择“WA Business”后再次 START。",
+"WhatsApp yang dipilih belum terdaftar / belum login di HP ini. Pakai WA Business? Pilih \"WA Business\" lalu verifikasi lagi.": "所选 WhatsApp 未在本机注册/登录。使用 WA Business？请选择“WA Business”后重新验证。",
+"Akun WhatsApp kamu sepertinya dibatasi/diblokir atau keluar (logout). Blast dihentikan. Buka WhatsApp untuk memeriksanya.": "你的 WhatsApp 账号可能被限制/封禁或已退出登录。群发已停止，请打开 WhatsApp 检查。",
+"Aksesibilitas dimatikan otomatis. Aktifkan lagi sebelum START berikutnya.": "无障碍已自动关闭，下次 START 前请重新开启。",
+"Silakan login dulu": "请先登录",
+"Aplikasi WhatsApp yang dipilih belum terpasang di HP ini": "所选 WhatsApp 应用未安装在本机",
+"Aksesibilitas APRO BC belum aktif": "APRO BC 无障碍未开启",
+"Masih ikon jam (tertunda)": "仍显示时钟图标（等待中）",
+"Centang tidak terbaca": "无法读取对勾",
+"Chat tidak terbuka": "聊天未打开",
+"Tombol kirim tidak ditemukan": "找不到发送按钮",
+"Gagal mengetik pesan": "输入消息失败",
+"Gagal mengunduh gambar": "下载图片失败",
+"Tidak didukung": "不支持",
+"Tugas tidak ditemukan": "找不到任务",
+"Tidak ditemukan": "未找到",
+"Status tidak dikenal": "未知状态",
+"ID tidak valid": "ID 无效",
+"Terjadi kesalahan server": "服务器错误",
+"JSON tidak valid": "请求无效",
+"Akun tidak ditemukan": "找不到账号",
+"Failed to fetch": "无法连接服务器，请检查网络。",
+"Menyiapkan...": "准备中..."
+},
+"p": [
+[
+"Nomor {p} tidak valid / tidak terdaftar di WhatsApp. Periksa kode negara di menu WhatsApp, lalu verifikasi ulang.",
+"号码 {p} 无效 / 未注册 WhatsApp。请在 WhatsApp 菜单检查国家区号，然后重新验证。"
+],
+[
+"Blast berhenti: {n} pesan beruntun tanpa centang. Periksa internet / akun WhatsApp kamu (mungkin dibatasi).",
+"群发已停止：连续 {n} 条消息没有对勾。请检查网络 / WhatsApp 账号（可能被限制）。"
+],
+[
+"Blast berhenti: {n} pesan beruntun gagal dikirim. Periksa WhatsApp kamu (mungkin dibatasi atau logout).",
+"群发已停止：连续 {n} 条消息发送失败。请检查 WhatsApp（可能被限制或已退出登录）。"
+],
+[
+"Nomor {p} bukan akun WhatsApp yang login di HP ini. Isi nomor WhatsApp kamu sendiri.",
+"号码 {p} 不是本机登录的 WhatsApp 账号。请输入你自己的 WhatsApp 号码。"
+],
+[
+"Belum terhubung. Pastikan sudah menekan START di bot @{u}, lalu coba lagi.",
+"尚未绑定。请确认已在 @{u} 机器人中点击 START，然后重试。"
+],
+[
+"Level 1 = diajak langsung oleh kamu, level 2-{n} = diajak oleh tim kamu.",
+"一级 = 你直接邀请，二至 {n} 级 = 你的团队邀请。"
+],
+[
+"Kode gagal dikirim ke Telegram: {e}. Pastikan bot tidak kamu blokir.",
+"验证码发送到 Telegram 失败：{e}。请确认你没有屏蔽机器人。"
+],
+[
+"Maks pesan tercapai: {n} pesan terkirim. Blast berhenti otomatis.",
+"已达最多消息数：已发送 {n} 条，群发自动停止。"
+],
+[
+"pesan untuk {n} nomor (nomor tidak terdaftar langsung ketahuan).",
+"（{n} 个号码，未注册号码会立即识别）。"
+],
+[
+"Dapat {x} untuk setiap pesan yang dikirim teman yang kamu ajak",
+"你邀请的朋友每发送一条消息，你可获得 {x}"
+],
+[
+"{p}: WhatsApp membuka layar pilih kontak, gambar tidak dikirim",
+"{p}：WhatsApp 打开了选择联系人界面，图片未发送"
+],
+[
+"[Batch] selesai {n} nomor. Istirahat sebelum batch berikutnya",
+"[批量] 已完成 {n} 个号码，下一批前休息"
+],
+[
+"{n} nomor batch yang belum terkirim dikembalikan ke antrean",
+"{n} 个未发送的批量号码已退回队列"
+],
+[
+"{x} sedang tidak tersedia. Ganti rekening penarikan dulu.",
+"{x} 暂不可用，请先更换收款账户。"
+],
+[
+"Minimal diterima {a} USDT (jumlah ini menjadi {b} USDT)",
+"最低到账 {a} USDT（此金额为 {b} USDT）"
+],
+[
+"Maksimal {n} rekening. Ubah atau hapus salah satu.",
+"最多 {n} 个账户，请修改或删除一个。"
+],
+[
+"Jumlah harus lebih besar dari biaya penarikan {x}",
+"金额须大于提现手续费 {x}"
+],
+[
+"Tombol START ada di bagian bawah chat bot @{u}.",
+"START 按钮在 @{u} 机器人聊天的底部。"
+],
+[
+"Sesi ini: {a} centang · {b} centang 2 · {c} gagal · {d}",
+"本次：{a} 单勾 · {b} 双勾 · {c} 失败 · {d}"
+],
+[
+"Terkirim ke {p}, memantau centang (jeda {n} dtk)",
+"已发送给 {p}，正在监控对勾（间隔 {n} 秒）"
+],
+[
+"Batas penarikan {n}x per hari sudah tercapai",
+"已达到每天 {n} 次的提现上限"
+],
+[
+"Saldo belum mencapai minimal penarikan {x}.",
+"余额未达到最低提现额 {x}。"
+],
+[
+"Blast berhenti otomatis setelah {n} pesan",
+"发送 {n} 条后自动停止"
+],
+[
+"Tunggu {n} detik untuk kirim ulang kode",
+"请等待 {n} 秒后重新发送"
+],
+[
+"Nomor {p} tidak terdaftar di WhatsApp.",
+"号码 {p} 未注册 WhatsApp。"
+],
+[
+"Istirahat acak {n} dtk setelah {m} pesan",
+"发送 {m} 条后随机休息 {n} 秒"
+],
+[
+"Maksimal penarikan sesuai saldo: {x}",
+"最多可提现余额：{x}"
+],
+[
+"Cek ulang {p}: dibaca (centang biru)",
+"复查 {p}：已读（蓝勾）"
+],
+[
+"Gagal mengunduh gambar kampanye: {e}",
+"下载推广图片失败：{e}"
+],
+[
+"Minimal {a} · biaya {b} · maks {c}x/hari",
+"最低 {a} · 手续费 {b} · 每天最多 {c} 次"
+],
+[
+"Alamat {x} diawali 0x, 42 karakter",
+"{x} 地址以 0x 开头，42 个字符"
+],
+[
+"{p}: tombol Kirim tidak ditemukan",
+"{p}：找不到发送按钮"
+],
+[
+"Total penghasilan {a} · {b} ditarik",
+"总收入 {a} · 已提现 {b}"
+],
+[
+"Peringkat kamu #{a} dari {b} worker",
+"你的排名 #{a} / {b} 位用户"
+],
+[
+"Blast berhenti karena galat: {e}",
+"群发因错误停止：{e}"
+],
+[
+"Nomor WhatsApp {p} terverifikasi",
+"WhatsApp 号码 {p} 已验证"
+],
+[
+"{p} tidak terdaftar di WhatsApp",
+"{p} 未注册 WhatsApp"
+],
+[
+"Gagal melapor status {s} untuk {p}",
+"上报 {p} 的状态 {s} 失败"
+],
+[
+"{p}: Masih ikon jam (tertunda)",
+"{p}：仍显示时钟图标（等待中）"
+],
+[
+"Mengetik pesan ({n} karakter)",
+"正在输入消息（{n} 个字符）"
+],
+[
+"Server: {e}. Coba lagi 15 dtk",
+"服务器：{e}。15 秒后重试"
+],
+[
+"Nomor {a} harus {b} digit angka",
+"{a} 号码须为 {b} 位数字"
+],
+[
+"Memeriksa nomor WhatsApp {p}",
+"正在检查 WhatsApp 号码 {p}"
+],
+[
+"{a} · {b} · minimal penarikan {c}",
+"{a} · {b} · 最低提现 {c}"
+],
+[
+"Update {v} tersedia (wajib)",
+"有新版本 {v}（必须更新）"
+],
+[
+"Maksimal {x} (sesuai saldo)",
+"最多 {x}（按余额）"
+],
+[
+"{p}: dibaca (centang biru)",
+"{p}：已读（蓝勾）"
+],
+[
+"{p}: Centang tidak terbaca",
+"{p}：无法读取对勾"
+],
+[
+"Telegram terhubung · @{u}",
+"Telegram 已绑定 · @{u}"
+],
+[
+"{p}: gagal mengetik pesan",
+"{p}：输入消息失败"
+],
+[
+"[Batch] cek centang · {p}",
+"[批量] 检查对勾 · {p}"
+],
+[
+"{x}/pesan · tanpa gambar",
+"{x}/条 · 无图片"
+],
+[
+"{x}/pesan · pakai gambar",
+"{x}/条 · 带图片"
+],
+[
+"Cek ulang {p}: centang 2",
+"复查 {p}：双勾"
+],
+[
+"Cek ulang {p}: centang 1",
+"复查 {p}：单勾"
+],
+[
+"{p}: chat tidak terbuka",
+"{p}：聊天未打开"
+],
+[
+"Level {a} · bergabung {b}",
+"{a} 级 · 加入于 {b}"
+],
+[
+"Terhubung sebagai @{u}",
+"已绑定为 @{u}"
+],
+[
+"Akun diblacklist: {r}",
+"账号已被拉黑：{r}"
+],
+[
+"Minimal penarikan {x}",
+"最低提现 {x}"
+],
+[
+"Chat @{u} di Telegram",
+"在 Telegram 联系 @{u}"
+],
+[
+"[Batch] draft {a}/{b} · {p}",
+"[批量] 草稿 {a}/{b} · {p}"
+],
+[
+"[Batch] kirim {a}/{b} · {p}",
+"[批量] 发送 {a}/{b} · {p}"
+],
+[
+"Minimal {a} · biaya {b}",
+"最低 {a} · 手续费 {b}"
+],
+[
+"Minimal diterima {x}",
+"最低到账 {x}"
+],
+[
+"Versi {a} · terbaru {b}",
+"版本 {a} · 最新 {b}"
+],
+[
+"Update {v} tersedia",
+"有新版本 {v}"
+],
+[
+"[{c}] membuka chat {p}",
+"[{c}] 正在打开与 {p} 的聊天"
+],
+[
+"Blast berhenti: {e}",
+"群发已停止：{e}"
+],
+[
+"Lapor {s} ditolak: {e}",
+"上报 {s} 被拒绝：{e}"
+],
+[
+"Tarik saldo ({x})",
+"提现（{x}）"
+],
+[
+"Tarik semua ({x})",
+"全部提现（{x}）"
+],
+[
+"Kirim ulang ({n})",
+"重新发送（{n}）"
+],
+[
+"Data tersisa {n}",
+"剩余 {n} 个号码"
+],
+[
+"Terhubung · @{u}",
+"已绑定 · @{u}"
+],
+[
+"Batch {n} nomor",
+"每批 {n} 个号码"
+],
+[
+"{n} digit angka",
+"{n} 位数字"
+],
+[
+"Mengirim ke {p}",
+"正在发送给 {p}"
+],
+[
+"{p}: centang 1",
+"{p}：单勾"
+],
+[
+"{p}: centang 2",
+"{p}：双勾"
+],
+[
+"{n} hari lalu",
+"{n} 天前"
+],
+[
+"{n} centang 2",
+"{n} 个双勾"
+],
+[
+"Bergabung {d}",
+"加入于 {d}"
+],
+[
+"{p}: tertunda",
+"{p}：等待中"
+],
+[
+"Berhenti: {e}",
+"已停止：{e}"
+],
+[
+"{n} mnt lalu",
+"{n} 分钟前"
+],
+[
+"{n} jam lalu",
+"{n} 小时前"
+],
+[
+"diajukan {x}",
+"申请 {x}"
+],
+[
+"Minimal {a}",
+"最低 {a}"
+],
+[
+"{n} komisi",
+"{n} 笔佣金"
+],
+[
+"{x} · {n} dtk",
+"{x} · {n} 秒"
+],
+[
+"{x}/pesan",
+"{x}/条"
+],
+[
+"sejak {d}",
+"自 {d} 起"
+],
+[
+"{n} pesan",
+"{n} 条"
+],
+[
+"{n} nomor",
+"{n} 个号码"
+],
+[
+"Versi {v}",
+"版本 {v}"
+],
+[
+"{n} mnt",
+"{n} 分钟"
+],
+[
+"Min {x}",
+"最低 {x}"
+],
+[
+"{x} (×{n})",
+"{x}（×{n}）"
+]
+]
+}

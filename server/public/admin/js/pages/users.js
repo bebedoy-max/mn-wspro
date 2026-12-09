@@ -1,7 +1,7 @@
 // Manajemen pengguna: statistik, tab, pencarian, daftar berhalaman, dan detail lengkap per akun.
 import {
   $, $$, ago, api, avatar, badge, confirmBox, copyBtn, date, download, empty, esc, icon, isSuper, modal, modalHead,
-  num, pageHead, pager, panel, promptBox, rp, session, stat, table, tabs, time, toast,
+  num, pageHead, pager, panel, platBadge, promptBox, rp, session, stat, table, tabs, time, toast,
 } from '../lib.js';
 
 const ROLE_LABEL = { superadmin: 'Super Admin', admin: 'Admin', blaster: 'Blaster' };
@@ -200,7 +200,7 @@ export async function openUser(id, onChange) {
         <td>${num(x.n)}</td><td>${num(x.delivered)} <span class="muted small">${pct(x.delivered, x.n)}</span></td><td>${num(x.read)} <span class="muted small">${pct(x.read, x.n)}</span></td>
         <td>${time(x.first_at)}</td><td>${time(x.last_at)}</td></tr>`), ''), 'Belum ada');
   pagedTable(dlg, 'sends', d.sends || [], 20, (rows) => table(['Waktu', 'Kampanye', 'Nomor blast', 'Nomor tujuan', 'Status', 'Reward'], rows.map((x) => `<tr><td class="m-t">${time(x.at)}</td><td class="m-hide">${esc(x.campaign_name)}${x.seed ? ` ${badge('admin', 'Nomor pantau')}` : ''}</td>
-        <td class="mono m-s">${x.sender_phone ? esc(x.sender_phone) : '<span class="muted">-</span>'}</td><td class="mono m-d">${esc(x.phone)}</td>
+        <td class="mono m-s">${platBadge(x.platform)}${x.sender_phone ? esc(x.sender_phone) : '<span class="muted">-</span>'}</td><td class="mono m-d">${esc(x.phone)}</td>
         <td class="m-c">${badge(x.status)}${x.cancelled ? ` ${badge('failed', 'Dibatalkan')}` : ''}${x.seed && x.seed_verdict ? ` ${verdictBadge(x.seed_verdict)}` : ''}</td><td class="m-hide">${x.reward ? rp(x.reward) : '-'}</td></tr>`), 'Belum pernah mengirim', 'm-rows m-sends'), 'Belum pernah mengirim');
   pagedTable(dlg, 'wds', d.withdrawals || [], 5, (rows) => table(['Diajukan', 'Jumlah', 'Tujuan', 'Status'], rows.map((w) => `<tr><td>${time(w.created_at)}</td><td><b>${rp(w.amount)}</b></td>
         <td>${esc(w.method)} · <span class="mono">${esc(w.account)}</span></td><td>${badge(w.status)}${w.note ? ` <span class="muted small">${esc(w.note)}</span>` : ''}</td></tr>`), 'Belum ada penarikan', 'm-rows m-wdh'), 'Belum ada penarikan');

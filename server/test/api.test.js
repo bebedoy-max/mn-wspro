@@ -1963,3 +1963,57 @@ test('nomor pantau: pengirim luar negeri tidak masuk = dugaan saja; salah deteks
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, seed_action: 'hold' }, T);
 });
+
+test('server gabungan HP + PC: tanda asal pesan, toggle aplikasi, rilis installer PC & feed update', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_enabled: false }, T);
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'HPPC', message: 'Halo {nama} promo HP dan PC hari ini', targets: '081268800001,A\n081268800002,B\n081268800003,C' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const r = (await call('POST', '/api/auth/register', { username: 'duaalat', password: 'rahasia1' })).body;
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700120', verified: true }, r.token);
+  const claim = async (pc) => (await fetch(`${base}/api/tasks/claim`, {
+    method: 'POST', headers: { authorization: `Bearer ${r.token}`, ...(pc ? { 'x-platform': 'pc' } : {}) },
+  }).then(async (x) => ({ status: x.status, body: await x.json() })));
+  const a = await claim(true);
+  await call('POST', `/api/tasks/${a.body.task.id}/report`, { status: 'delivered' }, r.token);
+  await pool.query('update users set last_claim_at = null where id = $1', [r.user.id]);
+  const b = await claim(false);
+  await call('POST', `/api/tasks/${b.body.task.id}/report`, { status: 'delivered' }, r.token);
+  const det = (await call('GET', `/api/admin/users/${r.user.id}`, null, T)).body;
+  assert.deepEqual(det.sends.map((x) => x.platform).sort(), ['hp', 'pc']);
+  const hist = (await call('GET', '/api/history', null, r.token)).body.items;
+  assert.ok(hist.some((x) => x.platform === 'pc'));
+  // Toggle: PC dimatikan -> klaim dari PC ditolak, HP tetap jalan; unduhan & landing ikut.
+  await call('PUT', '/api/admin/settings', { pc_enabled: false }, T);
+  await pool.query('update users set last_claim_at = null where id = $1', [r.user.id]);
+  const off = await claim(true);
+  assert.equal(off.status, 403);
+  assert.match(off.body.error, /aplikasi PC sedang dinonaktifkan/);
+  assert.equal((await fetch(`${base}/download/pc`)).status, 403);
+  assert.equal((await call('GET', '/api/public/landing')).body.pc_enabled, false);
+  const on = await claim(false);
+  assert.equal(on.status, 200);
+  if (on.body.task) await call('POST', `/api/tasks/${on.body.task.id}/release`, null, r.token);
+  await call('PUT', '/api/admin/settings', { pc_enabled: true }, T);
+  // Rilis installer PC: unggah mentah, info versi lewat /me?platform=pc, feed electron-updater.
+  const exe = Buffer.alloc(4096, 1);
+  exe.writeUInt16LE(0x5a4d, 0);
+  const up = await fetch(`${base}/api/admin/pc-release?filename=APRO-BC-PC-Setup-1.2.3.exe&notes=baru`, {
+    method: 'PUT', headers: { authorization: `Bearer ${T}`, 'content-type': 'application/octet-stream' }, body: exe,
+  });
+  assert.equal(up.status, 200, await up.clone().text());
+  assert.equal((await call('GET', '/api/me?platform=pc', null, r.token)).body.app_release.version_name, '1.2.3');
+  assert.notEqual((await call('GET', '/api/me', null, r.token)).body.app_release?.version_name, '1.2.3');
+  const yml = await (await fetch(`${base}/updates/latest.yml`)).text();
+  assert.match(yml, /version: 1\.2\.3/);
+  assert.match(yml, /url: APRO-BC-PC-Setup-1\.2\.3\.exe/);
+  const dl = await fetch(`${base}/updates/APRO-BC-PC-Setup-1.2.3.exe`);
+  assert.equal(dl.status, 200);
+  assert.equal((await dl.arrayBuffer()).byteLength, 4096);
+  assert.equal((await fetch(`${base}/download/pc`)).status, 200);
+  assert.equal((await fetch(`${base}/pc`)).status, 200);
+  assert.equal((await fetch(`${base}/app-pc/`)).status, 200);
+  await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  await call('PUT', '/api/admin/settings', { seed_enabled: true }, T);
+});

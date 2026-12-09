@@ -651,3 +651,9 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
 .modal-body.list { display: grid; gap: 8px; }
 .row-item { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; background: var(--card2); color: var(--text); border: 1px solid var(--line-soft); }
 .row-item svg { width: 20px; height: 20px; flex: none; }
+
+/* Badge asal pesan: HP (Android, hijau) / PC (Windows, biru). */
+.plat { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; vertical-align: -4px; margin-right: 6px; color: #fff; flex: none; }
+.plat svg { width: 12px; height: 12px; }
+.plat-hp { background: #2fb36b; }
+.plat-pc { background: #2f7de1; }

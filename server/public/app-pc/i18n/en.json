@@ -1,0 +1,797 @@
+{
+"t": {
+"Beranda": "Home",
+"WhatsApp": "WhatsApp",
+"Klaim": "Withdraw",
+"Referal": "Referral",
+"Pengaturan": "Settings",
+"Bantuan": "Help",
+"Memuat...": "Loading...",
+"OK": "OK",
+"Batal": "Cancel",
+"Simpan": "Save",
+"Tutup": "Close",
+"Ubah": "Edit",
+"Hapus": "Delete",
+"Lanjut": "Continue",
+"Lanjutkan": "Continue",
+"Nanti": "Later",
+"Salin": "Copy",
+"Disalin": "Copied",
+"Gagal menyalin, salin manual.": "Copy failed, copy it manually.",
+"Belum ada data": "No data yet",
+"Atur": "Set up",
+"Aktifkan": "Turn on",
+"Matikan": "Turn off",
+"Verifikasi": "Verify",
+"Info blast": "Blast info",
+"Tidak tersedia": "Not available",
+"Belum tersedia": "Not available yet",
+"Belum aktif": "Not on yet",
+"Aktif": "On",
+"baru saja": "just now",
+"Menunggu": "Pending",
+"Dikerjakan": "In progress",
+"Centang 1": "Single tick",
+"Centang 2": "Double tick",
+"Dibaca": "Read",
+"Tanpa centang": "No tick",
+"Gagal": "Failed",
+"Tidak terdaftar": "Not registered",
+"Dibayar": "Paid",
+"Ditolak": "Rejected",
+"Selesai": "Done",
+"Semua": "All",
+"Berjalan": "Running",
+"Dijeda": "Paused",
+"APRO BC sedang berjalan di Island / profil kerja / aplikasi kloning": "APRO BC is running in Island / a work profile / a cloned app",
+"Android tidak mengizinkan Aksesibilitas untuk aplikasi di profil seperti ini, jadi blast tidak bisa berjalan di sini walaupun di Pengaturan terlihat ON (itu milik APRO BC di profil utama). Pakai APRO BC di profil utama. Butuh akun WhatsApp kedua? Pakai WhatsApp Business di profil utama.": "Android doesn't allow Accessibility for apps in such profiles, so blasting can't run here even if Settings shows ON (that belongs to APRO BC in the main profile). Use APRO BC in the main profile. Need a second WhatsApp account? Use WhatsApp Business in the main profile.",
+"Blast otomatis dari WhatsApp asli di HP kamu": "Automatic blasting from the real WhatsApp on your phone",
+"Masuk": "Log in",
+"Daftar": "Register",
+"Daftar akun": "Create account",
+"Username": "Username",
+"Kata sandi": "Password",
+"Kode referral (opsional)": "Referral code (optional)",
+"Contoh: AB3K9XQ": "Example: AB3K9XQ",
+"Username atau kata sandi salah": "Wrong username or password",
+"Akun admin dipakai di halaman admin, bukan di aplikasi blaster.": "Admin accounts are used on the admin page, not in the worker app.",
+"Sesi berakhir, silakan login lagi.": "Session expired, please log in again.",
+"Sesi berakhir, silakan login lagi": "Session expired, please log in again",
+"Silakan login": "Please log in",
+"Username sudah dipakai": "Username already taken",
+"Username 3-32 karakter: huruf, angka, titik, garis bawah": "Username 3-32 characters: letters, numbers, dot, underscore",
+"Kata sandi minimal 6 karakter": "Password must be at least 6 characters",
+"Kode referral tidak ditemukan": "Referral code not found",
+"Pendaftaran ditutup. Hubungi admin.": "Registration is closed. Contact the admin.",
+"Akun diblacklist admin": "Account blacklisted by the admin",
+"Akun nonaktif": "Account inactive",
+"Selamat datang,": "Welcome,",
+"Total saldo tersedia": "Total available balance",
+"Blast berhenti": "Blast stopped",
+"Blast berjalan": "Blast running",
+"Klaim saldo": "Withdraw balance",
+"Aksi cepat": "Quick actions",
+"Ringkasan": "Summary",
+"Terkirim hari ini": "Sent today",
+"Reward hari ini": "Today's reward",
+"Terkirim all time": "Sent (all time)",
+"Reward all time": "Reward (all time)",
+"termasuk komisi referal": "including referral commission",
+"Rekening terhubung": "Payout account linked",
+"Rekening belum terhubung": "No payout account yet",
+"Atur rekening sekarang": "Set up an account now",
+"Peringkat harian": "Daily ranking",
+"Reset setiap hari pukul 00.00 WIB": "Resets every day at 00:00 WIB (UTC+7)",
+"Belum ada pesan terbayar hari ini. Jadilah yang pertama!": "No paid messages today yet. Be the first!",
+"Program afiliasi": "Affiliate program",
+"Ajak teman bergabung dengan kode referal kamu": "Invite friends with your referral code",
+"Aktivitas terbaru": "Recent activity",
+"Belum ada pesan terkirim. Tekan START untuk mulai blast.": "No messages sent yet. Tap START to start blasting.",
+"tanpa gambar": "without image",
+"pakai gambar": "with image",
+"Ketuk untuk memasang (tanpa uninstall)": "Tap to install (no uninstall needed)",
+"Akun WhatsApp di HP ini dipakai untuk mengirim pesan kampanye.": "The WhatsApp account on this phone is used to send campaign messages.",
+"Blast berjalan dari WhatsApp asli di HP kamu.": "Blasting runs from the real WhatsApp on your phone.",
+"Buka di aplikasi APRO BC": "Open in the APRO BC app",
+"Fitur blast hanya bisa dijalankan dari aplikasi Android karena perlu menekan tombol Kirim di WhatsApp.": "Blasting only works in the Android app because it needs to press WhatsApp's Send button.",
+"Aplikasi WhatsApp yang dipakai": "WhatsApp app to use",
+"Pastikan sudah login di HP ini.": "Make sure it is logged in on this phone.",
+"Terpasang": "Installed",
+"Belum terpasang": "Not installed",
+"Nomor WhatsApp di HP ini": "WhatsApp number on this phone",
+"Nomor WA Business di HP ini": "WA Business number on this phone",
+"Cari negara atau kode": "Search country or code",
+"Nomor WhatsApp": "WhatsApp number",
+"Terverifikasi.": "Verified.",
+"Dicek ulang otomatis setiap START.": "Re-checked automatically at every START.",
+"Wajib diverifikasi sebelum START.": "Must be verified before START.",
+"Pilih kode negara, isi nomor WhatsApp kamu sendiri, lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat \"Anda\"). Tidak ada pesan yang dikirim.": "Pick the country code, enter your own WhatsApp number, then tap Verify. The app opens a chat to that number and checks it is your account (the \"You\" chat). No message is sent.",
+"Memverifikasi... WhatsApp akan terbuka sebentar, jangan sentuh layar.": "Verifying... WhatsApp will open briefly, don't touch the screen.",
+"Kirim pesan": "Send messages",
+"Normal": "Normal",
+"Batch": "Batch",
+"Pakai Gambar": "With Image",
+"Tanpa Gambar": "Without Image",
+"Gambar kampanye ikut dikirim bersama pesan.": "The campaign image is sent with the message.",
+"Hanya teks yang dikirim, gambar kampanye dilewati.": "Only text is sent; the campaign image is skipped.",
+"Kecepatan kirim": "Sending speed",
+"Maks pesan": "Max messages",
+"0 = Unlimited": "0 = Unlimited",
+"Istirahat Acak": "Random Rest",
+"Jeda istirahat acak anti deteksi": "Random rest breaks against detection",
+"Efek Mengetik": "Typing Effect",
+"Khusus Aman Banget dan Tanpa Gambar": "Only for Aman Banget and Without Image",
+"Jumlah per batch": "Numbers per batch",
+"Aplikasi membuat": "The app creates",
+"draft": "drafts",
+"Semua draft": "All drafts are",
+"dikirim beruntun": "sent in a row",
+", jeda 2–3 detik per pesan sambil membaca centang.": ", 2–3 seconds apart, while reading the ticks.",
+"Istirahat": "Rest",
+"45–90 detik antar batch (sekalian cek ulang centang 2), lalu batch berikutnya.": "45–90 seconds between batches (also re-checking double ticks), then the next batch.",
+"Batch hanya untuk pesan teks (draft WhatsApp tidak bisa menyimpan gambar). Pengiriman beruntun lebih berisiko dibatasi WhatsApp.": "Batch is for text only (WhatsApp drafts can't hold images). Sending in a row is more likely to be restricted by WhatsApp.",
+"Izin HP": "Phone permissions",
+"Wajib aktif agar aplikasi bisa menekan tombol Kirim.": "Required so the app can press the Send button.",
+"Aksesibilitas belum aktif": "Accessibility not on yet",
+"Aksesibilitas aktif": "Accessibility on",
+"Ketuk Aktifkan, pilih APRO BC, lalu nyalakan.": "Tap Turn on, choose APRO BC, then switch it on.",
+"Siap blast.": "Ready to blast.",
+"Tombol abu-abu / \"restricted setting\"? Buka": "Grey switch / \"restricted setting\"? Open",
+"Info aplikasi": "App info",
+"→ titik tiga / \"Remove restriction\" → izinkan, lalu nyalakan lagi.": "→ three dots / \"Remove restriction\" → allow, then turn it on again.",
+"Mau buka aplikasi bank?": "Opening a banking app?",
+"Livin, BCA mobile, dll. menolak dibuka selama Aksesibilitas aplikasi lain aktif. Matikan dulu, nyalakan lagi sebelum START.": "Banking apps refuse to open while another app's Accessibility is on. Turn it off first, and on again before START.",
+"Matikan Aksesibilitas otomatis saat blast berhenti": "Turn off Accessibility automatically when blasting stops",
+"Aksesibilitas dimatikan. Aplikasi bank sudah bisa dibuka.": "Accessibility turned off. Banking apps can be opened now.",
+"Penghemat baterai": "Battery saver",
+"Pilih \"Tanpa batasan\" agar blast tidak dihentikan HP.": "Choose \"Unrestricted\" so the phone doesn't stop blasting.",
+"Siap": "Ready",
+"Selama blast: biarkan layar menyala dan HP tidak terkunci, jangan sentuh layar saat WhatsApp terbuka otomatis. Hentikan kapan saja dengan tombol STOP di bawah atau di notifikasi.": "While blasting: keep the screen on and the phone unlocked, and don't touch the screen when WhatsApp opens automatically. Stop anytime with the STOP button below or in the notification.",
+"Log aktivitas blast muncul di sini.": "The blast activity log appears here.",
+"Maks pesan: Unlimited": "Max messages: Unlimited",
+"Istirahat Acak aktif": "Random Rest on",
+"Istirahat Acak mati": "Random Rest off",
+"Efek Mengetik aktif": "Typing Effect on",
+"Efek Mengetik mati": "Typing Effect off",
+"Kecepatan kirim tersimpan": "Sending speed saved",
+"Mode Batch aktif": "Batch mode on",
+"Mode Normal aktif": "Normal mode on",
+"Update aplikasi APRO BC ke versi terbaru untuk verifikasi nomor.": "Update the APRO BC app to the latest version to verify your number.",
+"Isi nomor WhatsApp dulu": "Enter your WhatsApp number first",
+"Aktifkan Aksesibilitas dulu agar nomor bisa diverifikasi.": "Turn on Accessibility first so the number can be verified.",
+"Nomor WhatsApp terverifikasi": "WhatsApp number verified",
+"Verifikasi gagal": "Verification failed",
+"Nomor WhatsApp tidak valid": "Invalid WhatsApp number",
+"Buka aplikasi APRO BC di HP untuk mulai blast.": "Open the APRO BC app on your phone to start blasting.",
+"Pasang update aplikasi dulu sebelum START.": "Install the app update before START.",
+"Tidak ada kampanye aktif": "No active campaign",
+"Belum ada kampanye yang berjalan saat ini. Coba lagi nanti.": "No campaign is running right now. Try again later.",
+"Tidak bisa mulai blast": "Can't start blasting",
+"Isi dan verifikasi dulu nomor WhatsApp kamu.": "Enter and verify your WhatsApp number first.",
+"Isi dan verifikasi dulu nomor WA Business kamu.": "Enter and verify your WA Business number first.",
+"Aplikasi WhatsApp tidak dikenal": "Unknown WhatsApp app",
+"Kecepatan kirim tidak dikenal": "Unknown sending speed",
+"Mode kirim tidak dikenal": "Unknown sending mode",
+"Jumlah batch tidak valid": "Invalid batch size",
+"Maks pesan harus angka 0 - 100.000 (0 = tanpa batas)": "Max messages must be 0 - 100,000 (0 = unlimited)",
+"Tarik saldo ke bank, e-wallet, USDT, atau Binance.": "Withdraw to bank, e-wallet, USDT or Binance.",
+"Saldo bisa ditarik": "Withdrawable balance",
+"Tarik saldo": "Withdraw",
+"Batas penarikan hari ini sudah tercapai.": "Today's withdrawal limit has been reached.",
+"Rekening penarikan": "Payout accounts",
+"Maksimal 2 rekening, pilih salah satu saat menarik saldo. Tidak bisa diubah/dihapus selama ada penarikan yang diproses.": "Up to 2 accounts; choose one when withdrawing. They can't be edited/deleted while a withdrawal is being processed.",
+"Tambah": "Add",
+"Belum ada rekening. Atur rekening dulu sebelum menarik saldo.": "No account yet. Add an account before withdrawing.",
+"Riwayat penarikan": "Withdrawal history",
+"Belum ada penarikan.": "No withdrawals yet.",
+"Hapus rekening?": "Delete account?",
+"Rekening dihapus": "Account deleted",
+"Tambah rekening": "Add account",
+"Ubah rekening": "Edit account",
+"Pastikan data sesuai. Salah alamat/nomor = dana tidak bisa dikembalikan.": "Make sure the details are correct. A wrong address/number means the funds can't be recovered.",
+"Bank": "Bank",
+"E-wallet": "E-wallet",
+"USDT": "USDT",
+"Binance": "Binance",
+"Jaringan": "Network",
+"Metode": "Method",
+"Nama pemilik rekening": "Account holder name",
+"Nomor rekening / HP e-wallet": "Account number / e-wallet phone",
+"Binance ID": "Binance ID",
+"Alamat dompet USDT": "USDT wallet address",
+"6-12 angka": "6-12 digits",
+"Diawali huruf T, 34 karakter": "Starts with T, 34 characters",
+"Diawali 0x, 42 karakter": "Starts with 0x, 42 characters",
+"Binance ID ada di profil aplikasi Binance (bukan email/nomor HP).": "Your Binance ID is on your Binance app profile (not your email/phone number).",
+"Pastikan jaringan sama dengan alamat dompet kamu. Salah jaringan = USDT hilang.": "Make sure the network matches your wallet address. Wrong network = USDT lost.",
+"Rekening tersimpan": "Account saved",
+"Belum ada metode penarikan yang tersedia. Hubungi admin.": "No withdrawal method available yet. Contact the admin.",
+"Pilih rekening tujuan dan jumlah": "Choose the destination account and amount",
+"Jumlah (Rp)": "Amount (Rp)",
+"Isi jumlah untuk melihat rincian.": "Enter an amount to see the details.",
+"Ajukan": "Submit",
+"Diajukan": "Requested",
+"Biaya penarikan": "Withdrawal fee",
+"Diterima": "You receive",
+"Kurs": "Rate",
+"Biaya jaringan": "Network fee",
+"Kurs dikunci saat diajukan.": "The rate is locked when you submit.",
+"Penarikan diajukan. Admin akan memproses.": "Withdrawal submitted. The admin will process it.",
+"Kurs USDT belum tersedia. Coba lagi nanti.": "USDT rate not available yet. Try again later.",
+"Jumlah tidak valid": "Invalid amount",
+"Isi rekening penarikan dulu": "Add a payout account first",
+"Rekening tidak ditemukan": "Account not found",
+"Rekening ini sudah tersimpan": "This account is already saved",
+"Rekening tidak bisa diubah saat ada penarikan yang sedang diproses": "Accounts can't be changed while a withdrawal is being processed",
+"Pilih metode penarikan": "Choose a withdrawal method",
+"Metode penarikan ini sedang tidak tersedia": "This withdrawal method is currently unavailable",
+"Nama pemilik rekening 3-60 huruf": "Account holder name: 3-60 letters",
+"Nama 2-60 karakter": "Name: 2-60 characters",
+"Binance ID harus 6-12 angka (lihat di profil aplikasi Binance)": "Binance ID must be 6-12 digits (see your Binance app profile)",
+"Alamat TRC20 diawali huruf T, 34 karakter": "TRC20 address starts with T, 34 characters",
+"Hubungkan akun Telegram kamu dulu, lalu join channel pembayaran APRO BC.": "Link your Telegram account first, then join the APRO BC payment channel.",
+"Join channel pembayaran APRO BC dulu sebelum menarik saldo.": "Join the APRO BC payment channel before withdrawing.",
+"Ajak teman bergabung dan dapatkan komisi dari setiap pesan yang mereka kirim.": "Invite friends and earn a commission on every message they send.",
+"Tim": "Team",
+"anggota": "members",
+"Pesan tim": "Team messages",
+"terkirim": "sent",
+"Bonus": "Bonus",
+"Dapat": "Earn",
+"(level 1),": "(level 1),",
+"(level 2),": "(level 2),",
+"(level 1)": "(level 1)",
+"(level 2) untuk setiap pesan berbayar yang dikirim tim kamu.": "(level 2) for every paid message sent by your team.",
+"(level 3) untuk setiap pesan berbayar yang dikirim tim kamu.": "(level 3) for every paid message sent by your team.",
+"(level 1) untuk setiap pesan berbayar yang dikirim tim kamu.": "(level 1) for every paid message sent by your team.",
+"Kode referal kamu": "Your referral code",
+"Link cepat": "Quick link",
+"Bagikan ke teman": "Share with friends",
+"Anggota tim": "Team members",
+"Belum ada anggota tim. Bagikan kode referal kamu!": "No team members yet. Share your referral code!",
+"Program referal sedang tidak aktif. Kode tetap bisa dibagikan.": "The referral program is currently inactive. You can still share your code.",
+"Kode disalin": "Code copied",
+"Link disalin": "Link copied",
+"Akun dan aplikasi APRO BC.": "APRO BC account and app.",
+"Kode referal:": "Referral code:",
+"Bahasa": "Language",
+"Telegram": "Telegram",
+"Sidik jari": "Fingerprint",
+"Belum aktif · ketuk untuk mengaktifkan": "Not on · tap to turn on",
+"Ganti kata sandi": "Change password",
+"Ubah kata sandi akun": "Change your account password",
+"Aksesibilitas": "Accessibility",
+"Atur ke \"Tanpa batasan\"": "Set to \"Unrestricted\"",
+"Izin & \"Remove restriction\"": "Permissions & \"Remove restriction\"",
+"Aplikasi": "App",
+"Keluar": "Log out",
+"Keluar dari akun?": "Log out of your account?",
+"Blast yang berjalan akan dihentikan.": "Any running blast will be stopped.",
+"Kata sandi lama": "Old password",
+"Kata sandi baru": "New password",
+"Ulangi kata sandi baru": "Repeat new password",
+"Kata sandi baru tidak sama": "New passwords don't match",
+"Kata sandi diganti": "Password changed",
+"Kata sandi lama salah": "Old password is wrong",
+"Kata sandi salah": "Wrong password",
+"Setelah unduhan selesai, buka file APK lalu tekan Instal / Update. Tidak perlu uninstall; akun & saldo aman.": "When the download finishes, open the APK file and tap Install / Update. No need to uninstall; your account & balance are safe.",
+"Update sekarang": "Update now",
+"Terhubung": "Connected",
+"Belum terhubung · ketuk untuk menghubungkan": "Not connected · tap to connect",
+"Akun Telegram": "Telegram account",
+"Buka channel pembayaran": "Open the payment channel",
+"Wajib join sebelum menarik saldo": "Required before withdrawing",
+"Ganti akun Telegram": "Change Telegram account",
+"Verifikasi dulu dengan sidik jari atau kode ke Telegram lama": "Verify first with fingerprint or a code sent to the old Telegram",
+"Akun Telegram lama hilang / tidak bisa dibuka? Hubungi admin untuk reset.": "Lost access to the old Telegram account? Contact the admin to reset it.",
+"Fitur Telegram belum diaktifkan admin.": "The admin hasn't enabled Telegram yet.",
+"Akun Telegram sudah terhubung": "Telegram account already connected",
+"Buka bot dengan akun Telegram baru lalu tekan START.": "Open the bot with your new Telegram account and tap START.",
+"Tekan START di bot Telegram, lalu kembali ke aplikasi.": "Tap START in the Telegram bot, then come back to the app.",
+"Bot Telegram belum diatur admin": "The admin hasn't set up the Telegram bot",
+"Akun Telegram belum terhubung": "Telegram account not connected",
+"Butuh bantuan?": "Need help?",
+"Ada kendala saat blast, penarikan, atau akun? Tim APRO BC siap membantu lewat Telegram official.": "Problems with blasting, withdrawals or your account? The APRO BC team is ready to help on the official Telegram.",
+"Kendala blast / WhatsApp": "Blast / WhatsApp problems",
+"Penarikan saldo belum masuk": "Withdrawal not received yet",
+"Lupa kata sandi / akun diblokir": "Forgot password / account blocked",
+"Sertakan username APRO BC kamu agar cepat dibantu.": "Include your APRO BC username so we can help faster.",
+"Join channel pembayaran": "Join the payment channel",
+"Wajib sebelum menarik saldo": "Required before withdrawing",
+"Bukti setiap penarikan diumumkan di channel Telegram APRO BC. Selesaikan langkah berikut, lalu tarik saldo lagi.": "Proof of every withdrawal is posted in the APRO BC Telegram channel. Complete these steps, then withdraw again.",
+"Hubungkan akun Telegram": "Link your Telegram account",
+"Sudah terhubung": "Already connected",
+"Buka bot APRO BC lalu tekan START": "Open the APRO BC bot and tap START",
+"Hubungkan": "Connect",
+"Pakai akun Telegram yang sama": "Use the same Telegram account",
+"Buka channel": "Open channel",
+"Sudah, tarik lagi": "Done, withdraw again",
+"Hubungkan Telegram": "Connect Telegram",
+"Ikuti 3 langkah ini": "Follow these 3 steps",
+"Buka bot APRO BC di Telegram": "Open the APRO BC bot in Telegram",
+"Tekan tombol di bawah, aplikasi Telegram akan terbuka.": "Tap the button below; the Telegram app will open.",
+"Buka Telegram": "Open Telegram",
+"Tekan START di bot": "Tap START in the bot",
+"Kembali ke aplikasi APRO BC": "Come back to the APRO BC app",
+"Status terhubung dicek otomatis.": "The connection is checked automatically.",
+"Telegram tidak terbuka?": "Telegram didn't open?",
+"Buka aplikasi Telegram sendiri, cari": "Open the Telegram app yourself, search for",
+", lalu kirim pesan ini ke bot:": ", then send this message to the bot:",
+"Kode berlaku 15 menit.": "The code is valid for 15 minutes.",
+"Menunggu kamu menekan START di bot...": "Waiting for you to tap START in the bot...",
+"Saya sudah tekan START": "I've tapped START",
+"Telegram tidak bisa dibuka otomatis. Pakai cara di kotak \"Telegram tidak terbuka?\".": "Telegram couldn't be opened automatically. Use the steps in the \"Telegram didn't open?\" box.",
+"Telegram terhubung": "Telegram connected",
+"Konfirmasi penarikan": "Confirm withdrawal",
+"Konfirmasi ganti kata sandi": "Confirm password change",
+"Konfirmasi ganti akun Telegram": "Confirm Telegram account change",
+"Aktifkan sidik jari": "Turn on fingerprint",
+"Aktifkan sidik jari?": "Turn on fingerprint?",
+"Kode 6 angka dikirim ke akun Telegram kamu yang terhubung.": "A 6-digit code is sent to your linked Telegram account.",
+"Kode verifikasi": "Verification code",
+"Kirim ulang": "Resend",
+"Mengirim kode...": "Sending code...",
+"Kode terkirim ke Telegram. Buka chat bot APRO BC.": "Code sent to Telegram. Open the APRO BC bot chat.",
+"Kode salah": "Wrong code",
+"Sesi verifikasi kedaluwarsa. Ulangi lagi.": "Verification session expired. Please try again.",
+"Terlalu banyak percobaan. Ulangi verifikasi.": "Too many attempts. Start the verification again.",
+"Sidik jari tidak cocok dengan akun ini. Pakai kode Telegram.": "Fingerprint doesn't match this account. Use the Telegram code.",
+"Verifikasi dulu dengan sidik jari atau kode Telegram": "Verify first with fingerprint or a Telegram code",
+"Verifikasi dulu sebelum mengaktifkan sidik jari": "Verify before turning on fingerprint",
+"Kunci sidik jari tidak valid": "Invalid fingerprint key",
+"Tanda tangan sidik jari tidak valid": "Invalid fingerprint signature",
+"Jenis verifikasi tidak dikenal": "Unknown verification type",
+"Berikutnya cukup tempel sidik jari untuk penarikan, ganti kata sandi, dan ganti akun Telegram, tanpa menunggu kode.": "Next time just use your fingerprint for withdrawals, password changes and Telegram changes, without waiting for a code.",
+"Sidik jari aktif": "Fingerprint on",
+"Sidik jari sudah aktif": "Fingerprint is already on",
+"Gagal mengaktifkan sidik jari": "Couldn't turn on fingerprint",
+"Sidik jari hanya di aplikasi APRO BC versi terbaru": "Fingerprint only works in the latest APRO BC app",
+"Sidik jari HP ini belum terdaftar. Hubungkan Telegram dulu atau hubungi admin.": "This phone's fingerprint isn't registered. Link Telegram first or contact the admin.",
+"Hubungkan akun Telegram dulu.": "Link your Telegram account first.",
+"HP ini tidak punya sidik jari yang terdaftar. Verifikasi memakai kode Telegram.": "This phone has no registered fingerprint. Verification uses a Telegram code.",
+"Hubungkan akun Telegram dulu, atau hubungi admin untuk reset.": "Link your Telegram account first, or contact the admin for a reset.",
+"Masukkan kata sandi": "Enter password",
+"Kata sandi akun": "Account password",
+"Sidik jari di HP berubah, aktifkan ulang": "The phone's fingerprints changed; turn it on again",
+"Sidik jari tidak tersedia di HP ini": "Fingerprint not available on this phone",
+"Blast dimulai": "Blast started",
+"Blast dihentikan": "Blast stopped",
+"Status blast": "Blast status",
+"Menunggu jeda kirim": "Waiting between messages",
+"Menunggu jeda batch": "Waiting between batches",
+"Istirahat acak": "Random rest",
+"Istirahat batch": "Batch rest",
+"Nomor yang belum terkirim dikembalikan ke antrean": "The unsent number was returned to the queue",
+"Nomor terverifikasi": "Number verified",
+"Akun WhatsApp di HP ini dibatasi/diblokir atau belum login.": "The WhatsApp account on this phone is restricted/blocked or not logged in.",
+"WhatsApp tidak terbuka. Pastikan WhatsApp sudah login di HP ini.": "WhatsApp didn't open. Make sure WhatsApp is logged in on this phone.",
+"Aplikasi WhatsApp tidak ditemukan.": "WhatsApp app not found.",
+"Aplikasi WhatsApp tidak ditemukan. Blast dihentikan.": "WhatsApp app not found. Blasting stopped.",
+"Berhenti: aplikasi WhatsApp tidak ditemukan": "Stopped: WhatsApp app not found",
+"Isi dan verifikasi nomor WhatsApp kamu dulu di menu WhatsApp.": "Enter and verify your WhatsApp number in the WhatsApp menu first.",
+"Tidak ada kampanye aktif saat ini. Blast dihentikan, coba lagi nanti.": "No active campaign right now. Blasting stopped, try again later.",
+"WhatsApp yang dipilih belum terdaftar / belum login di HP ini. Kalau kamu memakai WhatsApp Business, pilih \"WA Business\" di menu WhatsApp lalu START lagi.": "The selected WhatsApp isn't registered / logged in on this phone. If you use WhatsApp Business, choose \"WA Business\" in the WhatsApp menu, then START again.",
+"WhatsApp di HP kamu belum terdaftar / belum login di aplikasi yang dipilih. Kalau kamu memakai WhatsApp Business, pilih \"WA Business\" di menu WhatsApp, lalu START lagi.": "Your WhatsApp isn't registered / logged in on the selected app. If you use WhatsApp Business, choose \"WA Business\" in the WhatsApp menu, then START again.",
+"WhatsApp yang dipilih belum terdaftar / belum login di HP ini. Pakai WA Business? Pilih \"WA Business\" lalu verifikasi lagi.": "The selected WhatsApp isn't registered / logged in on this phone. Using WA Business? Choose \"WA Business\" and verify again.",
+"Akun WhatsApp kamu sepertinya dibatasi/diblokir atau keluar (logout). Blast dihentikan. Buka WhatsApp untuk memeriksanya.": "Your WhatsApp account seems restricted/blocked or logged out. Blasting stopped. Open WhatsApp to check.",
+"Aksesibilitas dimatikan otomatis. Aktifkan lagi sebelum START berikutnya.": "Accessibility was turned off automatically. Turn it on again before the next START.",
+"Silakan login dulu": "Please log in first",
+"Aplikasi WhatsApp yang dipilih belum terpasang di HP ini": "The selected WhatsApp app is not installed on this phone",
+"Aksesibilitas APRO BC belum aktif": "APRO BC Accessibility is not on yet",
+"Masih ikon jam (tertunda)": "Still the clock icon (pending)",
+"Centang tidak terbaca": "Tick could not be read",
+"Chat tidak terbuka": "Chat did not open",
+"Tombol kirim tidak ditemukan": "Send button not found",
+"Gagal mengetik pesan": "Failed to type the message",
+"Gagal mengunduh gambar": "Failed to download the image",
+"Tidak didukung": "Not supported",
+"Tugas tidak ditemukan": "Task not found",
+"Tidak ditemukan": "Not found",
+"Status tidak dikenal": "Unknown status",
+"ID tidak valid": "Invalid ID",
+"Terjadi kesalahan server": "Server error",
+"JSON tidak valid": "Invalid request",
+"Akun tidak ditemukan": "Account not found",
+"Failed to fetch": "Can't reach the server. Check your internet.",
+"Menyiapkan...": "Preparing..."
+},
+"p": [
+[
+"Nomor {p} tidak valid / tidak terdaftar di WhatsApp. Periksa kode negara di menu WhatsApp, lalu verifikasi ulang.",
+"Number {p} is invalid / not on WhatsApp. Check the country code in the WhatsApp menu, then verify again."
+],
+[
+"Blast berhenti: {n} pesan beruntun tanpa centang. Periksa internet / akun WhatsApp kamu (mungkin dibatasi).",
+"Blast stopped: {n} messages in a row without ticks. Check your internet / WhatsApp account (it may be restricted)."
+],
+[
+"Blast berhenti: {n} pesan beruntun gagal dikirim. Periksa WhatsApp kamu (mungkin dibatasi atau logout).",
+"Blast stopped: {n} messages in a row failed to send. Check your WhatsApp (it may be restricted or logged out)."
+],
+[
+"Nomor {p} bukan akun WhatsApp yang login di HP ini. Isi nomor WhatsApp kamu sendiri.",
+"Number {p} is not the WhatsApp account logged in on this phone. Enter your own WhatsApp number."
+],
+[
+"Belum terhubung. Pastikan sudah menekan START di bot @{u}, lalu coba lagi.",
+"Not connected yet. Make sure you tapped START in the @{u} bot, then try again."
+],
+[
+"Level 1 = diajak langsung oleh kamu, level 2-{n} = diajak oleh tim kamu.",
+"Level 1 = invited directly by you, level 2-{n} = invited by your team."
+],
+[
+"Kode gagal dikirim ke Telegram: {e}. Pastikan bot tidak kamu blokir.",
+"Couldn't send the code to Telegram: {e}. Make sure you haven't blocked the bot."
+],
+[
+"Maks pesan tercapai: {n} pesan terkirim. Blast berhenti otomatis.",
+"Max messages reached: {n} messages sent. Blasting stopped automatically."
+],
+[
+"pesan untuk {n} nomor (nomor tidak terdaftar langsung ketahuan).",
+"for {n} numbers (unregistered numbers are detected right away)."
+],
+[
+"Dapat {x} untuk setiap pesan yang dikirim teman yang kamu ajak",
+"Earn {x} for every message sent by friends you invite"
+],
+[
+"{p}: WhatsApp membuka layar pilih kontak, gambar tidak dikirim",
+"{p}: WhatsApp opened the contact picker, image not sent"
+],
+[
+"[Batch] selesai {n} nomor. Istirahat sebelum batch berikutnya",
+"[Batch] finished {n} numbers. Resting before the next batch"
+],
+[
+"{n} nomor batch yang belum terkirim dikembalikan ke antrean",
+"{n} unsent batch numbers returned to the queue"
+],
+[
+"{x} sedang tidak tersedia. Ganti rekening penarikan dulu.",
+"{x} is currently unavailable. Change your payout account first."
+],
+[
+"Minimal diterima {a} USDT (jumlah ini menjadi {b} USDT)",
+"Minimum received is {a} USDT (this amount gives {b} USDT)"
+],
+[
+"Maksimal {n} rekening. Ubah atau hapus salah satu.",
+"Up to {n} accounts. Edit or delete one."
+],
+[
+"Jumlah harus lebih besar dari biaya penarikan {x}",
+"Amount must be greater than the withdrawal fee {x}"
+],
+[
+"Tombol START ada di bagian bawah chat bot @{u}.",
+"The START button is at the bottom of the @{u} bot chat."
+],
+[
+"Sesi ini: {a} centang · {b} centang 2 · {c} gagal · {d}",
+"This session: {a} ticks · {b} double ticks · {c} failed · {d}"
+],
+[
+"Terkirim ke {p}, memantau centang (jeda {n} dtk)",
+"Sent to {p}, watching ticks ({n} s wait)"
+],
+[
+"Batas penarikan {n}x per hari sudah tercapai",
+"The limit of {n} withdrawals per day has been reached"
+],
+[
+"Saldo belum mencapai minimal penarikan {x}.",
+"Balance hasn't reached the minimum withdrawal of {x}."
+],
+[
+"Blast berhenti otomatis setelah {n} pesan",
+"Blasting stops automatically after {n} messages"
+],
+[
+"Tunggu {n} detik untuk kirim ulang kode",
+"Wait {n} seconds to resend the code"
+],
+[
+"Nomor {p} tidak terdaftar di WhatsApp.",
+"Number {p} is not registered on WhatsApp."
+],
+[
+"Istirahat acak {n} dtk setelah {m} pesan",
+"Random rest {n} s after {m} messages"
+],
+[
+"Maksimal penarikan sesuai saldo: {x}",
+"Maximum withdrawal is your balance: {x}"
+],
+[
+"Cek ulang {p}: dibaca (centang biru)",
+"Re-check {p}: read (blue ticks)"
+],
+[
+"Gagal mengunduh gambar kampanye: {e}",
+"Failed to download the campaign image: {e}"
+],
+[
+"Minimal {a} · biaya {b} · maks {c}x/hari",
+"Minimum {a} · fee {b} · max {c}x/day"
+],
+[
+"Alamat {x} diawali 0x, 42 karakter",
+"{x} address starts with 0x, 42 characters"
+],
+[
+"{p}: tombol Kirim tidak ditemukan",
+"{p}: Send button not found"
+],
+[
+"Total penghasilan {a} · {b} ditarik",
+"Total earnings {a} · {b} withdrawn"
+],
+[
+"Peringkat kamu #{a} dari {b} worker",
+"Your rank #{a} of {b} workers"
+],
+[
+"Blast berhenti karena galat: {e}",
+"Blast stopped due to an error: {e}"
+],
+[
+"Nomor WhatsApp {p} terverifikasi",
+"WhatsApp number {p} verified"
+],
+[
+"{p} tidak terdaftar di WhatsApp",
+"{p} is not registered on WhatsApp"
+],
+[
+"Gagal melapor status {s} untuk {p}",
+"Failed to report status {s} for {p}"
+],
+[
+"{p}: Masih ikon jam (tertunda)",
+"{p}: still the clock icon (pending)"
+],
+[
+"Mengetik pesan ({n} karakter)",
+"Typing message ({n} characters)"
+],
+[
+"Server: {e}. Coba lagi 15 dtk",
+"Server: {e}. Retrying in 15 s"
+],
+[
+"Nomor {a} harus {b} digit angka",
+"{a} number must be {b} digits"
+],
+[
+"Memeriksa nomor WhatsApp {p}",
+"Checking WhatsApp number {p}"
+],
+[
+"{a} · {b} · minimal penarikan {c}",
+"{a} · {b} · minimum withdrawal {c}"
+],
+[
+"Update {v} tersedia (wajib)",
+"Update {v} available (required)"
+],
+[
+"Maksimal {x} (sesuai saldo)",
+"Maximum {x} (your balance)"
+],
+[
+"{p}: dibaca (centang biru)",
+"{p}: read (blue ticks)"
+],
+[
+"{p}: Centang tidak terbaca",
+"{p}: tick could not be read"
+],
+[
+"Telegram terhubung · @{u}",
+"Telegram connected · @{u}"
+],
+[
+"{p}: gagal mengetik pesan",
+"{p}: failed to type the message"
+],
+[
+"[Batch] cek centang · {p}",
+"[Batch] checking ticks · {p}"
+],
+[
+"{x}/pesan · tanpa gambar",
+"{x}/message · without image"
+],
+[
+"{x}/pesan · pakai gambar",
+"{x}/message · with image"
+],
+[
+"Cek ulang {p}: centang 2",
+"Re-check {p}: double tick"
+],
+[
+"Cek ulang {p}: centang 1",
+"Re-check {p}: single tick"
+],
+[
+"{p}: chat tidak terbuka",
+"{p}: chat did not open"
+],
+[
+"Level {a} · bergabung {b}",
+"Level {a} · joined {b}"
+],
+[
+"Terhubung sebagai @{u}",
+"Connected as @{u}"
+],
+[
+"Akun diblacklist: {r}",
+"Account blacklisted: {r}"
+],
+[
+"Minimal penarikan {x}",
+"Minimum withdrawal {x}"
+],
+[
+"Chat @{u} di Telegram",
+"Chat @{u} on Telegram"
+],
+[
+"[Batch] draft {a}/{b} · {p}",
+"[Batch] draft {a}/{b} · {p}"
+],
+[
+"[Batch] kirim {a}/{b} · {p}",
+"[Batch] send {a}/{b} · {p}"
+],
+[
+"Minimal {a} · biaya {b}",
+"Minimum {a} · fee {b}"
+],
+[
+"Minimal diterima {x}",
+"Minimum received {x}"
+],
+[
+"Versi {a} · terbaru {b}",
+"Version {a} · latest {b}"
+],
+[
+"Update {v} tersedia",
+"Update {v} available"
+],
+[
+"[{c}] membuka chat {p}",
+"[{c}] opening chat {p}"
+],
+[
+"Blast berhenti: {e}",
+"Blast stopped: {e}"
+],
+[
+"Lapor {s} ditolak: {e}",
+"Report {s} rejected: {e}"
+],
+[
+"Tarik saldo ({x})",
+"Withdraw ({x})"
+],
+[
+"Tarik semua ({x})",
+"Withdraw all ({x})"
+],
+[
+"Kirim ulang ({n})",
+"Resend ({n})"
+],
+[
+"Data tersisa {n}",
+"{n} numbers left"
+],
+[
+"Terhubung · @{u}",
+"Connected · @{u}"
+],
+[
+"Batch {n} nomor",
+"Batch of {n} numbers"
+],
+[
+"{n} digit angka",
+"{n} digits"
+],
+[
+"Mengirim ke {p}",
+"Sending to {p}"
+],
+[
+"{p}: centang 1",
+"{p}: single tick"
+],
+[
+"{p}: centang 2",
+"{p}: double tick"
+],
+[
+"{n} hari lalu",
+"{n} days ago"
+],
+[
+"{n} centang 2",
+"{n} double ticks"
+],
+[
+"Bergabung {d}",
+"Joined {d}"
+],
+[
+"{p}: tertunda",
+"{p}: pending"
+],
+[
+"Berhenti: {e}",
+"Stopped: {e}"
+],
+[
+"{n} mnt lalu",
+"{n} min ago"
+],
+[
+"{n} jam lalu",
+"{n} h ago"
+],
+[
+"diajukan {x}",
+"requested {x}"
+],
+[
+"Minimal {a}",
+"Minimum {a}"
+],
+[
+"{n} komisi",
+"{n} commissions"
+],
+[
+"{x} · {n} dtk",
+"{x} · {n} s"
+],
+[
+"{x}/pesan",
+"{x}/message"
+],
+[
+"sejak {d}",
+"since {d}"
+],
+[
+"{n} pesan",
+"{n} messages"
+],
+[
+"{n} nomor",
+"{n} numbers"
+],
+[
+"Versi {v}",
+"Version {v}"
+],
+[
+"{n} mnt",
+"{n} min"
+],
+[
+"Min {x}",
+"Min {x}"
+],
+[
+"{x} (×{n})",
+"{x} (×{n})"
+]
+]
+}

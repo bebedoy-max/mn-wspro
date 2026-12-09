@@ -1,6 +1,6 @@
 // Pengaturan (super admin), dibagi per tab: Pengiriman, Reward & Penarikan, Aplikasi (APK), Akun.
 import {
-  $, $$, api, badge, esc, icon, num, pageHead, panel, rp, tabs, time, toast,
+  $, $$, api, badge, esc, icon, num, pageHead, panel, platBadge, rp, session, tabs, time, toast,
 } from '../lib.js';
 import seedsPage from './seeds.js';
 
@@ -13,7 +13,7 @@ export default async function settings(el) {
   const field = (name, label, attrs = '', hint = '') => `<label>${label}<input name="${name}" ${attrs}>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 
   function renderTabs() {
-    $('#sTabs').innerHTML = tabs([['send', 'Pengiriman'], ['money', 'Reward & Penarikan'], ['usdt', 'USDT & Binance'], ['referral', 'Referral'], ['telegram', 'Telegram'], ['apk', 'Aplikasi (APK)'], ['seeds', 'Nomor pantau'], ['account', 'Akun & pendaftaran']], state.tab, 'data-stab');
+    $('#sTabs').innerHTML = tabs([['send', 'Pengiriman'], ['money', 'Reward & Penarikan'], ['usdt', 'USDT & Binance'], ['referral', 'Referral'], ['telegram', 'Telegram'], ['apk', 'Aplikasi (HP & PC)'], ['seeds', 'Nomor pantau'], ['account', 'Akun & pendaftaran']], state.tab, 'data-stab');
   }
 
   function render() {
@@ -123,14 +123,35 @@ export default async function settings(el) {
       seedsPage($('#seedHost'), { embedded: true }).catch((ex) => { $('#seedHost').innerHTML = `<div class="loading error">${esc(ex.message)}</div>`; });
       return;
     } else if (state.tab === 'apk') {
-      $('#sBody').innerHTML = `<div class="grid-2"><div id="apkPanel"></div>${panel({ title: 'Cara update blaster',
+      $('#sBody').innerHTML = `${panel({ title: 'Aplikasi aktif', desc: 'Matikan salah satu bila sementara tidak ingin dipakai blast. Blaster yang sedang memakai aplikasi yang dimatikan tidak bisa mengambil tugas baru; tombol unduhnya hilang dari landing page.',
+        body: `<label class="check"><input type="checkbox" id="hpOn"${state.settings.hp_enabled !== false ? ' checked' : ''}> <span>${platBadge('hp')}<b>APRO BC HP</b> (aplikasi Android)</span></label>
+          <label class="check"><input type="checkbox" id="pcOn"${state.settings.pc_enabled !== false ? ' checked' : ''}> <span>${platBadge('pc')}<b>APRO BC PC</b> (aplikasi Windows)</span></label>
+          <div class="row-btns top"><button type="button" id="platSave">Simpan</button></div>` })}
+        <div class="grid-2"><div id="apkPanel"></div>${panel({ title: 'Cara update blaster',
         body: `<ol class="steps"><li>Setiap perbaikan, GitHub Actions membuat APK baru (nomor build naik otomatis).</li>
           <li>Unduh APK dari Actions, lalu unggah di sini.</li>
           <li>Blaster mendapat notifikasi <b>Update tersedia</b> (dicek tiap 30 menit, saat aplikasi dibuka, dan saat blast).</li>
           <li>Blaster tekan <b>Update sekarang</b> → APK terunduh → <b>Instal</b>. Tanpa uninstall, akun & saldo aman.</li>
           <li>Centang <b>Update wajib</b> bila versi lama harus berhenti dipakai (START dikunci).</li></ol>
-          <p class="hint">Link unduh tetap untuk blaster baru: <a href="/apk" target="_blank" rel="noopener">${location.origin}/apk</a></p>` })}</div>`;
+          <p class="hint">Link unduh tetap untuk blaster baru: <a href="/apk" target="_blank" rel="noopener">${location.origin}/apk</a></p>` })}</div>
+        <div class="grid-2"><div id="pcPanel"></div>${panel({ title: 'Cara update aplikasi PC',
+        body: `<ol class="steps"><li>GitHub Actions (repo APRO PC) membuat installer <b>APRO-BC-PC-Setup-x.y.z.exe</b>.</li>
+          <li>Unduh installer dari Actions, lalu unggah di sini.</li>
+          <li>Aplikasi PC blaster mengunduh update otomatis di latar belakang dan memasangnya saat ditutup / tombol <b>Pasang update</b>.</li>
+          <li>Centang <b>Update wajib</b> bila versi lama harus berhenti dipakai.</li></ol>
+          <p class="hint">Landing page PC: <a href="/pc" target="_blank" rel="noopener">${location.origin}/pc</a> · unduh langsung: <a href="/download/pc" target="_blank" rel="noopener">${location.origin}/download/pc</a></p>` })}</div>`;
       loadApk();
+      loadPc();
+      $('#platSave').addEventListener('click', async () => {
+        const hp = $('#hpOn').checked;
+        const pc = $('#pcOn').checked;
+        if (!hp && !pc) { toast('Minimal satu aplikasi harus aktif.', 'bad'); return; }
+        try {
+          const r = await api('PUT', '/admin/settings', { hp_enabled: hp, pc_enabled: pc });
+          state.settings = r.settings;
+          toast(`Aplikasi HP ${hp ? 'aktif' : 'nonaktif'} · aplikasi PC ${pc ? 'aktif' : 'nonaktif'}`);
+        } catch (ex) { toast(ex.message, 'bad'); }
+      });
       return;
     } else {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
@@ -189,6 +210,47 @@ export default async function settings(el) {
         <td><input data-f="digits_max" type="number" min="4" max="30" value="${p.digits_max}" class="w-num"></td>
         <td><button type="button" class="icon-btn" data-del title="Hapus">${icon('x')}</button></td></tr>`).join('')}
     </tbody></table></div>`;
+  }
+
+  async function loadPc() {
+    const { release: r } = await api('GET', '/admin/pc-release');
+    $('#pcPanel').innerHTML = panel({
+      title: 'Aplikasi PC (installer Windows)',
+      desc: r ? `Versi aktif <b>${esc(r.version_name)}</b> · ${mb(r.size)} · diunggah ${time(r.created_at)} ${r.force_update ? badge('failed', 'Wajib') : ''}` : 'Belum ada installer yang diunggah.',
+      body: `<label>File installer (.exe) <input type="file" id="pcFile" accept=".exe,application/vnd.microsoft.portable-executable"></label>
+        <label>Versi (otomatis dari nama file APRO-BC-PC-Setup-x.y.z.exe; isi bila nama file diubah)<input id="pcVer" placeholder="mis. 1.0.0" maxlength="12"></label>
+        <label>Apa yang baru (opsional, satu poin per baris)<textarea id="pcNotes" rows="3" maxlength="2000">${esc(r?.notes || '')}</textarea></label>
+        <label class="check"><input type="checkbox" id="pcForce"${r?.force_update ? ' checked' : ''}> Update wajib (blaster tidak bisa START sebelum update)</label>
+        <div class="row-btns top"><button type="button" id="pcUpload">${icon('download')} Unggah installer</button>
+        ${r ? '<button type="button" class="ghost" id="pcMeta">Simpan catatan & status wajib</button>' : ''}</div>
+        <p class="error" id="pcErr"></p>`,
+    });
+    $('#pcUpload').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const file = $('#pcFile').files[0];
+      if (!file) { $('#pcErr').textContent = 'Pilih file installer dulu.'; return; }
+      btn.disabled = true;
+      btn.textContent = 'Mengunggah...';
+      try {
+        const q = new URLSearchParams({ filename: file.name, version: $('#pcVer').value.trim(), notes: $('#pcNotes').value, force_update: String($('#pcForce').checked) });
+        const res = await fetch(`/api/admin/pc-release?${q}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream', authorization: 'Bearer ' + session.token }, body: file });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Gagal (${res.status})`);
+        toast(`Aplikasi PC ${data.release.version_name} aktif. Aplikasi blaster akan update otomatis.`);
+        loadPc();
+      } catch (ex) {
+        $('#pcErr').textContent = ex.message;
+        btn.disabled = false;
+        btn.innerHTML = `${icon('download')} Unggah installer`;
+      }
+    });
+    $('#pcMeta')?.addEventListener('click', async () => {
+      try {
+        await api('PATCH', '/admin/pc-release', { notes: $('#pcNotes').value, force_update: $('#pcForce').checked });
+        toast('Tersimpan');
+        loadPc();
+      } catch (ex) { $('#pcErr').textContent = ex.message; }
+    });
   }
 
   async function loadApk() {

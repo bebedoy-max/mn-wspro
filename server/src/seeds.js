@@ -289,15 +289,15 @@ export async function revertUserTasks(c, userId, days, s = null) {
   const inflight = s ? fly.reduce((a, r) => a + Number(r.with_image ? s.reward_per_message : s.reward_per_message_text), 0) : 0;
   await c.query(`delete from reward_ledger where target_id = any($1) and (kind = 'message' or kind = 'referral')`, [ids]);
   await c.query(
-    `insert into target_rounds (target_id, round, user_id, sender_phone, status, sent_at, fail_reason)
-     select id, round, claimed_by, sender_phone, 'failed', sent_at, 'Dibatalkan (curang), lapor: ' || status from targets where id = any($1)`,
+    `insert into target_rounds (target_id, round, user_id, sender_phone, status, sent_at, fail_reason, platform)
+     select id, round, claimed_by, sender_phone, 'failed', sent_at, 'Dibatalkan (curang), lapor: ' || status, platform from targets where id = any($1)`,
     [ids],
   );
   await c.query(
     `update targets set status = 'pending',
        excluded_users = case when $2::bigint = any(excluded_users) then excluded_users else array_append(excluded_users, $2::bigint) end,
        claimed_by = null, claimed_at = null, attempts = 0, sent_at = null, delivered_at = null, read_at = null,
-       fail_reason = null, rechecked_at = null, recheck_count = 0, sender_phone = null, with_image = null, message = null
+       fail_reason = null, rechecked_at = null, recheck_count = 0, sender_phone = null, with_image = null, message = null, platform = null
      where id = any($1)`,
     [ids, userId],
   );

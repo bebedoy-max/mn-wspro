@@ -16,6 +16,7 @@ import { reportsRouter } from './reports.js';
 import { monitorRouter, WD_CLAIM_TTL_MIN } from './monitor.js';
 import { listProviders, saveProviders } from '../payout.js';
 import { latestRelease, uploadRelease } from '../releases.js';
+import { latestPcRelease, updatePcReleaseMeta, uploadPcRelease } from '../pcreleases.js';
 import { isOnchain, LABEL, normalizeTxid, verifyTransfer } from '../usdt.js';
 import { createSeed, revertUserTasks, listFraud, listReceipts, listSeeds, resolveFraud, seedStatus, updateSeed } from '../seeds.js';
 import { pairingInfo, startPairing, unlinkSeed } from '../seedwa.js';
@@ -674,6 +675,19 @@ adminRouter.patch('/app-release', requireSuperAdmin, wrap(async (req, res) => {
   const force = req.body?.force_update !== undefined ? !!req.body.force_update : r.force_update;
   await pool.query('update app_releases set notes = $2, force_update = $3 where id = $1', [r.id, notes, force]);
   res.json({ release: await latestRelease() });
+}));
+
+// ---------- Rilis aplikasi PC / installer Windows (super admin) ----------
+adminRouter.get('/pc-release', requireSuperAdmin, wrap(async (_req, res) => {
+  res.json({ release: await latestPcRelease() });
+}));
+
+adminRouter.put('/pc-release', requireSuperAdmin, wrap(async (req, res) => {
+  res.json({ release: await uploadPcRelease(req.user.id, req.body, req.query) });
+}));
+
+adminRouter.patch('/pc-release', requireSuperAdmin, wrap(async (req, res) => {
+  res.json({ release: await updatePcReleaseMeta(req.body) });
 }));
 
 // ---------- Nomor pantau (anti kecurangan) & catatan kecurangan (super admin) ----------

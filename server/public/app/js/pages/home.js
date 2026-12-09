@@ -1,5 +1,5 @@
 // Beranda worker: saldo, status blast, aksi cepat, ringkasan, peringkat harian, aktivitas terbaru.
-import { $, ago, api, badge, esc, icon, num, rp, time } from '/admin/js/lib.js';
+import { $, ago, api, badge, esc, icon, num, platBadge, rp, time } from '/admin/js/lib.js';
 import { bridge, inApp } from '../bridge.js';
 import { refreshMe, store } from '../app.js';
 
@@ -61,7 +61,7 @@ export default async function home(el) {
     <section class="panel">
       <div class="panel-head"><div><h2>Aktivitas terbaru</h2></div><a class="ghost sm btn" href="#/blast">WhatsApp</a></div>
       <div class="panel-body">${hist.items.length ? `<div class="act-list">${hist.items.slice(0, 8).map((h) => `<div class="act">
-        <div><b class="mono">${esc(h.phone)}</b><span>${esc(h.campaign_name)} · ${h.sent_at ? ago(h.sent_at) : time(h.sent_at)}</span></div>
+        <div><b class="mono">${platBadge(h.platform)}${esc(h.phone)}</b><span>${esc(h.campaign_name)} · ${h.sent_at ? ago(h.sent_at) : time(h.sent_at)}</span></div>
         <div class="right">${badge(h.status)}${h.reward ? `<span class="plus">+${rp(h.reward)}</span>` : ''}</div></div>`).join('')}</div>`
         : '<p class="muted center">Belum ada pesan terkirim. Tekan START untuk mulai blast.</p>'}</div>
     </section>`;

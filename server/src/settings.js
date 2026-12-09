@@ -59,6 +59,8 @@ export const DEFAULTS = {
   tronscan_api_key: '',
   // Nomor pantau (anti kecurangan) & penahanan saldo
   seed_enabled: true, // toggle utama nomor pantau; mati = tidak ada tugas pantau baru
+  hp_enabled: true, // aplikasi HP (APK) boleh dipakai blast
+  pc_enabled: true, // aplikasi PC (Windows) boleh dipakai blast
   seed_rate: 40, // rata-rata 1 dari N tugas diganti nomor pantau; 0 = mati
   seed_window_minutes: 30, // batas waktu pesan harus masuk ke nomor pantau
   seed_action: 'hold', // flag | hold | block
@@ -181,6 +183,8 @@ export function normalizeSettings(raw) {
     read_all_count: clamp(int(s.read_all_count, DEFAULTS.read_all_count), 10, 100),
     read_all_scope: ['all', 'new'].includes(s.read_all_scope) ? s.read_all_scope : DEFAULTS.read_all_scope,
     seed_enabled: bool(s.seed_enabled, true),
+    hp_enabled: bool(s.hp_enabled, true),
+    pc_enabled: bool(s.pc_enabled, true),
     reward_hold_hours: clamp(int(s.reward_hold_hours, DEFAULTS.reward_hold_hours), 0, 720),
     fraud_revert: bool(s.fraud_revert, true),
     fraud_revert_days: clamp(int(s.fraud_revert_days, DEFAULTS.fraud_revert_days), 1, 90),
@@ -227,6 +231,8 @@ export function publicSettings(s) {
     min_withdraw: s.min_withdraw,
     max_unconfirmed_streak: s.max_unconfirmed_streak,
     rest_enabled: s.rest_enabled,
+    hp_enabled: s.hp_enabled,
+    pc_enabled: s.pc_enabled,
     rest_every_min: s.rest_every_min,
     rest_every_max: s.rest_every_max,
     rest_sec_min: s.rest_sec_min,

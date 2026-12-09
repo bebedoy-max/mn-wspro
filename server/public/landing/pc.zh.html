@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh" dir="ltr" data-ver="版本"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APRO BC PC · 用电脑群发 WhatsApp，赚取奖励</title>
+<meta name="description" content="APRO BC PC：通过 Windows 应用用你自己的 WhatsApp 发送活动消息，每条消息获得奖励，可提现到银行、电子钱包或 USDT。">
+<link rel="alternate" hreflang="en" href="/pc?lang=en"><link rel="alternate" hreflang="id" href="/pc?lang=id"><link rel="alternate" hreflang="zh" href="/pc?lang=zh"><link rel="alternate" hreflang="hi" href="/pc?lang=hi"><link rel="alternate" hreflang="ur" href="/pc?lang=ur">
+<meta name="theme-color" content="#0a2623"><link rel="icon" href="/assets/logo.png">
+<style>@font-face{font-family:LGC;src:url(/assets/LouisGeorgeCafe.ttf) format("truetype");font-weight:100 600;font-display:swap}
+@font-face{font-family:LGC;src:url(/assets/LouisGeorgeCafe-Bold.ttf) format("truetype");font-weight:700 900;font-display:swap}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;font:16px/1.55 LGC,system-ui,sans-serif;overflow-x:hidden;background:#0a2623;color:#e8fffb}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(55% 45% at 0% 0%,#13615a 0%,transparent 60%),radial-gradient(45% 40% at 100% 15%,rgba(79,224,192,.14),transparent 60%),radial-gradient(40% 35% at 70% 100%,rgba(242,179,61,.1),transparent 60%),#0a2623}
+a{color:inherit;text-decoration:none}img{max-width:100%}.ic{width:22px;height:22px;flex:0 0 auto}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+.top{display:flex;align-items:center;padding:24px 0 0}.top img{height:46px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:48px;align-items:center;padding:56px 0 70px}
+.hero h1{font-size:clamp(36px,5.2vw,62px);line-height:1.06;margin:0 0 18px}.hero h1 em{font-style:normal;color:#4fe0c0;display:block}
+.hero p.lead{margin:0 0 28px;color:#a9d8cf;font-size:18px;max-width:540px}
+.ctas{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;gap:12px;padding:14px 22px;border-radius:16px;font-weight:700;transition:transform .15s,box-shadow .15s}
+.btn span{display:flex;flex-direction:column;line-height:1.2;text-align:start}.btn small{font-weight:500;font-size:12px;opacity:.75}.btn:hover{transform:translateY(-2px)}
+.btn.primary{background:#4fe0c0;color:#05211d;box-shadow:0 14px 32px -12px rgba(79,224,192,.7)}
+.btn.ghost{background:rgba(255,255,255,.05);border:1px solid #2a7a70;color:#e8fffb}
+.stats{display:flex;flex-wrap:wrap;gap:28px;margin-top:32px}.stats b{display:block;font-size:24px;color:#f2b33d}.stats span{font-size:13px;color:#8fc9bf}
+.pc{position:relative}.win{border-radius:16px;overflow:hidden;background:#0d1f1d;border:1px solid #24534d;box-shadow:0 40px 80px -30px rgba(0,0,0,.75),0 0 0 6px rgba(255,255,255,.03)}
+.bar{display:flex;align-items:center;gap:8px;padding:9px 14px;background:#081816;font-size:12px;color:#8fc9bf}.bar i{width:10px;height:10px;border-radius:50%;background:#24534d;display:inline-block}.bar i:first-child{margin-inline-start:auto}
+.panes{display:grid;grid-template-columns:42% 58%;min-height:330px}
+.pl{padding:16px;background:linear-gradient(180deg,#0f3a35,#0b2a27);display:flex;flex-direction:column;gap:10px}
+.pl img{height:24px;align-self:flex-start}.card{background:rgba(255,255,255,.05);border:1px solid #1d5a53;border-radius:12px;padding:10px 12px}
+.card small{display:block;font-size:10.5px;color:#8fc9bf;text-transform:uppercase;letter-spacing:.04em}.card b{font-size:20px;color:#f2b33d}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mini b{font-size:15px;color:#e8fffb}
+.go{margin-top:auto;align-self:center;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#f2b33d;color:#1c1604;font-weight:800;font-size:12px;box-shadow:0 0 0 6px rgba(242,179,61,.18)}
+.pr{background:#0b1514;display:flex;flex-direction:column}.wh{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#111d1c;font-size:13px;font-weight:700}
+.av{width:28px;height:28px;border-radius:50%;background:#2a7a70;display:grid;place-items:center;font-size:12px}
+.msgs{flex:1;padding:14px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.03),transparent 50%)}
+.bub{align-self:flex-end;max-width:85%;background:#005c4b;border-radius:10px 10px 2px 10px;padding:8px 10px;font-size:12.5px;color:#e9fffa}
+.bub .ph{height:70px;border-radius:7px;margin-bottom:6px;background:linear-gradient(135deg,#f2b33d,#4fe0c0)}
+.bub em{display:block;text-align:end;font-style:normal;font-size:10px;color:#9fe7ff;margin-top:2px}
+.compose{margin:0 12px 12px;padding:9px 12px;border-radius:10px;background:#1b2a29;font-size:12px;color:#7b9d98}
+.glass{background:rgba(15,53,49,.72);border:1px solid #1d5a53;border-radius:24px;backdrop-filter:blur(14px)}
+.block{padding:34px;margin-bottom:24px}.two{display:grid;grid-template-columns:1.35fr 1fr;gap:24px}
+h2.sec{font-size:clamp(26px,4vw,38px);margin:0 0 8px;line-height:1.15}.lead2{margin:0 0 26px;color:#a9d8cf}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:18px 26px}.steps li{display:flex;gap:14px;align-items:flex-start}
+.steps .n{flex:0 0 auto;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;font-weight:800;background:#4fe0c0;color:#05211d}
+.steps b.t{display:block;font-size:17px}.steps p{margin:2px 0 0;font-size:14.5px;color:#a9d8cf}
+.checks{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:12px;color:#a9d8cf}.checks li{display:flex;gap:10px;align-items:flex-start}.checks .ic{color:#4fe0a0}
+.feats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.feat{padding:22px;border-radius:20px;background:rgba(15,53,49,.72);border:1px solid #1d5a53}.feat h3{margin:12px 0 6px;font-size:17px}.feat p{margin:0;font-size:14px;color:#a9d8cf}.feat b{color:#f2b33d}
+.fi{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:14px;background:rgba(79,224,192,.12);color:#4fe0c0}.fi .ic{width:24px;height:24px}
+.foot{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:44px 20px 50px}.foot img{height:42px}.foot p{margin:0;font-size:13px;opacity:.7}
+.tg{display:inline-flex;align-items:center;gap:8px;font-size:14px;padding:8px 14px;border-radius:999px;background:rgba(42,171,238,.16);color:#7fd0ff}
+.lang{position:fixed;top:14px;inset-inline-end:14px;z-index:60;font:600 14px/1.2 LGC,system-ui,sans-serif}
+.lang summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:rgba(5,16,15,.62);color:#fff;border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(10px)}
+.lang summary .ic{width:18px;height:18px}.lang summary::-webkit-details-marker{display:none}
+.lang nav{position:absolute;top:calc(100% + 6px);inset-inline-end:0;min-width:180px;padding:6px;border-radius:14px;background:#0b1f1d;border:1px solid rgba(255,255,255,.15);box-shadow:0 18px 40px -12px rgba(0,0,0,.6)}
+.lang nav a{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:10px;color:#e8fffb}.lang nav a:hover{background:rgba(255,255,255,.08)}
+.lang nav a.on{background:rgba(79,224,192,.16);color:#4fe0c0}.lang nav a small{opacity:.6}
+@media(max-width:980px){.hero{grid-template-columns:1fr;gap:36px;padding-top:36px}.feats{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
+@media(max-width:640px){.steps{grid-template-columns:1fr}.feats{grid-template-columns:1fr}.block{padding:22px}.btn{flex:1 1 100%;justify-content:center}.panes{grid-template-columns:1fr}.pr{display:none}}</style></head>
+<body><details class="lang"><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><b>中文</b></summary><nav><a href="/pc?lang=en" hreflang="en" lang="en">English<small>EN</small></a><a href="/pc?lang=id" hreflang="id" lang="id">Bahasa Indonesia<small>ID</small></a><a href="/pc?lang=zh" hreflang="zh" lang="zh" class="on">中文<small>中</small></a><a href="/pc?lang=hi" hreflang="hi" lang="hi">हिन्दी<small>हि</small></a><a href="/pc?lang=ur" hreflang="ur" lang="ur">اردو<small>اُ</small></a></nav></details>
+<div class="wrap">
+<header class="top"><img src="/assets/logo-wide.png" alt="APRO BC"></header>
+<section class="hero">
+  <div>
+    <h1>用电脑群发，<em>每条消息都有奖励。</em></h1>
+    <p class="lead">一款 Windows 应用，通过官方 WhatsApp Web 从<b>你自己的 WhatsApp</b> 发送活动消息。每条消息都有奖励，随时提现。</p>
+    <div class="ctas"><a class="btn primary" href="/download/pc"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5 10.5 4.5v7H3zM12 4.3 21 3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.3z" fill="currentColor" stroke="none"/></svg><span>下载 Windows 版<small data-k="app" dir="auto">Windows 10/11 · 64 位</small></span></a><a class="btn ghost" href="#guide"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg><span>使用方法<small>6 个简单步骤</small></span></a></div>
+    <div class="stats"><div><b data-k="reward">Rp1.100</b><span>每条消息</span></div><div><b data-k="min_withdraw">Rp10.000</b><span>最低提现</span></div><div><b>24/7</b><span>电脑群发</span></div></div>
+  </div>
+  <div class="pc" aria-hidden="true" dir="ltr"><div class="win">
+    <div class="bar">APRO BC PC<i></i><i></i><i></i></div>
+    <div class="panes">
+      <div class="pl"><img src="/assets/logo-wide.png" alt="">
+        <div class="card"><small>可用余额</small><b>Rp248.600</b></div>
+        <div class="mini"><div class="card"><small>今日已发送</small><b>226</b></div><div class="card"><small>双勾</small><b>198</b></div></div>
+        <div class="card"><small>速度</small><b style="font-size:15px;color:#e8fffb">安全</b></div>
+        <div class="go">START</div></div>
+      <div class="pr"><div class="wh"><span class="av">B</span>Budi</div>
+        <div class="msgs"><div class="bub"><div class="ph"></div>你好 Budi，今天有专属优惠给你…<em>19:28 ✓✓</em></div></div>
+        <div class="compose">…</div></div>
+    </div></div></div>
+</section>
+<section id="guide" class="two">
+  <div class="glass block"><h2 class="sec">快速指南</h2><p class="lead2">从安装到提现。</p>
+    <ol class="steps"><li><span class="n">1</span><div><b class="t">下载并安装</b><p>点击上方按钮下载安装程序并运行。出现“Windows 已保护你的电脑”？点击 <b>更多信息 → 仍要运行</b>。</p></div></li><li><span class="n">2</span><div><b class="t">注册 / 登录</b><p>打开 APRO BC PC，选择<b>注册</b>。有朋友的推荐码？注册时填写。</p></div></li><li><span class="n">3</span><div><b class="t">关联 WhatsApp</b><p>在手机上：WhatsApp → <b>已关联的设备 → 关联新设备</b>，然后扫描应用右侧面板中的二维码。</p></div></li><li><span class="n">4</span><div><b class="t">验证号码</b><p>填写你关联的 WhatsApp 号码，然后点击<b>验证</b>。</p></div></li><li><span class="n">5</span><div><b class="t">设置并开始</b><p>选择<b>带图片</b>或<b>纯文字</b>，设置速度和随机休息，然后点击 <b>START</b>。</p></div></li><li><span class="n">6</span><div><b class="t">提现</b><p>填写收款账户（银行、电子钱包<span data-if="usdt">、USDT</span>），点击<b>提现</b>。最低 <b data-k="min_withdraw">Rp10.000</b>。</p></div></li></ol></div>
+  <div class="glass block"><h2 class="sec">所需条件</h2><p class="lead2">&nbsp;</p>
+    <ul class="checks"><li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg><span>Windows 10 或 11 电脑 / 笔记本（64 位）</span></li><li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg><span>手机上的 WhatsApp / WA Business 账号（手机无需一直在线）</span></li><li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg><span>网络稳定；群发期间电脑不要进入睡眠</span></li></ul>
+    <div class="ctas"><a class="btn primary" href="/download/pc"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5 10.5 4.5v7H3zM12 4.3 21 3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.3z" fill="currentColor" stroke="none"/></svg><span>下载 Windows 版<small data-k="app" dir="auto">Windows 10/11 · 64 位</small></span></a></div></div>
+</section>
+<h2 class="sec" style="text-align:center;margin-top:40px">为什么选择 APRO BC PC？</h2><p class="lead2" style="text-align:center">一台电脑，自动工作，奖励透明。</p>
+<section class="feats"><article class="feat"><span class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><h3>官方 WhatsApp Web</h3><p>消息通过应用内的 WhatsApp Web 从你的 WhatsApp 账号发送，而不是机器人号码。</p></article><article class="feat"><span class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="6"/><path d="M15.5 9.5A6 6 0 1 1 9.5 15.5"/></svg></span><h3>每条消息奖励</h3><p>每条消息最高 <b data-k="reward">Rp1.100</b>，达到勾选状态即计入余额。</p></article><article class="feat"><span class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 12 5 5L18 6"/><path d="m11 16 1 1L23 6"/></svg></span><h3>自动追踪勾选</h3><p>自动读取单勾和双勾，未注册 WhatsApp 的号码会自动跳过。</p></article><article class="feat"><span class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14 16 9"/><path d="M3.5 18a9 9 0 1 1 17 0"/></svg></span><h3>速度可调</h3><p>从快速到超安全，另有随机休息和打字效果。</p></article><article class="feat"><span class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2Z"/><circle cx="16" cy="14.5" r="1.2"/></svg></span><h3>随处提现</h3><p>银行、电子钱包（DANA、OVO、GoPay、ShopeePay）<span data-if="usdt">、USDT 和币安</span>。</p></article><article class="feat" data-if="referral"><span class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg></span><h3>推荐佣金</h3><p>你邀请的朋友每发送一条消息，你可获得 <b data-k="referral">Rp0</b>。</p></article><article class="feat"><span class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></span><h3>自动更新</h3><p>应用会自动更新，账号和 WhatsApp 登录保持不变。</p></article><article class="feat"><span class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14"/><path d="M21 3 14 21l-4-7-7-4 18-7Z"/></svg></span><h3>Telegram 支持</h3><p>需要帮助？官方团队在 Telegram 随时为你服务。</p></article></section>
+</div>
+<footer class="foot"><img src="/assets/logo-wide.png" alt="APRO BC"><p>© <span data-year>2026</span> APRO BC PC · 用电脑群发 WhatsApp，奖励快速到账。</p>
+  <a class="tg" data-tg href="#"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 4V5Z"/></svg><span>需要帮助？ <b data-k="tg">Telegram</b></span></a></footer>
+<script src="/landing/landing.js" defer></script></body></html>

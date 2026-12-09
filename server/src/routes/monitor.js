@@ -88,7 +88,7 @@ monitorRouter.get('/dashboard', wrap(async (_req, res) => {
       where u.role = 'blaster' and (s.uid is not null or u.last_seen_at > now() - interval '5 minutes')
       group by u.id order by max(s.sent_at) desc nulls last, u.last_seen_at desc nulls last limit 300`),
     pool.query(`
-      select t.id, t.phone, t.sender_phone, t.status, coalesce(t.sent_at, t.claimed_at) as at, t.fail_reason,
+      select t.id, t.phone, t.sender_phone, t.status, coalesce(t.sent_at, t.claimed_at) as at, t.fail_reason, t.platform,
              t.claimed_by as user_id, u.username, c.name as campaign_name, r.amount as reward
       from targets t join campaigns c on c.id = t.campaign_id
       left join users u on u.id = t.claimed_by
@@ -227,12 +227,12 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
   // karena curang) dari target_rounds. Untuk yang dibatalkan, status = laporan aslinya.
   const HIST = `with hist as (
       select t.id as target_id, t.phone, t.sender_phone, t.status, coalesce(t.sent_at, t.claimed_at) as at, t.campaign_id,
-        t.decoy_campaign_id, t.seed_id, t.seed_verdict, false as cancelled, t.round
+        t.decoy_campaign_id, t.seed_id, t.seed_verdict, false as cancelled, t.round, t.platform
       from targets t where t.claimed_by = $1 and t.status <> 'pending'
       union all
       select tr.target_id, t.phone, tr.sender_phone,
         case when tr.fail_reason like 'Dibatalkan (curang)%' then regexp_replace(tr.fail_reason, '^Dibatalkan \\(curang\\), lapor: ', '') else tr.status end,
-        coalesce(tr.sent_at, tr.created_at), t.campaign_id, null, null, null, tr.fail_reason like 'Dibatalkan (curang)%', tr.round
+        coalesce(tr.sent_at, tr.created_at), t.campaign_id, null, null, null, tr.fail_reason like 'Dibatalkan (curang)%', tr.round, tr.platform
       from target_rounds tr join targets t on t.id = tr.target_id where tr.user_id = $1)`;
   const [stats, sends, wds, account, balance] = await Promise.all([
     pool.query(`${HIST}
@@ -247,7 +247,7 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
         count(*) filter (where seed_id is not null) as seed_tasks
       from hist`, [id]),
     pool.query(`${HIST}
-      select h.phone, h.sender_phone, h.status, h.at, h.cancelled, h.round, h.seed_id is not null as seed, h.seed_verdict,
+      select h.phone, h.sender_phone, h.status, h.at, h.cancelled, h.round, h.seed_id is not null as seed, h.seed_verdict, h.platform,
         coalesce(dc.name, c.name) as campaign_name, r.amount as reward
       from hist h join campaigns c on c.id = h.campaign_id left join campaigns dc on dc.id = h.decoy_campaign_id
         left join reward_ledger r on r.target_id = h.target_id and r.kind = 'message' and not h.cancelled

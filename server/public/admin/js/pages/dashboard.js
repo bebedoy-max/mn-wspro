@@ -1,6 +1,6 @@
 // Dasbor monitoring: alur blast, grafik per menit, kampanye berjalan, kendala, keuangan, live blaster & blast.
 import {
-  campaignFlow,  $, api, badge, clock, confirmBox, duration, empty, esc, icon, isSuper, num, pageHead, pager, panel, rp, rpShort,
+  campaignFlow,  $, api, badge, clock, confirmBox, duration, empty, esc, icon, isSuper, num, pageHead, pager, platBadge, panel, rp, rpShort,
   stat, table, tabs, toast, ago,
 } from '../lib.js';
 import { openUser } from './users.js';
@@ -111,7 +111,7 @@ export default async function dashboard(el) {
       : table(['Waktu', 'Blaster', 'Nomor blast', 'Kampanye', 'Nomor tujuan', 'Status', 'Reward'],
         slice.map((r) => `<tr${r.user_id ? ` class="click" data-user="${r.user_id}"` : ''}><td class="m-hide">${clock(r.at)}</td>
           <td class="m-a">${r.user_id ? `<b class="link">${esc(r.username || '-')}</b>` : '-'}</td>
-          <td class="mono m-hide">${r.sender_phone ? esc(r.sender_phone) : '<span class="muted">-</span>'}</td><td class="m-hide">${esc(r.campaign_name)}</td>
+          <td class="mono m-hide">${platBadge(r.platform)}${r.sender_phone ? esc(r.sender_phone) : '<span class="muted">-</span>'}</td><td class="m-hide">${esc(r.campaign_name)}</td>
           <td class="mono m-b">${esc(r.phone)}</td><td class="m-c">${badge(r.status)}${r.fail_reason ? ` <span class="muted small m-hide-i">${esc(r.fail_reason)}</span>` : ''}</td>
           <td class="m-hide">${r.reward ? rp(r.reward) : '-'}</td></tr>`),
         'Belum ada pesan dalam 60 menit terakhir', 'm-rows m-blasts');

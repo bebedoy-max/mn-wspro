@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0f4c47">
+  <title>APRO BC PC</title>
+  <link rel="icon" href="/assets/logo.png">
+  <link rel="stylesheet" href="/admin/style.css">
+  <link rel="stylesheet" href="app.css">
+  <script>window.MNW_TOKEN_KEY = 'mnw_app_token';</script>
+</head>
+<body class="app">
+  <div id="auth" class="hidden"></div>
+  <div id="shell" class="hidden">
+    <!-- Area status bar diwarnai oleh aplikasi Android; halaman langsung dimulai di bawahnya. -->
+    <a href="#/home" class="page-logo" aria-label="APRO BC"><img src="/assets/logo-wide.png" alt="APRO BC"></a>
+    <main id="page" class="app-main"></main>
+    <nav class="app-nav" id="nav"></nav>
+    <!-- Di luar <nav> agar tidak ikut terpotong lekukan (mask) navigasi. -->
+    <button class="app-start" id="navStart" aria-label="START"></button>
+    <button class="support-fab hidden" id="supportFab" aria-label="Bantuan" title="Bantuan"></button>
+  </div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@ import { deleteAccount, listAccounts, listProviders, MAX_ACCOUNTS, saveAccount }
 import { eventsFor } from '../events.js';
 import { enrollBioKey, finishChallenge, requireVerified, sendOtp, startChallenge } from '../verify.js';
 import { latestRelease, publicRelease } from '../releases.js';
+import { latestPcRelease, platformOf, publicPcRelease } from '../pcreleases.js';
 import {
   BATCH_SIZES, claimBatch, claimTask, resetAutoSlow, getBalance, getTodayStats, recheckTasks, releaseTask, reportTask, requestWithdrawal, withdrawQuote,
 } from '../tasks.js';
@@ -93,8 +94,9 @@ appRouter.use(['/tasks', '/withdrawals'], wrap(async (req, _res, next) => {
 }));
 
 appRouter.get('/me', wrap(async (req, res) => {
+  const pc = platformOf(req) === 'pc';
   const [s, balance, today, payoutAccounts, release] = await Promise.all([
-    getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), listAccounts(req.user.id), latestRelease(),
+    getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), listAccounts(req.user.id), pc ? latestPcRelease() : latestRelease(),
   ]);
   const { rows: extra } = await pool.query(
     `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.rest_enabled, u.auto_level, u.send_mode, u.batch_size, u.max_messages, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
@@ -127,7 +129,7 @@ appRouter.get('/me', wrap(async (req, res) => {
       // Tahap 2 penyesuaian otomatis menyalakan istirahat acak walau dimatikan.
       rest_enabled: (s.rest_enabled && extra[0]?.rest_enabled !== false) || (Number(extra[0]?.auto_level) >= 2 && extra[0]?.send_mode !== 'batch'),
     },
-    app_release: publicRelease(release),
+    app_release: pc ? publicPcRelease(release) : publicRelease(release),
   });
 }));
 
@@ -306,16 +308,35 @@ appRouter.get('/events', wrap(async (req, res) => {
 }));
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {
+  await assertPlatformOn(req);
   await assertDeviceAllowed(req);
   await assertWaFree(req.user.id);
-  res.json(await claimTask(req.user.id));
+  res.json(await markPlatform(req, await claimTask(req.user.id)));
 }));
 
 appRouter.post('/tasks/claim-batch', wrap(async (req, res) => {
+  await assertPlatformOn(req);
   await assertDeviceAllowed(req);
   await assertWaFree(req.user.id);
-  res.json(await claimBatch(req.user.id, req.body?.n));
+  res.json(await markPlatform(req, await claimBatch(req.user.id, req.body?.n)));
 }));
+
+/** Catat tugas yang baru diambil dikirim dari HP atau PC (laporan admin), plus kapan terakhir memakai tiap jenis. */
+/** Aplikasi HP / PC dimatikan admin: tidak boleh mengambil tugas dari jenis itu. */
+async function assertPlatformOn(req) {
+  const s = await getSettings();
+  const p = platformOf(req);
+  if (p === 'pc' && !s.pc_enabled) throw new HttpError(403, 'Blast lewat aplikasi PC sedang dinonaktifkan admin. Silakan blast memakai aplikasi APRO BC di HP.');
+  if (p === 'hp' && !s.hp_enabled) throw new HttpError(403, 'Blast lewat aplikasi HP sedang dinonaktifkan admin. Silakan blast memakai aplikasi APRO BC PC di komputer.');
+}
+
+async function markPlatform(req, out) {
+  const p = platformOf(req);
+  const ids = [out?.task?.id, ...(out?.tasks || []).map((t) => t.id)].filter(Boolean);
+  if (ids.length) await pool.query('update targets set platform = $2 where id = any($1)', [ids, p]);
+  await pool.query(`update users set ${p === 'pc' ? 'pc_seen_at' : 'hp_seen_at'} = now() where id = $1`, [req.user.id]);
+  return out;
+}
 
 appRouter.post('/tasks/:id/release', wrap(async (req, res) => {
   res.json({ released: await releaseTask(req.user.id, Number(req.params.id)) });
@@ -333,7 +354,7 @@ appRouter.post('/tasks/:id/report', wrap(async (req, res) => {
 
 appRouter.get('/history', wrap(async (req, res) => {
   const { rows } = await pool.query(
-    `select t.id, t.phone, t.status, t.sent_at, t.fail_reason, c.name as campaign_name,
+    `select t.id, t.phone, t.status, t.sent_at, t.fail_reason, c.name as campaign_name, t.platform,
             r.amount as reward
      from targets t join campaigns c on c.id = coalesce(t.decoy_campaign_id, t.campaign_id)
      left join reward_ledger r on r.target_id = t.id and r.kind = 'message'

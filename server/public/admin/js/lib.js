@@ -317,3 +317,12 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-copy]');
   if (b) { e.stopPropagation(); copy(b.dataset.copy, b.dataset.copyLabel || 'Disalin'); }
 });
+
+/** Badge kecil asal pesan: kotak hijau ikon Android (blast dari APK HP) / kotak biru ikon Windows (blast dari PC). */
+const ANDROID_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22A11.4 11.4 0 0 0 12 8.1c-1.77 0-3.43.38-4.92 1.04L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>';
+const WINDOWS_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.1l7.4-1v7.2H3V5.1zm8.3-1.1L21 2.6v8.7h-9.7V4zM3 12.6h7.4v7.2L3 18.9v-6.3zm8.3 0H21v8.8l-9.7-1.4v-7.4z"/></svg>';
+export function platBadge(p) {
+  if (p === 'pc') return `<span class="plat plat-pc" title="Dikirim dari aplikasi PC (Windows)">${WINDOWS_SVG}</span>`;
+  if (p === 'hp') return `<span class="plat plat-hp" title="Dikirim dari aplikasi HP (Android)">${ANDROID_SVG}</span>`;
+  return '';
+}
