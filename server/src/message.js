@@ -9,12 +9,23 @@
  *   62812... (diawali kode negara terpilih) -> apa adanya
  *   812...                  -> kode negara terpilih + 812...
  */
+/**
+ * Negara yang angka 0 di depan nomornya BAGIAN dari nomor (bukan awalan panggilan lokal), jadi tidak dibuang:
+ * Pantai Gading +225 07 xx xx xx xx, Benin +229 01 xx xx xx xx (10 digit), Kongo +242 06 xxx xx xx.
+ * `len` = panjang nomor nasional; bila diketik tanpa 0 (kurang satu digit), 0 ditambahkan.
+ */
+const KEEP_ZERO = { 225: 10, 229: 10, 242: 9 };
+
 export function normalizePhone(raw, defaultCountry = '62') {
   const s = String(raw ?? '').trim();
   let d = s.replace(/\D/g, '');
   if (!d) return null;
+  const keep = KEEP_ZERO[defaultCountry];
   if (s.startsWith('+')) { /* sudah internasional */ }
   else if (d.startsWith('00')) d = d.slice(2);
+  else if (keep && d.startsWith(defaultCountry) && d.length === defaultCountry.length + keep) { /* sudah lengkap */ }
+  else if (keep && d.startsWith('0')) d = defaultCountry + d;
+  else if (keep && d.length === keep - 1) d = defaultCountry + '0' + d;
   else if (d.startsWith('0')) d = defaultCountry + d.slice(1);
   else if (!d.startsWith(defaultCountry)) d = defaultCountry + d;
   if (d.length < 8 || d.length > 15) return null;

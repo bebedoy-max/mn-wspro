@@ -765,6 +765,10 @@ test('nomor WhatsApp worker dengan pemilih kode negara (Laos +856)', { skip }, a
   assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '020 5746 2914', country: '856' }, tok)).body.wa_phone, '8562057462914');
   assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '+856 20 5746 2914', country: '62' }, tok)).body.wa_phone, '8562057462914');
   assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '0812 3456 7801', country: '62' }, tok)).body.wa_phone, '6281234567801');
+  // Pantai Gading: angka 0 di depan bagian dari nomor (10 digit), tidak dibuang.
+  assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '07 07 12 34 56', country: '225' }, tok)).body.wa_phone, '2250707123456');
+  assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '707123456', country: '225' }, tok)).body.wa_phone, '2250707123456');
+  assert.equal((await call('PUT', '/api/me/wa', { wa_phone: '+225 07 07 12 34 56', country: '225' }, tok)).body.wa_phone, '2250707123456');
 });
 
 test('mode Batch: ambil N nomor sekaligus (teks), tugas terbuka tidak dikirim ulang', { skip }, async () => {
