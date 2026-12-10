@@ -147,18 +147,17 @@ class WaScreen(private val pkg: String) {
 
     /** Pop up "Do you trust this person?" (nomor belum tersimpan): ada di layar? */
     fun hasTrustPopup(root: AccessibilityNodeInfo): Boolean = findFirst(root) { n ->
-        val t = n.text?.toString()?.lowercase() ?: return@findFirst false
-        t.length <= 120 && TRUST_WORDS.any { t.contains(it) }
+        val t = (n.text ?: n.contentDescription)?.toString()?.lowercase() ?: return@findFirst false
+        t.length <= 160 && TRUST_WORDS.any { t.contains(it) }
     } != null
 
-    /** Tekan "Continue to chat" pada pop up kepercayaan WhatsApp. True bila ditekan. */
-    fun acceptTrustPopup(root: AccessibilityNodeInfo): Boolean {
-        if (!hasTrustPopup(root)) return false
-        val btn = findFirst(root) { n ->
+    /** Tombol "Continue to chat" pada pop up kepercayaan WhatsApp (null bila pop up tidak ada). */
+    fun findTrustContinue(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (!hasTrustPopup(root)) return null
+        return findFirst(root) { n ->
             val t = (n.text ?: n.contentDescription)?.toString()?.trim()?.lowercase() ?: return@findFirst false
-            t.length <= 40 && n.isVisibleToUser && CONTINUE_WORDS.any { t == it || t.startsWith(it) }
-        } ?: return false
-        return click(btn)
+            t.length <= 40 && CONTINUE_WORDS.any { t == it || t.startsWith(it) }
+        }
     }
 
     fun dismissDialog(root: AccessibilityNodeInfo) {

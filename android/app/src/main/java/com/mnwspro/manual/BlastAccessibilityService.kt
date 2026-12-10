@@ -418,6 +418,7 @@ class BlastAccessibilityService : AccessibilityService() {
         cover.phase("send", task.phone, 75, id = task.id)
         var clicked = false
         var picker = false
+        var pickerSince = 0L
         var invalidText: String? = null
         // Gelembung lama dengan teks sama (mis. pesan kampanye yang sama ke nomor ini beberapa hari lalu, sudah
         // centang biru) tidak boleh dianggap pesan baru: dihitung saat chat terbuka, sebelum Kirim ditekan.
@@ -449,6 +450,11 @@ class BlastAccessibilityService : AccessibilityService() {
                     return Outcome.BLOCKED
                 }
                 if (image != null && screen.isContactPicker(root) && waRoots(pkg).none { screen.hasTrustPopup(it) }) {
+                    // Layar "Send to..." sering muncul sesaat sebelum pop up "Do you trust this person?" (nomor belum
+                    // tersimpan): tunggu 6 dtk dulu. Bila tetap layar pilih kontak, tutup agar tidak terkirim ke orang lain.
+                    if (pickerSince == 0L) pickerSince = SystemClock.elapsedRealtime()
+                    if (SystemClock.elapsedRealtime() - pickerSince < 6_000) continue
+                    diag("picker", pkg, task.id)
                     // Jangan pilih penerima sendiri: tutup layar ini agar tidak terkirim ke orang lain.
                     picker = true
                     performGlobalAction(GLOBAL_ACTION_BACK)
@@ -1071,10 +1077,23 @@ class BlastAccessibilityService : AccessibilityService() {
 
     private var trustAccepted = 0L
 
+    /** Ketuk titik tengah node lewat gerakan (untuk tombol yang tidak bisa diklik lewat aksesibilitas). */
+    private fun tapNode(node: AccessibilityNodeInfo) {
+        val r = android.graphics.Rect()
+        node.getBoundsInScreen(r)
+        if (r.isEmpty) return
+        val path = android.graphics.Path().apply { moveTo(r.exactCenterX(), r.exactCenterY()) }
+        val stroke = android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 60)
+        runCatching { dispatchGesture(android.accessibilityservice.GestureDescription.Builder().addStroke(stroke).build(), null, null) }
+    }
+
     private fun dismissPopups(pkg: String, screen: WaScreen): Boolean {
         // "Do you trust this person?" (nomor belum tersimpan): tekan "Continue to chat" agar chat / gambar lanjut.
         if (SystemClock.elapsedRealtime() - trustAccepted > 1_500) {
-            for (r in waRoots(pkg)) if (screen.acceptTrustPopup(r)) {
+            for (r in waRoots(pkg)) {
+                val btn = screen.findTrustContinue(r) ?: continue
+                // Tombol Compose kadang tidak menerima klik aksesibilitas: cadangan ketuk di tengah tombol.
+                if (!screen.click(btn)) tapNode(btn)
                 trustAccepted = SystemClock.elapsedRealtime()
                 Engine.status("Pop up \"Do you trust this person?\" dilanjutkan otomatis", log = false)
                 return true
