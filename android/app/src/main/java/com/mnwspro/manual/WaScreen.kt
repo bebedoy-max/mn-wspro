@@ -145,6 +145,22 @@ class WaScreen(private val pkg: String) {
         return click(ack)
     }
 
+    /** Pop up "Do you trust this person?" (nomor belum tersimpan): ada di layar? */
+    fun hasTrustPopup(root: AccessibilityNodeInfo): Boolean = findFirst(root) { n ->
+        val t = n.text?.toString()?.lowercase() ?: return@findFirst false
+        t.length <= 120 && TRUST_WORDS.any { t.contains(it) }
+    } != null
+
+    /** Tekan "Continue to chat" pada pop up kepercayaan WhatsApp. True bila ditekan. */
+    fun acceptTrustPopup(root: AccessibilityNodeInfo): Boolean {
+        if (!hasTrustPopup(root)) return false
+        val btn = findFirst(root) { n ->
+            val t = (n.text ?: n.contentDescription)?.toString()?.trim()?.lowercase() ?: return@findFirst false
+            t.length <= 40 && n.isVisibleToUser && CONTINUE_WORDS.any { t == it || t.startsWith(it) }
+        } ?: return false
+        return click(btn)
+    }
+
     fun dismissDialog(root: AccessibilityNodeInfo) {
         val ok = root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull()
             ?: findFirst(root) { n ->
@@ -283,6 +299,16 @@ class WaScreen(private val pkg: String) {
         private val SEND_WORDS = setOf("send", "kirim", "enviar", "envoyer", "senden", "भेजें")
         private val OK_WORDS = setOf("ok", "oke", "baik", "aceptar")
         private val ACK_WORDS = setOf("ok", "oke", "okay", "mengerti", "saya mengerti", "got it", "understood", "entendido", "entendi", "compris", "知道了", "好", "ठीक है", "ٹھیک ہے")
+        private val TRUST_WORDS = listOf(
+            "do you trust this person", "trust this person", "percaya orang ini", "mempercayai orang ini", "percaya dengan orang ini",
+            "confías en esta persona", "confia nesta pessoa", "confia em esta pessoa", "faites-vous confiance à cette personne",
+            "你信任此人吗", "信任此人", "信任这个人", "क्या आप इस व्यक्ति पर भरोसा करते हैं", "کیا آپ اس شخص پر بھروسہ کرتے ہیں",
+        )
+        private val CONTINUE_WORDS = listOf(
+            "continue to chat", "continue chat", "lanjutkan ke chat", "lanjut ke chat", "lanjutkan chat", "lanjutkan ke obrolan",
+            "continuar al chat", "continuar a la conversación", "continuar para a conversa", "continuar para o chat", "continuer vers la discussion",
+            "继续聊天", "继续前往聊天", "चैट जारी रखें", "चैट पर जारी रखें", "چیٹ جاری رکھیں",
+        )
         private val INFO_POPUP_WORDS = listOf(
             "pesan sementara", "disappearing messages", "mensajes temporales", "mensagens temporárias", "messages éphémères",
             "消失的消息", "限时消息", "गायब होने वाले मैसेज", "غائب ہونے والے پیغامات",

@@ -448,7 +448,7 @@ class BlastAccessibilityService : AccessibilityService() {
                     report(task, "failed", "WhatsApp dibatasi / logout")
                     return Outcome.BLOCKED
                 }
-                if (image != null && screen.isContactPicker(root)) {
+                if (image != null && screen.isContactPicker(root) && waRoots(pkg).none { screen.hasTrustPopup(it) }) {
                     // Jangan pilih penerima sendiri: tutup layar ini agar tidak terkirim ke orang lain.
                     picker = true
                     performGlobalAction(GLOBAL_ACTION_BACK)
@@ -1069,7 +1069,17 @@ class BlastAccessibilityService : AccessibilityService() {
     /** Tutup pop up informasi WhatsApp di atas chat (semua jendela WhatsApp). True bila ada yang ditutup. */
     private var popupDismissed = 0L
 
+    private var trustAccepted = 0L
+
     private fun dismissPopups(pkg: String, screen: WaScreen): Boolean {
+        // "Do you trust this person?" (nomor belum tersimpan): tekan "Continue to chat" agar chat / gambar lanjut.
+        if (SystemClock.elapsedRealtime() - trustAccepted > 1_500) {
+            for (r in waRoots(pkg)) if (screen.acceptTrustPopup(r)) {
+                trustAccepted = SystemClock.elapsedRealtime()
+                Engine.status("Pop up \"Do you trust this person?\" dilanjutkan otomatis", log = false)
+                return true
+            }
+        }
         // Maks sekali per 3 dtk: bila tombolnya ternyata tidak menutup apa pun, siklus kirim tetap berjalan.
         if (SystemClock.elapsedRealtime() - popupDismissed < 3_000) return false
         var any = false
