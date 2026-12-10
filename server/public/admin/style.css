@@ -663,3 +663,8 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
 .ana-tbl .bar i { display: block; height: 100%; border-radius: 4px; background: var(--brand, #3ee0c8); }
 .ana-tbl b.ok { color: var(--ok); } .ana-tbl b.bad { color: var(--bad); }
 #rAna .tabs { flex-wrap: wrap; margin-bottom: 12px; }
+.ana-tbl th { padding: 0; }
+.ana-tbl .sort-th { all: unset; box-sizing: border-box; display: flex; gap: 6px; align-items: center; width: 100%; padding: 12px 14px; cursor: pointer; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; white-space: nowrap; }
+.ana-tbl .sort-th:hover, .ana-tbl .sort-th.on { color: var(--brand, #3ee0c8); }
+.ana-tbl .sort-th .arr { font-size: 10px; opacity: .6; }
+.ana-tbl .sort-th.on .arr { opacity: 1; }

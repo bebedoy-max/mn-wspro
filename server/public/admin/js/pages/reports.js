@@ -1,11 +1,12 @@
 // Laporan: ringkasan per rentang tanggal (WIB) dan unduhan Excel.
-import { $, $$, api, download, esc, icon, num, pageHead, pager, panel, rp, stat, table, tabs } from '../lib.js';
+import { $, $$, api, download, esc, icon, modal, modalHead, num, pageHead, pager, panel, rp, stat, table, tabs } from '../lib.js';
 import { COUNTRIES } from '../countries.js';
 
 const wibDate = (offsetDays = 0) => new Date(Date.now() + 7 * 3600_000 - offsetDays * 86400_000).toISOString().slice(0, 10);
 
 export default async function reports(el) {
-  el.innerHTML = pageHead('Laporan', 'Rekap pengiriman, reward, dan penarikan per tanggal (WIB). Unduh dalam format Excel.') + `
+  el.innerHTML = pageHead('Laporan', 'Rekap pengiriman, reward, dan penarikan per tanggal (WIB). Unduh dalam format Excel.',
+    `<button id="anaBtn">${icon('check')} Analisa Rate C2</button>`) + `
     <section class="panel"><div class="panel-body">
       <div class="filter-row">
         <label>Dari tanggal <input type="date" id="rFrom" value="${wibDate()}"></label>
@@ -18,8 +19,7 @@ export default async function reports(el) {
       </div>
     </div></section>
     <div id="rStats" class="grid-4"></div>
-    <div class="grid-2-1"><div id="rTable"></div><div id="rDl"></div></div>
-    <div id="rAna"></div>`;
+    <div class="grid-2-1"><div id="rTable"></div><div id="rDl"></div></div>`;
 
   $('#rDl').innerHTML = panel({
     title: 'Unduh laporan (Excel)', desc: 'Mengikuti rentang tanggal di atas',
@@ -45,7 +45,6 @@ export default async function reports(el) {
     rangeLabel = d.from === d.to ? `Tanggal ${d.from}` : `${d.from} s/d ${d.to}`;
     page = 1;
     renderTable();
-    loadAnalysis();
   }
 
   // ---------- Analisa rate centang 2 per parameter ----------
@@ -59,8 +58,63 @@ export default async function reports(el) {
   const countryOf = (prefix) => (prefix ? BY_DIAL.find((c) => prefix.startsWith(c.dial)) : null);
   let ana = null;
   let dim = 'wa_ver';
+  let sortKey = 'n';
+  let sortDir = -1;
+  let dlg = null;
+  const pct = (a, b) => (Number(b) ? Math.round((Number(a) / Number(b)) * 1000) / 10 : null);
+  // Kolom tabel: [kunci urut, judul, nilai untuk diurutkan]
+  const COLS = [
+    ['key', 'Parameter', (r) => String(r.key ?? '')],
+    ['n', 'Pesan', (r) => Number(r.n)],
+    ['users', 'Blaster', (r) => Number(r.users)],
+    ['sent', 'Terkirim (centang 1+)', (r) => Number(r.sent)],
+    ['c2', 'Rate centang 2', (r) => pct(r.delivered, r.sent) ?? -1],
+    ['read', 'Dibaca', (r) => pct(r.read, r.sent) ?? -1],
+    ['unc', 'Tanpa centang', (r) => pct(r.unconfirmed, r.n) ?? -1],
+    ['fail', 'Gagal / tidak terdaftar', (r) => pct(Number(r.failed) + Number(r.invalid), r.n) ?? -1],
+  ];
+
+  function openAnalysis() {
+    dlg = modal(`${modalHead('Analisa rate centang 2', 'Rate centang 2 per parameter pengiriman (WIB). Klik judul kolom untuk mengurutkan.')}
+      <div class="modal-body">
+        <div class="filter-row">
+          <label>Dari tanggal <input type="date" id="aFrom" value="${$('#rFrom').value}"></label>
+          <label>Sampai tanggal <input type="date" id="aTo" value="${$('#rTo').value}"></label>
+          <button id="aShow">${icon('search')} Tampilkan</button>
+          <div class="quick"><button class="ghost sm" data-arange="0">Hari ini</button><button class="ghost sm" data-arange="1">Kemarin</button>
+            <button class="ghost sm" data-arange="7">7 hari</button><button class="ghost sm" data-arange="30">30 hari</button></div>
+        </div>
+        <div id="rAna"><div class="loading">Memuat...</div></div>
+      </div>
+      <div class="modal-foot"><button type="button" data-close>Tutup</button></div>`, { xwide: true, onClose: () => { dlg = null; } });
+    dlg.addEventListener('click', (e) => {
+      const dt = e.target.closest('[data-dim]');
+      if (dt && ana) { dim = dt.dataset.dim; renderAnalysis(); return; }
+      const so = e.target.closest('[data-sort]');
+      if (so && ana) {
+        const k = so.dataset.sort;
+        if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'key' ? 1 : -1; }
+        renderAnalysis();
+        return;
+      }
+      const r = e.target.closest('[data-arange]');
+      if (r) {
+        const n = Number(r.dataset.arange);
+        $('#aFrom', dlg).value = wibDate(n === 1 ? 1 : Math.max(0, n - 1));
+        $('#aTo', dlg).value = n === 1 ? wibDate(1) : wibDate();
+        $$('[data-arange]', dlg).forEach((b) => b.classList.toggle('active', b === r));
+        loadAnalysis();
+      }
+    });
+    $('#aShow', dlg).addEventListener('click', loadAnalysis);
+    loadAnalysis();
+  }
+
   async function loadAnalysis() {
-    try { ana = await api('GET', `/admin/reports/analysis?from=${$('#rFrom').value}&to=${$('#rTo').value}`); } catch (ex) { ana = null; $('#rAna').innerHTML = ''; return; }
+    if (!dlg) return;
+    try { ana = await api('GET', `/admin/reports/analysis?from=${$('#aFrom', dlg).value}&to=${$('#aTo', dlg).value}`); } catch (ex) {
+      $('#rAna', dlg).innerHTML = `<div class="loading error">${esc(ex.message)}</div>`; return;
+    }
     renderAnalysis();
   }
   function dimRows() {
@@ -74,16 +128,20 @@ export default async function reports(el) {
         for (const f of ['n', 'sent', 'delivered', 'read', 'unconfirmed', 'failed', 'invalid', 'users']) a[f] += Number(r[f]) || 0;
         m.set(key, a);
       }
-      rows = [...m.values()].sort((a, b) => b.n - a.n);
+      rows = [...m.values()];
     }
     if (dim === 'speed') rows = rows.map((r) => ({ ...r, key: SPEED[r.key] || r.key }));
-    if (dim === 'hour' || dim === 'age') rows = [...rows].sort((a, b) => String(a.key).localeCompare(String(b.key)));
-    return rows;
+    const col = COLS.find((c) => c[0] === sortKey) || COLS[1];
+    return [...rows].sort((a, b) => {
+      const x = col[2](a);
+      const y = col[2](b);
+      return (typeof x === 'string' ? x.localeCompare(y, 'id', { numeric: true }) : x - y) * sortDir;
+    });
   }
   function renderAnalysis() {
+    if (!dlg) return;
     const t = ana.total;
     const base = Number(t.sent) ? Number(t.delivered) / Number(t.sent) : 0;
-    const pct = (a, b) => (Number(b) ? Math.round((Number(a) / Number(b)) * 1000) / 10 : null);
     const fmt = (v) => (v === null ? '-' : `${v}%`);
     const rows = dimRows().map((r) => {
       const c2 = pct(r.delivered, r.sent);
@@ -95,15 +153,14 @@ export default async function reports(el) {
         <td><b class="${tone}">${fmt(c2)}</b><div class="bar"><i style="width:${c2 || 0}%"></i></div></td>
         <td>${fmt(pct(r.read, r.sent))}</td><td>${fmt(pct(r.unconfirmed, r.n))}</td><td>${fmt(pct(Number(r.failed) + Number(r.invalid), r.n))}</td></tr>`;
     });
-    $('#rAna').innerHTML = panel({
-      title: 'Analisa rate centang 2',
-      desc: `Rata-rata centang 2: <b>${fmt(pct(t.delivered, t.sent))}</b> dari ${num(t.sent)} pesan terkirim · ${num(t.with_ctx)} dari ${num(t.n)} pesan punya data perangkat.
-        Hijau = ≥ 5 poin di atas rata-rata, merah = ≥ 5 poin di bawah. Baris abu-abu: kurang dari 30 pesan terkirim (belum bisa disimpulkan).`,
-      body: `${tabs(DIM_TABS, dim, 'data-dim')}
-        ${table(['Parameter', 'Pesan', 'Blaster', 'Terkirim (centang 1+)', 'Rate centang 2', 'Dibaca', 'Tanpa centang', 'Gagal / tidak terdaftar'], rows, 'Belum ada data di rentang ini', 'ana-tbl')}
-        <p class="hint">Rate centang 2 = pesan centang 2 / dibaca dibagi pesan terkirim (centang 1+). Pesan ke nomor pantau tidak dihitung. Data perangkat mulai tercatat lengkap sejak update server ini; 14 hari sebelumnya diisi perkiraan dari perangkat blaster saat ini.</p>`,
-    });
+    const heads = COLS.map(([k, label]) => `<button type="button" class="sort-th${sortKey === k ? ' on' : ''}" data-sort="${k}">${label}<span class="arr">${sortKey === k ? (sortDir > 0 ? '▲' : '▼') : '↕'}</span></button>`);
+    $('#rAna', dlg).innerHTML = `<p class="muted small">Rata-rata centang 2: <b>${fmt(pct(t.delivered, t.sent))}</b> dari ${num(t.sent)} pesan terkirim · ${num(t.with_ctx)} dari ${num(t.n)} pesan punya data perangkat.
+        Hijau = ≥ 5 poin di atas rata-rata, merah = ≥ 5 poin di bawah. Baris abu-abu: kurang dari 30 pesan terkirim (belum bisa disimpulkan).</p>
+        ${tabs(DIM_TABS, dim, 'data-dim')}
+        ${table(heads, rows, 'Belum ada data di rentang ini', 'ana-tbl')}
+        <p class="hint">Rate centang 2 = pesan centang 2 / dibaca dibagi pesan terkirim (centang 1+). Pesan ke nomor pantau tidak dihitung.</p>`;
   }
+  $('#anaBtn').addEventListener('click', openAnalysis);
 
   // Rekap per blaster: 20 baris per halaman.
   const PAGE_SIZE = 20;
@@ -122,8 +179,6 @@ export default async function reports(el) {
   }
 
   el.addEventListener('click', (e) => {
-    const dt = e.target.closest('[data-dim]');
-    if (dt && ana) { dim = dt.dataset.dim; renderAnalysis(); return; }
     const pg = e.target.closest('[data-rpage]');
     if (pg && !pg.disabled) { page = Number(pg.dataset.rpage); renderTable(); $('#rTable').scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     const r = e.target.closest('[data-range]');
