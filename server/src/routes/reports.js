@@ -219,3 +219,54 @@ reportsRouter.get('/export', wrap(async (req, res) => {
   await wb.xlsx.write(res);
   res.end();
 }));
+
+// ---------- Analisa rate centang 2 per parameter (perangkat, WhatsApp, APK, mode, negara, jam, ...) ----------
+const DIMS = {
+  wa_app: `case when h.platform = 'pc' then 'WhatsApp Web (PC)' when h.ctx->>'wa_pkg' = 'com.whatsapp.w4b' then 'WA Business'
+           when h.ctx->>'wa_pkg' = 'com.whatsapp' then 'WhatsApp' else null end`,
+  wa_ver: `case when h.ctx->>'wa_ver' is null then null else
+           (case when h.ctx->>'wa_pkg' = 'com.whatsapp.w4b' then 'Business ' else 'WA ' end) || (h.ctx->>'wa_ver') end`,
+  wa_off: `case when h.ctx ? 'wa_off' then case when (h.ctx->>'wa_off')::boolean then 'Resmi' else 'Modifikasi' end end`,
+  brand: `upper(nullif(split_part(h.ctx->>'model', ' ', 1), ''))`,
+  model: `h.ctx->>'model'`,
+  sdk: `case when h.ctx->>'sdk' is not null then 'SDK ' || (h.ctx->>'sdk') end`,
+  build: `case when h.ctx->>'build' is not null then 'build ' || (h.ctx->>'build') end`,
+  platform: `case h.platform when 'pc' then 'PC' when 'hp' then 'HP' end`,
+  mode: `case when h.ctx->>'mode' = 'batch' then 'Batch ' || coalesce(h.ctx->>'batch', '') when h.ctx->>'mode' is not null then 'Normal' end`,
+  speed: `h.ctx->>'speed'`,
+  content: `case when coalesce(h.with_image, (h.ctx->>'img')::boolean) then 'Gambar' when coalesce(h.with_image, (h.ctx->>'img')::boolean) = false then 'Teks' end`,
+  typing: `case when (h.ctx->>'typing')::boolean then 'Efek mengetik' when h.ctx ? 'typing' then 'Tanpa efek mengetik' end`,
+  prefix: `left(h.sender_phone, 4)`,
+  hour: `lpad(extract(hour from h.at at time zone 'Asia/Jakarta')::int::text, 2, '0') || ':00'`,
+  age: `case when h.at - u.created_at < interval '1 day' then '1. < 1 hari' when h.at - u.created_at < interval '3 days' then '2. 1-3 hari'
+          when h.at - u.created_at < interval '7 days' then '3. 3-7 hari' when h.at - u.created_at < interval '30 days' then '4. 7-30 hari' else '5. > 30 hari' end`,
+};
+
+reportsRouter.get('/analysis', wrap(async (req, res) => {
+  const { from, to } = dateRange(req.query);
+  const HIST = `with h as (
+      select t.claimed_by as user_id, t.status, coalesce(t.sent_at, t.claimed_at) as at, t.sender_phone, t.platform, t.ctx, t.with_image
+      from targets t where t.claimed_by is not null and t.seed_id is null and t.status not in ('pending', 'claimed')
+        and ${IN_RANGE('coalesce(t.sent_at, t.claimed_at)')}
+      union all
+      select tr.user_id, case when tr.fail_reason like 'Dibatalkan (curang)%' then regexp_replace(tr.fail_reason, '^Dibatalkan \\(curang\\), lapor: ', '') else tr.status end,
+        coalesce(tr.sent_at, tr.created_at), tr.sender_phone, tr.platform, tr.ctx, null
+      from target_rounds tr where tr.user_id is not null and ${IN_RANGE('coalesce(tr.sent_at, tr.created_at)')})`;
+  const COUNTS = `count(*)::int as n,
+      count(*) filter (where h.status in ('sent', 'delivered', 'read'))::int as sent,
+      count(*) filter (where h.status in ('delivered', 'read'))::int as delivered,
+      count(*) filter (where h.status = 'read')::int as read,
+      count(*) filter (where h.status = 'unconfirmed')::int as unconfirmed,
+      count(*) filter (where h.status = 'failed')::int as failed,
+      count(*) filter (where h.status = 'invalid')::int as invalid,
+      count(distinct h.user_id)::int as users`;
+  const { rows: total } = await pool.query(`${HIST} select ${COUNTS}, count(*) filter (where h.ctx ? 'model' or h.platform = 'pc')::int as with_ctx
+    from h`, [from, to]);
+  const dims = {};
+  for (const [k, expr] of Object.entries(DIMS)) {
+    const { rows } = await pool.query(
+      `${HIST} select ${expr} as key, ${COUNTS} from h join users u on u.id = h.user_id group by 1 order by n desc limit 60`, [from, to]);
+    dims[k] = rows;
+  }
+  res.json({ from, to, total: total[0], dims });
+}));

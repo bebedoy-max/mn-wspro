@@ -2017,3 +2017,34 @@ test('server gabungan HP + PC: tanda asal pesan, toggle aplikasi, rilis installe
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_enabled: true }, T);
 });
+
+test('analisa rate centang 2: sidik pengiriman per pesan dan rekap per parameter', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_enabled: false }, T);
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'Analisa', message: 'Halo {nama} analisa centang hari ini', targets: '081269900001,A\n081269900002,B' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const r = (await call('POST', '/api/auth/register', { username: 'analisa1', password: 'rahasia1' })).body;
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700130', verified: true }, r.token);
+  const hdr = { authorization: `Bearer ${r.token}`, 'x-wa': 'com.whatsapp.w4b|2.26.48.77|3987d043d10aefaf5a8710b3671418fe57e0e19b653c9df82558feb5ffce5d44', 'x-dev': 'HONOR DNP-NX9|37', 'x-app-build': '144' };
+  for (const st of ['delivered', 'sent']) {
+    await pool.query('update users set last_claim_at = null where id = $1', [r.user.id]);
+    const c = await (await fetch(`${base}/api/tasks/claim`, { method: 'POST', headers: hdr })).json();
+    await call('POST', `/api/tasks/${c.task.id}/report`, { status: st }, r.token);
+  }
+  const ctx = (await pool.query('select ctx from targets where claimed_by = $1 limit 1', [r.user.id])).rows[0].ctx;
+  assert.equal(ctx.wa_pkg, 'com.whatsapp.w4b');
+  assert.equal(ctx.wa_ver, '2.26.48.77');
+  assert.equal(ctx.model, 'HONOR DNP-NX9');
+  assert.equal(ctx.build, 144);
+  assert.equal(ctx.wa_off, true);
+  const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  const a = (await call('GET', `/api/admin/reports/analysis?from=${today}&to=${today}`, null, T)).body;
+  const v = a.dims.wa_ver.find((x) => x.key === 'Business 2.26.48.77');
+  assert.equal(v.sent, 2);
+  assert.equal(v.delivered, 1);
+  assert.ok(a.dims.brand.some((x) => x.key === 'HONOR'));
+  assert.ok(a.dims.build.some((x) => x.key === 'build 144'));
+  await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  await call('PUT', '/api/admin/settings', { seed_enabled: true }, T);
+});

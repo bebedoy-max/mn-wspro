@@ -657,3 +657,9 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
 .plat svg { width: 12px; height: 12px; }
 .plat-hp { background: #2fb36b; }
 .plat-pc { background: #2f7de1; }
+
+/* Analisa rate centang 2 */
+.ana-tbl .bar { height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); margin-top: 4px; min-width: 70px; }
+.ana-tbl .bar i { display: block; height: 100%; border-radius: 4px; background: var(--brand, #3ee0c8); }
+.ana-tbl b.ok { color: var(--ok); } .ana-tbl b.bad { color: var(--bad); }
+#rAna .tabs { flex-wrap: wrap; margin-bottom: 12px; }

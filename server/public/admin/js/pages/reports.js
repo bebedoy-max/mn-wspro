@@ -1,5 +1,6 @@
 // Laporan: ringkasan per rentang tanggal (WIB) dan unduhan Excel.
-import { $, $$, api, download, esc, icon, num, pageHead, pager, panel, rp, stat, table } from '../lib.js';
+import { $, $$, api, download, esc, icon, num, pageHead, pager, panel, rp, stat, table, tabs } from '../lib.js';
+import { COUNTRIES } from '../countries.js';
 
 const wibDate = (offsetDays = 0) => new Date(Date.now() + 7 * 3600_000 - offsetDays * 86400_000).toISOString().slice(0, 10);
 
@@ -17,7 +18,8 @@ export default async function reports(el) {
       </div>
     </div></section>
     <div id="rStats" class="grid-4"></div>
-    <div class="grid-2-1"><div id="rTable"></div><div id="rDl"></div></div>`;
+    <div class="grid-2-1"><div id="rTable"></div><div id="rDl"></div></div>
+    <div id="rAna"></div>`;
 
   $('#rDl').innerHTML = panel({
     title: 'Unduh laporan (Excel)', desc: 'Mengikuti rentang tanggal di atas',
@@ -43,6 +45,64 @@ export default async function reports(el) {
     rangeLabel = d.from === d.to ? `Tanggal ${d.from}` : `${d.from} s/d ${d.to}`;
     page = 1;
     renderTable();
+    loadAnalysis();
+  }
+
+  // ---------- Analisa rate centang 2 per parameter ----------
+  const DIM_TABS = [
+    ['wa_ver', 'Versi WhatsApp'], ['wa_app', 'Jenis WhatsApp'], ['brand', 'Merek HP'], ['model', 'Tipe HP'], ['sdk', 'Android SDK'],
+    ['build', 'Versi APK'], ['platform', 'HP / PC'], ['mode', 'Mode kirim'], ['speed', 'Kecepatan'], ['content', 'Gambar / teks'],
+    ['typing', 'Efek mengetik'], ['country', 'Negara nomor blast'], ['hour', 'Jam kirim (WIB)'], ['age', 'Umur akun'], ['wa_off', 'WA resmi'],
+  ];
+  const SPEED = { nekad: 'NEKAD 7-15 dtk', barbar: 'Barbar 15-30 dtk', aman: 'Aman 30-40 dtk', aman_banget: 'Aman Banget 40-60 dtk' };
+  const BY_DIAL = [...COUNTRIES].sort((a, b) => b.dial.length - a.dial.length);
+  const countryOf = (prefix) => (prefix ? BY_DIAL.find((c) => prefix.startsWith(c.dial)) : null);
+  let ana = null;
+  let dim = 'wa_ver';
+  async function loadAnalysis() {
+    try { ana = await api('GET', `/admin/reports/analysis?from=${$('#rFrom').value}&to=${$('#rTo').value}`); } catch (ex) { ana = null; $('#rAna').innerHTML = ''; return; }
+    renderAnalysis();
+  }
+  function dimRows() {
+    let rows = ana.dims[dim === 'country' ? 'prefix' : dim] || [];
+    if (dim === 'country') {
+      const m = new Map();
+      for (const r of rows) {
+        const c = countryOf(r.key);
+        const key = c ? `${c.flag} ${c.name} (+${c.dial})` : null;
+        const a = m.get(key) || { key, n: 0, sent: 0, delivered: 0, read: 0, unconfirmed: 0, failed: 0, invalid: 0, users: 0 };
+        for (const f of ['n', 'sent', 'delivered', 'read', 'unconfirmed', 'failed', 'invalid', 'users']) a[f] += Number(r[f]) || 0;
+        m.set(key, a);
+      }
+      rows = [...m.values()].sort((a, b) => b.n - a.n);
+    }
+    if (dim === 'speed') rows = rows.map((r) => ({ ...r, key: SPEED[r.key] || r.key }));
+    if (dim === 'hour' || dim === 'age') rows = [...rows].sort((a, b) => String(a.key).localeCompare(String(b.key)));
+    return rows;
+  }
+  function renderAnalysis() {
+    const t = ana.total;
+    const base = Number(t.sent) ? Number(t.delivered) / Number(t.sent) : 0;
+    const pct = (a, b) => (Number(b) ? Math.round((Number(a) / Number(b)) * 1000) / 10 : null);
+    const fmt = (v) => (v === null ? '-' : `${v}%`);
+    const rows = dimRows().map((r) => {
+      const c2 = pct(r.delivered, r.sent);
+      const small = Number(r.sent) < 30;
+      const tone = small || c2 === null ? '' : c2 >= base * 100 + 5 ? 'ok' : c2 <= base * 100 - 5 ? 'bad' : '';
+      const label = r.key === null || r.key === undefined ? '<span class="muted">Tidak diketahui</span>' : esc(String(r.key).replace(/^\d\. /, ''));
+      return `<tr${small ? ' class="muted"' : ''}><td><b>${label}</b>${small ? ' <span class="muted small">sampel kecil</span>' : ''}</td>
+        <td>${num(r.n)}</td><td>${num(r.users)}</td><td>${num(r.sent)} <span class="muted small">${fmt(pct(r.sent, r.n))}</span></td>
+        <td><b class="${tone}">${fmt(c2)}</b><div class="bar"><i style="width:${c2 || 0}%"></i></div></td>
+        <td>${fmt(pct(r.read, r.sent))}</td><td>${fmt(pct(r.unconfirmed, r.n))}</td><td>${fmt(pct(Number(r.failed) + Number(r.invalid), r.n))}</td></tr>`;
+    });
+    $('#rAna').innerHTML = panel({
+      title: 'Analisa rate centang 2',
+      desc: `Rata-rata centang 2: <b>${fmt(pct(t.delivered, t.sent))}</b> dari ${num(t.sent)} pesan terkirim · ${num(t.with_ctx)} dari ${num(t.n)} pesan punya data perangkat.
+        Hijau = ≥ 5 poin di atas rata-rata, merah = ≥ 5 poin di bawah. Baris abu-abu: kurang dari 30 pesan terkirim (belum bisa disimpulkan).`,
+      body: `${tabs(DIM_TABS, dim, 'data-dim')}
+        ${table(['Parameter', 'Pesan', 'Blaster', 'Terkirim (centang 1+)', 'Rate centang 2', 'Dibaca', 'Tanpa centang', 'Gagal / tidak terdaftar'], rows, 'Belum ada data di rentang ini', 'ana-tbl')}
+        <p class="hint">Rate centang 2 = pesan centang 2 / dibaca dibagi pesan terkirim (centang 1+). Pesan ke nomor pantau tidak dihitung. Data perangkat mulai tercatat lengkap sejak update server ini; 14 hari sebelumnya diisi perkiraan dari perangkat blaster saat ini.</p>`,
+    });
   }
 
   // Rekap per blaster: 20 baris per halaman.
@@ -62,6 +122,8 @@ export default async function reports(el) {
   }
 
   el.addEventListener('click', (e) => {
+    const dt = e.target.closest('[data-dim]');
+    if (dt && ana) { dim = dt.dataset.dim; renderAnalysis(); return; }
     const pg = e.target.closest('[data-rpage]');
     if (pg && !pg.disabled) { page = Number(pg.dataset.rpage); renderTable(); $('#rTable').scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     const r = e.target.closest('[data-range]');

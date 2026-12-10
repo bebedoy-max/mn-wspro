@@ -1,5 +1,5 @@
 // API untuk aplikasi Android blaster (dan login admin).
-import { assertDeviceAllowed, trackDevice } from '../device.js';
+import { assertDeviceAllowed, trackDevice, waOfficial } from '../device.js';
 import { normalizeOwnPhone, normalizePhone } from '../message.js';
 import { linkStatus, startLink, withdrawJoinCheck } from '../telegram.js';
 import { Router } from 'express';
@@ -333,7 +333,19 @@ async function assertPlatformOn(req) {
 async function markPlatform(req, out) {
   const p = platformOf(req);
   const ids = [out?.task?.id, ...(out?.tasks || []).map((t) => t.id)].filter(Boolean);
-  if (ids.length) await pool.query('update targets set platform = $2 where id = any($1)', [ids, p]);
+  if (ids.length) {
+    // Sidik pengiriman untuk analisa rate centang 2 (perangkat, WhatsApp, APK, mode & kecepatan saat diambil).
+    const d = req.device || {};
+    const { rows: u } = await pool.query('select send_mode, batch_size, send_speed, typing_effect, auto_level, device from users where id = $1', [req.user.id]);
+    const dv = p === 'hp' ? { ...(u[0]?.device || {}), ...d } : {};
+    const ctx = Object.fromEntries(Object.entries({
+      wa_pkg: dv.wa_pkg, wa_ver: dv.wa_ver, model: dv.model, sdk: dv.sdk, build: dv.app_build,
+      wa_off: dv.wa_cert ? waOfficial(dv, await getSettings()) : undefined,
+      mode: p === 'pc' ? 'normal' : u[0]?.send_mode, batch: u[0]?.send_mode === 'batch' && p === 'hp' ? u[0]?.batch_size : undefined,
+      speed: u[0]?.send_speed, typing: u[0]?.typing_effect, auto: Number(u[0]?.auto_level) || undefined,
+    }).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+    await pool.query(`update targets set platform = $2, ctx = $3::jsonb || jsonb_strip_nulls(jsonb_build_object('img', with_image)) where id = any($1)`, [ids, p, ctx]);
+  }
   await pool.query(`update users set ${p === 'pc' ? 'pc_seen_at' : 'hp_seen_at'} = now() where id = $1`, [req.user.id]);
   return out;
 }

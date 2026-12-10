@@ -295,15 +295,15 @@ export async function requeueRounds(s = null) {
     if (!rows.length) return 0;
     const ids = rows.map((r) => r.id);
     await c.query(
-      `insert into target_rounds (target_id, round, user_id, sender_phone, status, sent_at, fail_reason, platform)
-       select id, round, claimed_by, sender_phone, status, sent_at, fail_reason, platform from targets where id = any($1)`,
+      `insert into target_rounds (target_id, round, user_id, sender_phone, status, sent_at, fail_reason, platform, ctx)
+       select id, round, claimed_by, sender_phone, status, sent_at, fail_reason, platform, ctx from targets where id = any($1)`,
       [ids],
     );
     const { rows: camp } = await c.query(
       `update targets set status = 'pending', round = round + 1,
          excluded_users = case when claimed_by is null then excluded_users else array_append(excluded_users, claimed_by) end,
          claimed_by = null, claimed_at = null, attempts = 0, sent_at = null, delivered_at = null, read_at = null,
-         fail_reason = null, rechecked_at = null, recheck_count = 0, sender_phone = null, with_image = null, platform = null
+         fail_reason = null, rechecked_at = null, recheck_count = 0, sender_phone = null, with_image = null, platform = null, ctx = null
        where id = any($1) returning campaign_id`,
       [ids],
     );
