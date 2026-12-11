@@ -732,7 +732,13 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
 .rf-range input[type=time] { width: 128px; }
 .rf-range i { font-style: normal; color: var(--muted); padding: 0 2px; }
 .rf-admin select { height: 40px; width: 100%; min-width: 170px; }
-.rf-main { display: grid; grid-template-columns: auto auto minmax(170px, 1fr) auto; }
+.rf-main { display: grid; grid-template-columns: auto auto auto minmax(170px, 1fr) auto; }
+.rf-arrow { display: grid; place-items: center; height: 40px; color: var(--muted); }
+.rf-arrow svg { width: 16px; height: 16px; }
+.rf-range i:empty { width: 1px; align-self: stretch; margin: 8px 0; padding: 0; background: var(--line-soft); }
+.rf-bad { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.rf-bad > div { padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 8%, transparent); }
+.rf-bad span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .rf-toggle { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 1px solid var(--line-soft); border-radius: 10px; cursor: pointer; font-size: 12.5px; line-height: 1.2; color: var(--muted); }
 .rf-toggle:has(input:checked) { color: var(--text); border-color: color-mix(in srgb, var(--brand) 55%, transparent); }
 .rf-chips { align-items: center; padding-top: 12px; border-top: 1px dashed var(--line-soft); }
@@ -741,9 +747,9 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
 .rf-seg button:hover { color: var(--text); }
 .rf-seg button.active { background: var(--brand); color: var(--brand-ink); }
 .rf-fund { margin-left: auto; }
-@media (max-width: 1100px) { .rf-main { grid-template-columns: auto minmax(0, 1fr); } }
+@media (max-width: 1180px) { .rf-main { grid-template-columns: auto auto auto; } .rf-admin { grid-column: 1 / 3; } }
 @media (max-width: 720px) {
-  .rf-main { grid-template-columns: 1fr; }
+  .rf-main { grid-template-columns: 1fr; } .rf-admin { grid-column: auto; } .rf-arrow { display: none; }
   .rf-field, .rf-admin select, .rf-range { width: 100%; }
   .rf-range input { flex: 1; min-width: 0; width: auto !important; }
   .rf-toggle { width: 100%; }

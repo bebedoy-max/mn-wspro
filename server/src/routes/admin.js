@@ -420,8 +420,8 @@ adminRouter.patch('/users/:id', wrap(async (req, res) => {
 }));
 
 // ---------- Rekap penarikan per admin (hak wd.recap; input dana khusus super admin) ----------
-// Rentang waktu WIB: `from`/`to` = YYYY-MM-DD atau YYYY-MM-DDTHH:MM. Akhir eksklusif bila berjam (08:00-16:00),
-// inklusif seharian bila hanya tanggal. `daily=1` + `tf`/`tt` (HH:MM) = jam yang sama di setiap hari.
+// Rentang waktu WIB: `from`/`to` = YYYY-MM-DD atau YYYY-MM-DDTHH:MM. Menit akhir ikut dihitung (s/d 15:59 = sampai 15:59:59),
+// tanggal saja = seharian. `daily=1` + `tf`/`tt` (HH:MM) = jam yang sama di setiap hari (inklusif).
 const RE_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const RE_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const RE_TM = /^\d{2}:\d{2}$/;
@@ -430,18 +430,18 @@ function recapRange(q, col, vals) {
   const from = String(q.from || '');
   const to = String(q.to || '');
   if (RE_DT.test(from) || RE_DAY.test(from)) { vals.push(from); where.push(`${col} >= ($${vals.length}::timestamp at time zone 'Asia/Jakarta')`); }
-  if (RE_DT.test(to)) { vals.push(to); where.push(`${col} < ($${vals.length}::timestamp at time zone 'Asia/Jakarta')`); }
+  if (RE_DT.test(to)) { vals.push(to); where.push(`${col} < (($${vals.length}::timestamp + interval '1 minute') at time zone 'Asia/Jakarta')`); }
   else if (RE_DAY.test(to)) { vals.push(to); where.push(`${col} < (($${vals.length}::date + 1)::timestamp at time zone 'Asia/Jakarta')`); }
   const tf = String(q.tf || '');
   const tt = String(q.tt || '');
   if (q.daily === '1' && RE_TM.test(tf) && RE_TM.test(tt) && tf !== tt) {
     vals.push(tf, tt);
-    const t = `(${col} at time zone 'Asia/Jakarta')::time`;
-    const [x, y] = [`$${vals.length - 1}::time`, `$${vals.length}::time`];
-    // Shift melewati tengah malam (mis. 22:00-06:00).
-    where.push(tf < tt ? `(${t} >= ${x} and ${t} < ${y})` : `(${t} >= ${x} or ${t} < ${y})`);
+    const t = `to_char(${col} at time zone 'Asia/Jakarta', 'HH24:MI')`;
+    const [x, y] = [`$${vals.length - 1}::text`, `$${vals.length}::text`];
+    // Shift melewati tengah malam (mis. 22:00-05:59).
+    where.push(tf < tt ? `(${t} >= ${x} and ${t} <= ${y})` : `(${t} >= ${x} or ${t} <= ${y})`);
   }
-  const end = RE_DT.test(to) ? { v: to, sql: `($X::timestamp at time zone 'Asia/Jakarta')` }
+  const end = RE_DT.test(to) ? { v: to, sql: `(($X::timestamp + interval '1 minute') at time zone 'Asia/Jakarta')` }
     : RE_DAY.test(to) ? { v: to, sql: `(($X::date + 1)::timestamp at time zone 'Asia/Jakarta')` } : null;
   return { where, end };
 }
