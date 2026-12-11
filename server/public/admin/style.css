@@ -718,14 +718,37 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
 @media (max-width: 1180px) { .perm-grid { grid-template-columns: 1fr; } }
 
 /* Rekap penarikan per admin (lanjutan) */
-.recap-filter { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; margin-bottom: 8px; }
-.recap-filter > label:not(.check) { width: 150px; }
-.recap-filter > label:nth-child(3) { width: 190px; }
-.recap-filter .hint { position: absolute; }
-.recap-filter > label { position: relative; }
-.recap-filter .check { padding-bottom: 9px; }
-.recap-shifts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 18px 0 14px; }
-.recap-shifts .active { border-color: var(--brand); color: var(--brand); }
+.rf { display: grid; gap: 12px; padding: 14px; margin-bottom: 16px; border-radius: 14px; background: color-mix(in srgb, var(--card2) 55%, transparent); border: 1px solid var(--line-soft); }
+.rf-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.rf-field { display: grid; gap: 6px; min-width: 0; }
+.rf-field > span { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.rf-field > span svg { width: 13px; height: 13px; }
+.rf-field > span em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 400; opacity: .75; }
+.rf-range { display: flex; align-items: center; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2); overflow: hidden; }
+.rf-range:focus-within { border-color: var(--brand); }
+.rf-range input { border: 0; background: transparent; height: 100%; padding: 0 10px; width: auto; outline: none; }
+.rf-range input:focus { outline: none; }
+.rf-range input[type=date] { width: 146px; }
+.rf-range input[type=time] { width: 128px; }
+.rf-range i { font-style: normal; color: var(--muted); padding: 0 2px; }
+.rf-admin select { height: 40px; width: 100%; min-width: 170px; }
+.rf-main { display: grid; grid-template-columns: auto auto minmax(170px, 1fr) auto; }
+.rf-toggle { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 1px solid var(--line-soft); border-radius: 10px; cursor: pointer; font-size: 12.5px; line-height: 1.2; color: var(--muted); }
+.rf-toggle:has(input:checked) { color: var(--text); border-color: color-mix(in srgb, var(--brand) 55%, transparent); }
+.rf-chips { align-items: center; padding-top: 12px; border-top: 1px dashed var(--line-soft); }
+.rf-seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line-soft); }
+.rf-seg button { background: transparent; border: 0; color: var(--muted); padding: 5px 11px; font-size: 12.5px; font-weight: 600; border-radius: 7px; }
+.rf-seg button:hover { color: var(--text); }
+.rf-seg button.active { background: var(--brand); color: var(--brand-ink); }
+.rf-fund { margin-left: auto; }
+@media (max-width: 1100px) { .rf-main { grid-template-columns: auto minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .rf-main { grid-template-columns: 1fr; }
+  .rf-field, .rf-admin select, .rf-range { width: 100%; }
+  .rf-range input { flex: 1; min-width: 0; width: auto !important; }
+  .rf-toggle { width: 100%; }
+  .rf-fund { margin-left: 0; width: 100%; justify-content: center; }
+}
 .recap-totals.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .recap-totals .sub, .recap-table .sub { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
 .recap-table b.warnc, .recap-totals b.warnc { color: var(--warn); }
@@ -747,3 +770,4 @@ td.hbar i { display: block; height: 8px; border-radius: 4px; background: var(--b
 .recap-table tr.open > td { background: color-mix(in srgb, var(--brand) 6%, transparent); }
 @media (max-width: 1180px) { .recap-totals.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } .recap-x-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .recap-totals.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } .recap-filter > label:not(.check) { width: calc(50% - 6px); } }
+.period-bar[hidden] { display: none; }

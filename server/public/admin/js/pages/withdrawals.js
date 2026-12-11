@@ -64,6 +64,7 @@ export default async function withdrawals(el) {
   }
 
   function render() {
+    $('#wPeriod').hidden = state.status === 'recap';
     const { items, total, page, size, summary: s } = state.data;
     $('#wStats').innerHTML = [
       stat({ label: 'Menunggu diproses', value: rp(s.pending_amount), iconName: 'clock', tone: 'warning', hint: `${num(s.pending_count)} pengajuan · semua tanggal` }),
@@ -114,7 +115,7 @@ export default async function withdrawals(el) {
 
   // ---------- Rekap per admin: per jam, orang dilayani, nominal, dana dari owner & selisih ----------
   const usdtTxt = (n) => `${Number(n || 0).toFixed(2)} USDT`;
-  const SHIFTS = [['00:00', '', 'Seharian'], ['08:00', '16:00', 'Pagi 08–16'], ['16:00', '', 'Sore 16–24'], ['00:00', '08:00', 'Malam 00–08']];
+  const SHIFTS = [['00:00', '', 'Seharian 00–24'], ['08:00', '16:00', 'Pagi 08–16'], ['16:00', '', 'Sore 16–24'], ['00:00', '08:00', 'Malam 00–08']];
   function recapQuery() {
     const rf = state.rf;
     const q = new URLSearchParams();
@@ -191,16 +192,24 @@ export default async function withdrawals(el) {
         <td class="right"><button class="ghost sm" data-recap="${a.admin_id}">${open ? 'Tutup' : 'Rincian'}</button></td></tr>
         ${open ? `<tr class="recap-detail"><td colspan="9">${recapDetail(a)}</td></tr>` : ''}`;
     });
-    const filter = `<div class="recap-filter">
-        <label>Jam dari<input type="time" id="rfTf" value="${rf.tf}"></label>
-        <label>Sampai jam<input type="time" id="rfTt" value="${rf.tt}"><span class="hint">kosong = 24:00</span></label>
-        <label>Admin<select id="rfAdmin"><option value="">Semua admin</option>${r.staff.map((x) => `<option value="${x.id}"${String(x.id) === rf.admin ? ' selected' : ''}>${esc(x.username)}</option>`).join('')}</select></label>
-        <label class="check"><input type="checkbox" id="rfDaily"${rf.daily ? ' checked' : ''}> Jam yang sama setiap hari</label>
-        <button class="sm" id="rfApply">${icon('search')} Terapkan</button>
-        ${isSuper() ? `<button class="sm ghost" data-fund-add="">${icon('plus')} Input dana ke admin</button>` : ''}
+    const today = wib();
+    const DQ = [['today', 'Hari ini'], ['yesterday', 'Kemarin'], ['7', '7 hari'], ['30', '30 hari']];
+    const filter = `<div class="rf">
+      <div class="rf-row rf-main">
+        <div class="rf-field"><span>${icon('calendar')} Tanggal</span>
+          <div class="rf-range"><input type="date" id="rfFrom" value="${state.from}" max="${today}"><i>–</i><input type="date" id="rfTo" value="${state.to}" max="${today}"></div></div>
+        <div class="rf-field"><span>${icon('clock')} Jam <em>kosong = s/d 24:00</em></span>
+          <div class="rf-range"><input type="time" id="rfTf" value="${rf.tf}"><i>–</i><input type="time" id="rfTt" value="${rf.tt}"></div></div>
+        <div class="rf-field rf-admin"><span>${icon('users')} Admin</span>
+          <select id="rfAdmin"><option value="">Semua admin</option>${r.staff.map((x) => `<option value="${x.id}"${String(x.id) === rf.admin ? ' selected' : ''}>${esc(x.username)}</option>`).join('')}</select></div>
+        <label class="rf-toggle" title="Contoh: 7 hari, hanya jam 08:00–16:00 di setiap harinya">
+          <span class="switch"><input type="checkbox" id="rfDaily"${rf.daily ? ' checked' : ''}><i></i></span><span>Jam sama<br>setiap hari</span></label>
       </div>
-      <div class="recap-shifts"><span class="muted small">Shift cepat:</span>${SHIFTS.map(([f, t, l]) => `<button class="ghost sm${rf.tf === f && rf.tt === t ? ' active' : ''}" data-shift="${f}|${t}">${l}</button>`).join('')}
-        <span class="muted small">Tanggal: pakai pilihan periode di atas (Hari ini / Kemarin / Custom).</span></div>`;
+      <div class="rf-row rf-chips">
+        <div class="rf-seg">${DQ.map(([k, l]) => `<button type="button" data-rdate="${k}" class="${state.period === k ? 'active' : ''}">${l}</button>`).join('')}</div>
+        <div class="rf-seg">${SHIFTS.map(([f, t, l]) => `<button type="button" data-shift="${f}|${t}" class="${rf.tf === f && rf.tt === t ? 'active' : ''}">${l}</button>`).join('')}</div>
+        ${isSuper() ? `<button type="button" class="sm rf-fund" data-fund-add="">${icon('plus')} Input dana ke admin</button>` : ''}
+      </div></div>`;
     $('#wPanel').innerHTML = panel({
       title: 'Rekap penarikan per admin',
       desc: `${recapLabel()} (waktu diproses, WIB) · selisih = dana dari owner − yang ditransfer admin ke blaster`,
@@ -239,15 +248,26 @@ export default async function withdrawals(el) {
     });
   }
 
+  // Filter rekap langsung diterapkan saat diubah (tanpa tombol Terapkan).
+  el.addEventListener('change', (e) => {
+    if (!e.target.closest('.rf')) return;
+    const id = e.target.id;
+    if (id === 'rfFrom' || id === 'rfTo') {
+      const f = $('#rfFrom').value; const t = $('#rfTo').value;
+      if (!f || !t) return;
+      [state.from, state.to] = f <= t ? [f, t] : [t, f];
+      state.period = state.from === wib() && state.to === wib() ? 'today' : state.from === wib(1) && state.to === wib(1) ? 'yesterday' : 'custom';
+      renderPeriod();
+    } else {
+      state.rf = { tf: $('#rfTf').value || '00:00', tt: $('#rfTt').value === '00:00' ? '' : $('#rfTt').value, daily: $('#rfDaily').checked, admin: $('#rfAdmin').value };
+    }
+    load();
+  });
   el.addEventListener('click', async (e) => {
     const sh = e.target.closest('[data-shift]');
     if (sh) { [state.rf.tf, state.rf.tt] = sh.dataset.shift.split('|'); load(); return; }
-    if (e.target.closest('#rfApply')) {
-      state.rf = { tf: $('#rfTf').value || '00:00', tt: $('#rfTt').value, daily: $('#rfDaily').checked, admin: $('#rfAdmin').value };
-      if (state.rf.tt === '00:00') state.rf.tt = '';
-      load();
-      return;
-    }
+    const rd = e.target.closest('[data-rdate]');
+    if (rd) { setPeriod(rd.dataset.rdate); renderPeriod(); load(); return; }
     const fa = e.target.closest('[data-fund-add]');
     if (fa) { fundDialog(fa.dataset.fundAdd); return; }
     const fd = e.target.closest('[data-fund-del]');
@@ -262,7 +282,11 @@ export default async function withdrawals(el) {
     if (rc) { state.recapOpen = state.recapOpen === rc.dataset.recap ? null : rc.dataset.recap; renderRecap(); return; }
     const t = e.target.closest('[data-wtab],[data-wpage],[data-proc],[data-force],[data-user]');
     if (!t) return;
-    if (t.dataset.wtab) { state.status = t.dataset.wtab; state.page = 1; load(); return; }
+    if (t.dataset.wtab) {
+      // Rekap admin punya filter tanggal sendiri; dibuka selalu mulai dari hari ini.
+      if (t.dataset.wtab === 'recap' && state.status !== 'recap') { setPeriod('today'); renderPeriod(); }
+      state.status = t.dataset.wtab; state.page = 1; load(); return;
+    }
     if (t.dataset.wpage) { state.page = Number(t.dataset.wpage); load(); return; }
     if (t.dataset.user) { openUser(Number(t.dataset.user), load); return; }
     const id = t.closest('tr').dataset.id;
@@ -350,7 +374,7 @@ export default async function withdrawals(el) {
   // Refresh otomatis: pengajuan baru & yang diproses admin lain langsung terlihat.
   // Dilewati saat pop up terbuka atau kolom cari sedang diketik agar tidak mengganggu.
   const timer = setInterval(() => {
-    if (document.querySelector('dialog[open]') || document.activeElement?.id === 'wSearch' || document.activeElement?.closest?.('.recap-filter')) return;
+    if (document.querySelector('dialog[open]') || document.activeElement?.id === 'wSearch' || document.activeElement?.closest?.('.rf')) return;
     load().catch(() => {});
   }, 10000);
   return () => clearInterval(timer);
