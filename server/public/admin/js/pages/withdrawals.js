@@ -13,7 +13,7 @@ const explorer = (w) => {
 };
 
 export default async function withdrawals(el) {
-  const state = { status: 'pending', q: '', page: 1, data: null, period: 'today', from: '', to: '' };
+  const state = { status: 'pending', q: '', page: 1, data: null, period: 'today', from: '', to: '', rf: { tf: '00:00', tt: '', daily: false, admin: '' } };
   // Tanggal WIB (YYYY-MM-DD), n hari ke belakang.
   const wib = (n = 0) => new Date(Date.now() + 7 * 3600_000 - n * 86400_000).toISOString().slice(0, 10);
   const PERIODS = [['today', 'Hari ini'], ['yesterday', 'Kemarin'], ['7', '7 hari'], ['30', '30 hari'], ['custom', 'Custom']];
@@ -55,9 +55,7 @@ export default async function withdrawals(el) {
     const p = new URLSearchParams({ status: recap ? 'approved' : state.status, q: state.q, page: state.page });
     if (state.from) p.set('from', state.from);
     if (state.to) p.set('to', state.to);
-    const rq = new URLSearchParams();
-    if (state.from) rq.set('from', state.from);
-    if (state.to) rq.set('to', state.to);
+    const rq = recapQuery();
     [state.data, state.recap] = await Promise.all([
       api('GET', `/admin/withdrawals?${p}`),
       recap ? api('GET', `/admin/withdrawals-recap?${rq}`) : null,
@@ -97,7 +95,8 @@ export default async function withdrawals(el) {
         : `<button class="sm" data-proc>${icon('play')} Proses</button>`}</td>
     </tr>`);
     const TABS = [['pending', 'Menunggu', s.pending_count], ['approved', 'Selesai'], ['rejected', 'Ditolak'], ['all', 'Semua'], ...(can('wd.recap') ? [['recap', 'Rekap admin']] : [])];
-    if (state.status === 'recap' && state.recap) { renderRecap(TABS); return; }
+    state.TABS = TABS;
+    if (state.status === 'recap' && state.recap) { renderRecap(); return; }
     $('#wPanel').innerHTML = panel({
       title: 'Pengajuan penarikan', desc: `${num(total)} pengajuan · ${pending ? 'semua tanggal · terlama di atas' : periodLabel()} · diperbarui otomatis tiap 10 detik`,
       actions: tabs(TABS, state.status, 'data-wtab'),
@@ -113,46 +112,154 @@ export default async function withdrawals(el) {
     if (state.q) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
   }
 
-  // Rekap per admin (khusus super admin): berapa kali & berapa nominal yang diproses tiap admin.
+  // ---------- Rekap per admin: per jam, orang dilayani, nominal, dana dari owner & selisih ----------
   const usdtTxt = (n) => `${Number(n || 0).toFixed(2)} USDT`;
-  function renderRecap(TABS) {
+  const SHIFTS = [['00:00', '', 'Seharian'], ['08:00', '16:00', 'Pagi 08–16'], ['16:00', '', 'Sore 16–24'], ['00:00', '08:00', 'Malam 00–08']];
+  function recapQuery() {
+    const rf = state.rf;
+    const q = new URLSearchParams();
+    if (rf.daily) {
+      if (state.from) q.set('from', state.from);
+      if (state.to) q.set('to', state.to);
+      q.set('daily', '1'); q.set('tf', rf.tf || '00:00'); q.set('tt', rf.tt || '00:00');
+    } else {
+      if (state.from) q.set('from', `${state.from}T${rf.tf || '00:00'}`);
+      if (state.to) q.set('to', rf.tt ? `${state.to}T${rf.tt}` : state.to);
+    }
+    if (rf.admin) q.set('admin', rf.admin);
+    return q;
+  }
+  const recapLabel = () => {
+    const rf = state.rf;
+    const jam = `${rf.tf || '00:00'}–${rf.tt || '24:00'}`;
+    if (rf.daily) return `${periodLabel()} · jam ${jam} setiap hari`;
+    if (state.from === state.to) return `${state.from} jam ${jam}`;
+    return `${state.from} ${rf.tf || '00:00'} s/d ${state.to} ${rf.tt || '24:00'}`;
+  };
+  const diffTxt = (d) => (Math.abs(d) < 1 ? `<b class="ok">Pas ${rp(0)}</b>` : d > 0 ? `<b class="warnc">+${rp(d)}</b><span class="sub">sisa dana di admin</span>`
+    : `<b class="bad">−${rp(-d)}</b><span class="sub">admin menalangi</span>`);
+  const hm = (t) => (t ? new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '—');
+  const dur = (m) => (m === null || m === undefined ? '—' : m < 60 ? `${m} mnt` : `${Math.floor(m / 60)} j ${m % 60} mnt`);
+
+  function recapDetail(a) {
+    const max = Math.max(1, ...a.hours.map((h) => Number(h.net)));
+    const multiDay = new Set(a.hours.map((h) => h.hour.slice(0, 10))).size > 1;
+    const hourRows = a.hours.map((h) => `<tr><td class="mono">${multiDay ? `${h.hour.slice(5, 10)} ` : ''}${h.hour.slice(11, 13)}:00–${String((Number(h.hour.slice(11, 13)) + 1) % 24).padStart(2, '0')}:00</td>
+      <td class="right">${num(h.users)} orang</td><td class="right">${num(h.approved_count)}x</td><td class="right"><b>${rp(h.net)}</b></td>
+      <td class="right muted">${h.rejected_count ? `${num(h.rejected_count)}x` : '—'}</td>
+      <td class="hbar"><i style="width:${(Number(h.net) / max) * 100}%"></i></td></tr>`);
+    const fundRows = a.funds.map((f) => `<tr><td>${time(f.funded_at)}</td><td class="right"><b class="${Number(f.amount) < 0 ? 'bad' : ''}">${rp(f.amount)}</b></td>
+      <td>${esc(f.note || '')}</td><td class="muted small">${esc(f.created_by || '')}</td>
+      <td class="right">${isSuper() ? `<button class="icon-btn" data-fund-del="${f.id}" title="Hapus">${icon('x')}</button>` : ''}</td></tr>`);
+    return `<div class="recap-x">
+      <div class="recap-x-sum">
+        <div><span>Bank & e-wallet</span><b>${rp(a.approved_net_idr)}</b></div>
+        <div><span>USDT / Binance</span><b>${rp(a.approved_net_usdt_rp)}</b>${Number(a.approved_usdt) ? `<small>${usdtTxt(a.approved_usdt)}</small>` : ''}</div>
+        <div><span>Dana masuk periode ini</span><b>${rp(a.funds_in)}</b><small>${num(a.funds_count)}x transfer dari owner</small></div>
+        <div><span>Sisa dana berjalan</span>${diffTxt(a.cum_diff)}<small>total dana ${rp(a.cum_funds)} − total dibayar ${rp(a.cum_paid)} s/d akhir periode</small></div>
+      </div>
+      <div class="grid-2">
+        <div><h4>Per jam (WIB)</h4>${table(['Jam', 'Orang', 'Dibayar', 'Ditransfer', 'Ditolak', ''], hourRows, 'Tidak ada', 'compact')}</div>
+        <div><div class="h4row"><h4>Dana dari owner</h4>${isSuper() ? `<button class="sm" data-fund-add="${a.admin_id}">${icon('plus')} Input dana</button>` : ''}</div>
+          ${table(['Waktu', 'Nominal', 'Catatan', 'Oleh', ''], fundRows, 'Belum ada dana yang dicatat di periode ini', 'compact')}</div>
+      </div>
+      <h4>Rincian penarikan</h4>
+      <div class="recap-items">
+        <div class="ri ri-head"><span>Diproses</span><span>Blaster</span><span>Metode</span><span>Jumlah</span><span>Ditransfer</span><span>Status</span></div>
+        ${a.items.map((it) => `<div class="ri"><span class="ri-t">${time(it.processed_at)}<small class="muted"> · tunggu ${dur(Math.round((new Date(it.processed_at) - new Date(it.created_at)) / 60000))}</small></span><b>${esc(it.worker)}</b><span>${esc(it.method)}</span>
+          <span><b>${rp(it.amount)}</b>${it.usdt_network ? ` <small>${usdtTxt(it.usdt_amount)}</small>` : ''}</span>
+          <span class="muted">${it.status === 'approved' ? rp(Number(it.amount) - Number(it.fee || 0)) : '—'}</span>
+          <span>${badge(it.status)}${it.note ? ` <small class="muted">${esc(it.note)}</small>` : ''}</span></div>`).join('') || '<p class="muted small">Tidak ada</p>'}
+        ${a.approved_count + a.rejected_count > a.items.length ? `<p class="hint">Menampilkan ${a.items.length} terbaru dari ${num(a.approved_count + a.rejected_count)}.</p>` : ''}
+      </div></div>`;
+  }
+
+  function renderRecap() {
     const r = state.recap;
     const T = r.totals;
-    const rej = (c, a) => (c ? `${num(c)}x · ${rp(a)}` : '—');
+    const rf = state.rf;
     const rows = r.admins.map((a) => {
       const open = state.recapOpen === String(a.admin_id);
-      return `<tr><td><b>${esc(a.admin_name)}</b>${a.admin_role ? ` ${badge(a.admin_role)}` : ''}</td>
+      return `<tr class="${open ? 'open' : ''}"><td><b>${esc(a.admin_name)}</b>${a.admin_role ? ` ${badge(a.admin_role)}` : ''}</td>
+        <td class="right"><b>${num(a.served_users)}</b> orang</td>
         <td class="right">${num(a.approved_count)}x</td>
-        <td class="right"><b>${rp(a.approved_amount)}</b></td>
-        <td class="right">${rp(a.approved_net)}${Number(a.approved_usdt) ? `<span class="sub">${usdtTxt(a.approved_usdt)} via USDT</span>` : ''}</td>
-        <td class="right muted">${rej(a.rejected_count, a.rejected_amount)}</td>
-        <td>${a.last_at ? time(a.last_at) : '—'}</td>
+        <td class="right"><b>${rp(a.approved_net)}</b><span class="sub">diajukan ${rp(a.approved_amount)}</span></td>
+        <td class="right muted">${a.rejected_count ? `${num(a.rejected_count)}x · ${rp(a.rejected_amount)}` : '—'}</td>
+        <td>${a.first_at ? `${hm(a.first_at)}–${hm(a.last_at)}` : '—'}<span class="sub">tunggu rata-rata ${dur(a.avg_wait_min)}</span></td>
+        <td class="right">${a.funds_in ? rp(a.funds_in) : '<span class="muted">—</span>'}</td>
+        <td class="right">${a.funds_in ? diffTxt(a.diff) : '<span class="muted">—</span>'}</td>
         <td class="right"><button class="ghost sm" data-recap="${a.admin_id}">${open ? 'Tutup' : 'Rincian'}</button></td></tr>
-        ${open ? `<tr class="recap-detail"><td colspan="7"><div class="recap-items">
-          <div class="ri ri-head"><span>Waktu</span><span>Blaster</span><span>Metode</span><span>Jumlah</span><span>Biaya</span><span>Status</span></div>
-          ${a.items.map((it) => `<div class="ri"><span class="ri-t">${time(it.processed_at)}</span><b>${esc(it.worker)}</b><span>${esc(it.method)}</span>
-            <span><b>${rp(it.amount)}</b>${it.usdt_network ? ` <small>${usdtTxt(it.usdt_amount)}</small>` : ''}</span>
-            <span class="muted${Number(it.fee) ? '' : ' ri-nofee'}">${Number(it.fee) ? `biaya ${rp(it.fee)}` : '—'}</span>
-            <span>${badge(it.status)}${it.note ? ` <small class="muted">${esc(it.note)}</small>` : ''}</span></div>`).join('')}
-          ${a.approved_count + a.rejected_count > a.items.length ? `<p class="hint">Menampilkan ${a.items.length} terbaru dari ${num(a.approved_count + a.rejected_count)}.</p>` : ''}</div></td></tr>` : ''}`;
+        ${open ? `<tr class="recap-detail"><td colspan="9">${recapDetail(a)}</td></tr>` : ''}`;
     });
+    const filter = `<div class="recap-filter">
+        <label>Jam dari<input type="time" id="rfTf" value="${rf.tf}"></label>
+        <label>Sampai jam<input type="time" id="rfTt" value="${rf.tt}"><span class="hint">kosong = 24:00</span></label>
+        <label>Admin<select id="rfAdmin"><option value="">Semua admin</option>${r.staff.map((x) => `<option value="${x.id}"${String(x.id) === rf.admin ? ' selected' : ''}>${esc(x.username)}</option>`).join('')}</select></label>
+        <label class="check"><input type="checkbox" id="rfDaily"${rf.daily ? ' checked' : ''}> Jam yang sama setiap hari</label>
+        <button class="sm" id="rfApply">${icon('search')} Terapkan</button>
+        ${isSuper() ? `<button class="sm ghost" data-fund-add="">${icon('plus')} Input dana ke admin</button>` : ''}
+      </div>
+      <div class="recap-shifts"><span class="muted small">Shift cepat:</span>${SHIFTS.map(([f, t, l]) => `<button class="ghost sm${rf.tf === f && rf.tt === t ? ' active' : ''}" data-shift="${f}|${t}">${l}</button>`).join('')}
+        <span class="muted small">Tanggal: pakai pilihan periode di atas (Hari ini / Kemarin / Custom).</span></div>`;
     $('#wPanel').innerHTML = panel({
       title: 'Rekap penarikan per admin',
-      desc: `Jumlah & nominal penarikan yang diproses tiap admin · ${periodLabel()} (tanggal diproses, WIB) · hanya terlihat oleh super admin`,
-      actions: tabs(TABS, state.status, 'data-wtab'),
-      body: r.admins.length ? `<div class="recap-totals">
-          <div><span>Diproses</span><b>${num(T.approved_count)}x</b></div>
-          <div><span>Total diajukan</span><b>${rp(T.approved_amount)}</b></div>
+      desc: `${recapLabel()} (waktu diproses, WIB) · selisih = dana dari owner − yang ditransfer admin ke blaster`,
+      actions: tabs(state.TABS, state.status, 'data-wtab'),
+      body: `${filter}<div class="recap-totals six">
+          <div><span>Orang dilayani</span><b>${num(T.served_users)}</b></div>
+          <div><span>Penarikan dibayar</span><b>${num(T.approved_count)}x</b></div>
           <div><span>Total ditransfer</span><b>${rp(T.approved_net)}</b>${T.approved_usdt ? `<small>${usdtTxt(T.approved_usdt)} via USDT</small>` : ''}</div>
-          <div><span>Ditolak</span><b>${rej(T.rejected_count, T.rejected_amount)}</b></div></div>`
-        + table(['Admin', 'Diproses', 'Total diajukan', 'Total ditransfer', 'Ditolak', 'Terakhir diproses', ''], rows, '', 'recap-table')
-        : empty('Belum ada penarikan yang diproses', 'Tidak ada penarikan yang dibayar atau ditolak admin pada periode ini.'),
+          <div><span>Ditolak</span><b>${T.rejected_count ? `${num(T.rejected_count)}x · ${rp(T.rejected_amount)}` : '—'}</b></div>
+          <div><span>Dana dari owner</span><b>${rp(T.funds_in)}</b></div>
+          <div><span>Selisih</span>${T.funds_in ? diffTxt(T.diff) : '<b class="muted">—</b>'}</div></div>`
+        + (r.admins.length ? table(['Admin', 'Dilayani', 'Dibayar', 'Total ditransfer', 'Ditolak', 'Jam aktif', 'Dana masuk', 'Selisih', ''], rows, '', 'recap-table')
+          : empty('Belum ada penarikan yang diproses', 'Tidak ada penarikan yang dibayar / ditolak atau dana yang dicatat pada rentang ini.')),
+    });
+  }
+
+  function fundDialog(adminId) {
+    const now = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 16);
+    const d = modal(`${modalHead('Input dana ke admin', 'Catat dana yang Anda transfer ke admin penarikan. Dipakai untuk menghitung selisih dengan yang sudah dibayarkan ke blaster.')}
+      <form class="modal-body" data-f>
+        <label>Admin penerima<select name="admin_id" required>${state.recap.staff.map((x) => `<option value="${x.id}"${String(x.id) === String(adminId) ? ' selected' : ''}>${esc(x.username)}</option>`).join('')}</select></label>
+        <label>Nominal (Rp)<input name="amount" type="number" step="1" required placeholder="mis. 5000000"><span class="hint">Isi negatif bila dana ditarik kembali dari admin.</span></label>
+        <label>Waktu transfer (WIB)<input name="funded_at" type="datetime-local" value="${now}" required></label>
+        <label>Catatan (opsional)<input name="note" maxlength="200" placeholder="mis. Modal shift pagi, via BCA"></label>
+        <p class="error" data-err></p>
+      </form>
+      <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="button" data-save>${icon('check')} Simpan</button></div>`);
+    $('[data-save]', d).addEventListener('click', async () => {
+      const f = $('[data-f]', d);
+      try {
+        await api('POST', '/admin/admin-funds', { admin_id: Number(f.admin_id.value), amount: Number(f.amount.value), funded_at: f.funded_at.value, note: f.note.value });
+        toast('Dana tercatat');
+        d.close();
+        load();
+      } catch (ex) { $('[data-err]', d).textContent = ex.message; }
     });
   }
 
   el.addEventListener('click', async (e) => {
+    const sh = e.target.closest('[data-shift]');
+    if (sh) { [state.rf.tf, state.rf.tt] = sh.dataset.shift.split('|'); load(); return; }
+    if (e.target.closest('#rfApply')) {
+      state.rf = { tf: $('#rfTf').value || '00:00', tt: $('#rfTt').value, daily: $('#rfDaily').checked, admin: $('#rfAdmin').value };
+      if (state.rf.tt === '00:00') state.rf.tt = '';
+      load();
+      return;
+    }
+    const fa = e.target.closest('[data-fund-add]');
+    if (fa) { fundDialog(fa.dataset.fundAdd); return; }
+    const fd = e.target.closest('[data-fund-del]');
+    if (fd) {
+      if (!(await confirmBox('Hapus catatan dana?', 'Catatan dana ini dihapus dari perhitungan selisih.', 'Hapus', 'danger'))) return;
+      try { await api('DELETE', `/admin/admin-funds/${fd.dataset.fundDel}`); toast('Catatan dana dihapus'); load(); } catch (ex) { toast(ex.message, 'bad'); }
+    }
+  });
+
+  el.addEventListener('click', async (e) => {
     const rc = e.target.closest('[data-recap]');
-    if (rc) { state.recapOpen = state.recapOpen === rc.dataset.recap ? null : rc.dataset.recap; renderRecap([['pending', 'Menunggu', state.data.summary.pending_count], ['approved', 'Selesai'], ['rejected', 'Ditolak'], ['all', 'Semua'], ['recap', 'Rekap admin']]); return; }
+    if (rc) { state.recapOpen = state.recapOpen === rc.dataset.recap ? null : rc.dataset.recap; renderRecap(); return; }
     const t = e.target.closest('[data-wtab],[data-wpage],[data-proc],[data-force],[data-user]');
     if (!t) return;
     if (t.dataset.wtab) { state.status = t.dataset.wtab; state.page = 1; load(); return; }
@@ -243,7 +350,7 @@ export default async function withdrawals(el) {
   // Refresh otomatis: pengajuan baru & yang diproses admin lain langsung terlihat.
   // Dilewati saat pop up terbuka atau kolom cari sedang diketik agar tidak mengganggu.
   const timer = setInterval(() => {
-    if (document.querySelector('dialog[open]') || document.activeElement?.id === 'wSearch') return;
+    if (document.querySelector('dialog[open]') || document.activeElement?.id === 'wSearch' || document.activeElement?.closest?.('.recap-filter')) return;
     load().catch(() => {});
   }, 10000);
   return () => clearInterval(timer);

@@ -419,49 +419,150 @@ adminRouter.patch('/users/:id', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---------- Rekap penarikan per admin (khusus super admin, seperti WS Pro web) ----------
+// ---------- Rekap penarikan per admin (hak wd.recap; input dana khusus super admin) ----------
+// Rentang waktu WIB: `from`/`to` = YYYY-MM-DD atau YYYY-MM-DDTHH:MM. Akhir eksklusif bila berjam (08:00-16:00),
+// inklusif seharian bila hanya tanggal. `daily=1` + `tf`/`tt` (HH:MM) = jam yang sama di setiap hari.
+const RE_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const RE_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const RE_TM = /^\d{2}:\d{2}$/;
+function recapRange(q, col, vals) {
+  const where = [];
+  const from = String(q.from || '');
+  const to = String(q.to || '');
+  if (RE_DT.test(from) || RE_DAY.test(from)) { vals.push(from); where.push(`${col} >= ($${vals.length}::timestamp at time zone 'Asia/Jakarta')`); }
+  if (RE_DT.test(to)) { vals.push(to); where.push(`${col} < ($${vals.length}::timestamp at time zone 'Asia/Jakarta')`); }
+  else if (RE_DAY.test(to)) { vals.push(to); where.push(`${col} < (($${vals.length}::date + 1)::timestamp at time zone 'Asia/Jakarta')`); }
+  const tf = String(q.tf || '');
+  const tt = String(q.tt || '');
+  if (q.daily === '1' && RE_TM.test(tf) && RE_TM.test(tt) && tf !== tt) {
+    vals.push(tf, tt);
+    const t = `(${col} at time zone 'Asia/Jakarta')::time`;
+    const [x, y] = [`$${vals.length - 1}::time`, `$${vals.length}::time`];
+    // Shift melewati tengah malam (mis. 22:00-06:00).
+    where.push(tf < tt ? `(${t} >= ${x} and ${t} < ${y})` : `(${t} >= ${x} or ${t} < ${y})`);
+  }
+  const end = RE_DT.test(to) ? { v: to, sql: `($X::timestamp at time zone 'Asia/Jakarta')` }
+    : RE_DAY.test(to) ? { v: to, sql: `(($X::date + 1)::timestamp at time zone 'Asia/Jakarta')` } : null;
+  return { where, end };
+}
+
 adminRouter.get('/withdrawals-recap', perm('wd.recap'), wrap(async (req, res) => {
-  const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-  const from = day(req.query.from);
-  const to = day(req.query.to);
+  const q = req.query;
   const vals = [];
-  const where = [`w.status in ('approved', 'rejected')`, 'w.processed_at is not null'];
-  if (from) { vals.push(from); where.push(`w.processed_at >= ($${vals.length}::date::timestamp at time zone 'Asia/Jakarta')`); }
-  if (to) { vals.push(to); where.push(`w.processed_at < (($${vals.length}::date + 1)::timestamp at time zone 'Asia/Jakarta')`); }
+  const { where: rw, end } = recapRange(q, 'w.processed_at', vals);
+  const where = [`w.status in ('approved', 'rejected')`, 'w.processed_at is not null', ...rw];
+  const adminId = Number(q.admin) || null;
+  if (adminId) { vals.push(adminId); where.push(`w.processed_by = $${vals.length}`); }
   const wh = where.join(' and ');
   const { rows: admins } = await pool.query(`
     select w.processed_by as admin_id, coalesce(a.username, '(tidak tercatat)') as admin_name, a.role as admin_role,
       count(*) filter (where w.status = 'approved')::int as approved_count,
+      count(distinct w.user_id) filter (where w.status = 'approved')::int as approved_users,
+      count(distinct w.user_id)::int as served_users,
       coalesce(sum(w.amount) filter (where w.status = 'approved'), 0)::numeric as approved_amount,
       coalesce(sum(w.amount - coalesce(w.fee, 0)) filter (where w.status = 'approved'), 0)::numeric as approved_net,
+      coalesce(sum(w.amount - coalesce(w.fee, 0)) filter (where w.status = 'approved' and w.usdt_network is null), 0)::numeric as approved_net_idr,
+      coalesce(sum(w.amount - coalesce(w.fee, 0)) filter (where w.status = 'approved' and w.usdt_network is not null), 0)::numeric as approved_net_usdt_rp,
       coalesce(sum(w.usdt_amount) filter (where w.status = 'approved' and w.usdt_network is not null), 0)::numeric as approved_usdt,
       count(*) filter (where w.status = 'rejected')::int as rejected_count,
       coalesce(sum(w.amount) filter (where w.status = 'rejected'), 0)::numeric as rejected_amount,
-      max(w.processed_at) as last_at
+      min(w.processed_at) as first_at, max(w.processed_at) as last_at,
+      round(avg(extract(epoch from (w.processed_at - w.created_at))) / 60)::int as avg_wait_min
     from withdrawals w left join users a on a.id = w.processed_by
-    where ${wh} group by w.processed_by, a.username, a.role order by approved_amount desc, approved_count desc`, vals);
-  // Rincian terbaru per admin (maks 50).
+    where ${wh} group by w.processed_by, a.username, a.role order by approved_net desc, approved_count desc`, vals);
+
+  // Per jam (WIB) per admin.
+  const { rows: hours } = await pool.query(`
+    select w.processed_by as admin_id, to_char(date_trunc('hour', w.processed_at at time zone 'Asia/Jakarta'), 'YYYY-MM-DD"T"HH24:00') as hour,
+      count(*) filter (where w.status = 'approved')::int as approved_count,
+      count(distinct w.user_id) filter (where w.status = 'approved')::int as users,
+      coalesce(sum(w.amount - coalesce(w.fee, 0)) filter (where w.status = 'approved'), 0)::numeric as net,
+      count(*) filter (where w.status = 'rejected')::int as rejected_count
+    from withdrawals w where ${wh} group by 1, 2 order by 2`, vals);
+
+  // Rincian (maks 300 per admin).
   const { rows: items } = await pool.query(`
     select * from (
-      select w.id, w.processed_by as admin_id, w.processed_at, w.status, w.amount, w.fee, w.method, w.usdt_network, w.usdt_amount, w.note,
+      select w.id, w.processed_by as admin_id, w.created_at, w.processed_at, w.status, w.amount, w.fee, w.method, w.usdt_network, w.usdt_amount, w.note,
         u.username as worker, row_number() over (partition by w.processed_by order by w.processed_at desc) as rn
       from withdrawals w join users u on u.id = w.user_id where ${wh}) x
-    where rn <= 50 order by processed_at desc`, vals);
-  const byAdmin = new Map();
-  for (const it of items) {
-    const k = String(it.admin_id);
-    if (!byAdmin.has(k)) byAdmin.set(k, []);
-    byAdmin.get(k).push(it);
+    where rn <= 300 order by processed_at desc`, vals);
+
+  // Dana dari owner: di periode ini, dan kumulatif s/d akhir periode (untuk sisa dana berjalan).
+  const fv = [];
+  const { where: fw } = recapRange(q, 'f.funded_at', fv);
+  const { rows: fundsIn } = await pool.query(`
+    select f.admin_id, coalesce(sum(f.amount), 0)::numeric as amount, count(*)::int as n
+    from admin_funds f where f.deleted_at is null ${fw.length ? `and ${fw.join(' and ')}` : ''} group by f.admin_id`, fv);
+  const cv = [];
+  const endF = end ? (cv.push(end.v), end.sql.replace('$X', '$1')) : 'now()';
+  const { rows: cum } = await pool.query(`
+    select id as admin_id,
+      coalesce((select sum(amount) from admin_funds f where f.admin_id = u.id and f.deleted_at is null and f.funded_at < ${endF}), 0)::numeric as funds,
+      coalesce((select sum(amount - coalesce(fee, 0)) from withdrawals w where w.processed_by = u.id and w.status = 'approved' and w.processed_at < ${endF}), 0)::numeric as paid
+    from users u where u.role in ('admin', 'superadmin')`, cv);
+  const { rows: funds } = await pool.query(`
+    select f.id, f.admin_id, f.amount, f.note, f.funded_at, b.username as created_by
+    from admin_funds f left join users b on b.id = f.created_by
+    where f.deleted_at is null ${fw.length ? `and ${fw.join(' and ')}` : ''} order by f.funded_at desc limit 500`, fv);
+  const { rows: staff } = await pool.query(`select id, username, role from users where role in ('admin', 'superadmin') order by role desc, lower(username)`);
+
+  const group = (list) => list.reduce((m, x) => { const k = String(x.admin_id); (m[k] ||= []).push(x); return m; }, {});
+  const H = group(hours); const I = group(items); const F = group(funds);
+  const FI = Object.fromEntries(fundsIn.map((x) => [String(x.admin_id), x]));
+  const C = Object.fromEntries(cum.map((x) => [String(x.admin_id), x]));
+  // Admin yang menerima dana tapi belum memproses apa pun tetap ditampilkan.
+  const ids = new Set(admins.map((a) => String(a.admin_id)));
+  for (const f of fundsIn) {
+    if (ids.has(String(f.admin_id)) || (adminId && Number(f.admin_id) !== adminId)) continue;
+    const st = staff.find((x) => String(x.id) === String(f.admin_id));
+    admins.push({ admin_id: f.admin_id, admin_name: st?.username || '?', admin_role: st?.role, approved_count: 0, approved_users: 0, served_users: 0,
+      approved_amount: 0, approved_net: 0, approved_net_idr: 0, approved_net_usdt_rp: 0, approved_usdt: 0, rejected_count: 0, rejected_amount: 0,
+      first_at: null, last_at: null, avg_wait_min: null });
   }
-  const sum = (k) => admins.reduce((a, r) => a + Number(r[k]), 0);
+  const out = admins.map((a) => {
+    const k = String(a.admin_id);
+    const fin = Number(FI[k]?.amount || 0);
+    const c = C[k];
+    return {
+      ...a, items: I[k] || [], hours: H[k] || [], funds: F[k] || [],
+      funds_in: fin, funds_count: FI[k]?.n || 0, diff: fin - Number(a.approved_net),
+      cum_funds: c ? Number(c.funds) : 0, cum_paid: c ? Number(c.paid) : 0, cum_diff: c ? Number(c.funds) - Number(c.paid) : 0,
+    };
+  });
+  const sum = (k) => out.reduce((acc, r) => acc + Number(r[k] || 0), 0);
   res.json({
-    from, to,
-    admins: admins.map((a) => ({ ...a, items: byAdmin.get(String(a.admin_id)) || [] })),
+    from: q.from || null, to: q.to || null, staff,
+    admins: out,
     totals: {
       approved_count: sum('approved_count'), approved_amount: sum('approved_amount'), approved_net: sum('approved_net'),
       approved_usdt: sum('approved_usdt'), rejected_count: sum('rejected_count'), rejected_amount: sum('rejected_amount'),
+      served_users: sum('served_users'), funds_in: sum('funds_in'), diff: sum('diff'),
     },
   });
+}));
+
+/** Owner / super admin mencatat dana yang ditransfer ke admin penarikan (negatif = dana ditarik kembali). */
+adminRouter.post('/admin-funds', requireSuperAdmin, wrap(async (req, res) => {
+  const adminId = Number(req.body?.admin_id);
+  const amount = Math.round(Number(req.body?.amount) * 100) / 100;
+  if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 1e11) throw new HttpError(400, 'Nominal dana tidak valid');
+  const { rows: a } = await pool.query(`select id from users where id = $1 and role in ('admin', 'superadmin')`, [adminId]);
+  if (!a[0]) throw new HttpError(400, 'Pilih admin penerima dana');
+  const at = String(req.body?.funded_at || '');
+  const { rows } = await pool.query(
+    `insert into admin_funds (admin_id, amount, note, funded_at, created_by)
+     values ($1, $2, $3, coalesce(($4::text)::timestamp at time zone 'Asia/Jakarta', now()), $5) returning id`,
+    [adminId, amount, String(req.body?.note ?? '').trim().slice(0, 200) || null, RE_DT.test(at) ? at : null, req.user.id],
+  );
+  res.status(201).json({ id: rows[0].id });
+}));
+adminRouter.delete('/admin-funds/:id', requireSuperAdmin, wrap(async (req, res) => {
+  const { rowCount } = await pool.query(
+    `update admin_funds set deleted_at = now(), deleted_by = $2 where id = $1 and deleted_at is null`, [idParam(req), req.user.id],
+  );
+  if (!rowCount) throw new HttpError(404, 'Catatan dana tidak ditemukan');
+  res.json({ ok: true });
 }));
 
 // ---------- Notifikasi ke aplikasi blaster (khusus super admin) ----------

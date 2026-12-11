@@ -2105,3 +2105,50 @@ test('hak akses admin: bawaan, lihat saja, dan hak tambahan', { skip }, async ()
   // Hak akses tidak berlaku untuk super admin / blaster.
   assert.equal((await call('PUT', `/api/admin/permissions/${b.id}`, { permissions: [] }, T)).status, 404);
 });
+
+test('rekap admin per jam + dana dari owner & selisih', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await call('POST', '/api/admin/users', { username: 'kasirjam', password: 'rahasia1', role: 'admin' }, T);
+  const adm = (await pool.query(`select id from users where username = 'kasirjam'`)).rows[0].id;
+  const w = (await call('POST', '/api/auth/register', { username: 'jamw1', password: 'rahasia1' })).body.user;
+  const w2 = (await call('POST', '/api/auth/register', { username: 'jamw2', password: 'rahasia1' })).body.user;
+  const at = (h, m = 0) => `('2026-03-02 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00'::timestamp at time zone 'Asia/Jakarta')`;
+  await pool.query(`insert into withdrawals (user_id, amount, fee, method, account, status, created_at, processed_at, processed_by) values
+    ($1, 50000, 1000, 'DANA', '1 a.n. A', 'approved', ${at(8, 50)}, ${at(9, 10)}, $3),
+    ($2, 30000, 0, 'BCA', '2 a.n. B', 'approved', ${at(9, 20)}, ${at(9, 40)}, $3),
+    ($1, 20000, 0, 'BCA', '2 a.n. A', 'approved', ${at(14)}, ${at(14, 5)}, $3),
+    ($2, 10000, 0, 'BCA', '2 a.n. B', 'rejected', ${at(20)}, ${at(20, 30)}, $3)`, [w.id, w2.id, adm]);
+  // Jam 08:00-12:00 saja.
+  let r = (await call('GET', `/api/admin/withdrawals-recap?from=2026-03-02T08:00&to=2026-03-02T12:00&admin=${adm}`, null, T)).body;
+  let a = r.admins[0];
+  assert.equal(r.admins.length, 1);
+  assert.equal(a.served_users, 2);
+  assert.equal(a.approved_count, 2);
+  assert.equal(Number(a.approved_net), 79000);
+  assert.equal(a.hours.length, 1);
+  assert.equal(a.hours[0].hour, '2026-03-02T09:00');
+  assert.equal(a.avg_wait_min, 20);
+  // Dana owner: hanya super admin yang bisa mencatat.
+  const K = (await call('POST', '/api/auth/login', { username: 'kasirjam', password: 'rahasia1' })).body.token;
+  assert.equal((await call('POST', '/api/admin/admin-funds', { admin_id: adm, amount: 100000 }, K)).status, 403);
+  assert.equal((await call('POST', '/api/admin/admin-funds', { admin_id: adm, amount: 100000, funded_at: '2026-03-02T07:30', note: 'modal pagi' }, T)).status, 201);
+  assert.equal((await call('POST', '/api/admin/admin-funds', { admin_id: w.id, amount: 5 }, T)).status, 400);
+  r = (await call('GET', `/api/admin/withdrawals-recap?from=2026-03-02&to=2026-03-02&admin=${adm}`, null, T)).body;
+  a = r.admins[0];
+  assert.equal(Number(a.approved_net), 99000);
+  assert.equal(a.funds_in, 100000);
+  assert.equal(a.diff, 1000);
+  assert.equal(a.cum_diff, 1000);
+  assert.equal(a.rejected_count, 1);
+  // Jam yang sama tiap hari (shift 13:00-21:00).
+  r = (await call('GET', `/api/admin/withdrawals-recap?from=2026-03-01&to=2026-03-03&daily=1&tf=13:00&tt=21:00&admin=${adm}`, null, T)).body;
+  a = r.admins[0];
+  assert.equal(a.approved_count, 1);
+  assert.equal(a.rejected_count, 1);
+  assert.equal(a.funds_in, 0);
+  // Hapus catatan dana.
+  const fid = (await pool.query('select id from admin_funds where admin_id = $1', [adm])).rows[0].id;
+  assert.equal((await call('DELETE', `/api/admin/admin-funds/${fid}`, null, T)).status, 200);
+  r = (await call('GET', `/api/admin/withdrawals-recap?from=2026-03-02&to=2026-03-02&admin=${adm}`, null, T)).body;
+  assert.equal(r.admins[0].funds_in, 0);
+});
