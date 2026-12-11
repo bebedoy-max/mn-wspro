@@ -1,7 +1,7 @@
 // Kampanye: daftar kartu + progres, buat/ubah lewat dialog (alat spintax & variabel), gambar, nomor, laporan.
 import { countryPicker, normalizeLike } from '../country-picker.js';
 import {
-  campaignFlow,  $, $$, api, badge, confirmBox, download, empty, esc, icon, modal, modalHead, num, pageHead, panel, rp, stat,
+  campaignFlow,  $, $$, api, badge, can, confirmBox, download, empty, esc, icon, modal, modalHead, num, pageHead, panel, rp, stat,
   table, tabs, time, toast,
 } from '../lib.js';
 
@@ -362,7 +362,7 @@ export default async function campaigns(el) {
   const state = { filter: 'all', items: [] };
 
   el.innerHTML = pageHead('Kampanye', 'Buat kampanye, isi nomor target, lalu jalankan. Blaster otomatis mengambil nomor dari kampanye berjalan.', `
-    <button id="cNew">${icon('plus')} Kampanye baru</button>`) + '<div id="cStats" class="grid-4"></div><div id="cPanel"></div>';
+    ${can('campaigns.manage') ? `<button id="cNew">${icon('plus')} Kampanye baru</button>` : ''}`) + '<div id="cStats" class="grid-4"></div><div id="cPanel"></div>';
 
   async function load() {
     const r = await api('GET', '/admin/campaigns');
@@ -399,23 +399,25 @@ export default async function campaigns(el) {
     const pct = (n) => `${((Number(n) / total) * 100).toFixed(2)}%`;
     const done = Number(c.sent) + Number(c.failed) + Number(c.invalid) + Number(c.unconfirmed);
     const canRun = c.status === 'draft' || c.status === 'paused';
-    const locked = c.status === 'completed'; // selesai: tidak bisa diubah, ditambah nomor, atau dihapus (pakai Duplikat)
+    const M = can('campaigns.manage');
+    const R = can('campaigns.run');
+    const locked = c.status === 'completed' || !M; // selesai: tidak bisa diubah, ditambah nomor, atau dihapus (pakai Duplikat)
     return `<article class="camp-card" data-id="${c.id}">
       <div class="camp-head">
         <div><h3>${esc(c.name)}</h3><div class="badges">${badge(c.status)}${c.images?.length ? `<span class="badge tone-info">${c.images.length > 1 ? `${c.images.length} gambar` : 'Gambar'}</span>` : ''}${c.message_variants?.length ? `<span class="badge tone-info">${c.message_variants.length + 1} teks</span>` : ''}</div></div>
         <div class="row-btns">
-          ${canRun ? `<button class="sm" data-act="run">${icon('play')} Jalankan</button>` : ''}
-          ${c.status === 'running' ? `<button class="sm ghost" data-act="pause">${icon('pause')} Jeda</button>` : ''}
+          ${canRun && R ? `<button class="sm" data-act="run">${icon('play')} Jalankan</button>` : ''}
+          ${c.status === 'running' && R ? `<button class="sm ghost" data-act="pause">${icon('pause')} Jeda</button>` : ''}
           ${locked ? '' : '<button class="sm ghost" data-act="edit">Ubah</button>'}
           <div class="dropdown"><button class="icon-btn" data-act="menu" title="Lainnya">${icon('more')}</button>
             <div class="menu hidden">
-              <button data-act="clone">${icon('copy')} Duplikat kampanye</button>
+              ${M ? `<button data-act="clone">${icon('copy')} Duplikat kampanye</button>` : ''}
               <button data-act="targets">${icon('list')} Lihat nomor</button>
               ${locked ? '' : `<button data-act="add">${icon('plus')} Tambah nomor</button>`}
               ${!locked && (c.images?.length || 0) < MAX_IMAGES ? `<button data-act="image">${icon('image')} Tambah gambar</button>` : ''}
               ${!locked && c.images?.length ? `<button data-act="noimage">${icon('x')} Hapus ${c.images.length > 1 ? 'semua gambar' : 'gambar'}</button>` : ''}
-              ${Number(c.failed) + Number(c.unconfirmed) ? `<button data-act="requeue">${icon('refresh')} Antre ulang gagal</button>` : ''}
-              <button data-act="report">${icon('download')} Unduh laporan</button>
+              ${R && Number(c.failed) + Number(c.unconfirmed) ? `<button data-act="requeue">${icon('refresh')} Antre ulang gagal</button>` : ''}
+              ${can('data.export') ? `<button data-act="report">${icon('download')} Unduh laporan</button>` : ''}
               ${locked ? '' : `<button data-act="delete" class="danger-text">${icon('x')} Hapus kampanye</button>`}
             </div></div>
         </div>
@@ -496,7 +498,7 @@ export default async function campaigns(el) {
       load();
     } catch (ex) { toast(ex.message, 'bad'); }
   });
-  $('#cNew').addEventListener('click', () => newDialog(load));
+  $('#cNew')?.addEventListener('click', () => newDialog(load));
 
   await load();
   return () => document.removeEventListener('click', closeMenus);

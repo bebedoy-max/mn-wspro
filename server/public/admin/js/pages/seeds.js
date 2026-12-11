@@ -1,7 +1,7 @@
 // Nomor pantau (super admin): nomor WhatsApp milik admin yang ditautkan langsung ke server (QR / kode pairing).
 // Sesekali blaster mendapat tugas ke nomor ini; server mencocokkan laporan blaster dengan pesan yang benar-benar masuk.
 import { openUser } from './users.js';
-import { $, $$, ago, api, isSuper, badge, confirmBox, esc, icon, modal, modalHead, num, pageHead, pager, panel, table, time, toast } from '../lib.js';
+import { $, $$, ago, api, can, badge, confirmBox, esc, icon, modal, modalHead, num, pageHead, pager, panel, table, time, toast } from '../lib.js';
 
 const KIND = {
   missing: 'Pesan tidak masuk',
@@ -254,19 +254,19 @@ export default async function seeds(el, { embedded = false } = {}) {
       <td><span class="ok">${num(x.ok)}</span></td>
       <td>${Number(x.fraud) ? `<b class="bad">${num(x.fraud)}</b>` : '0'}</td>
       <td class="row-actions">
-        ${x.status !== 'connected' ? `<button class="sm" data-pair="${x.id}">Tautkan</button>` : ''}
+        ${!can('seeds.manage') ? '' : x.status !== 'connected' ? `<button class="sm" data-pair="${x.id}">Tautkan</button>` : ''}
         ${x.phone ? `<button class="ghost sm" data-rec="${x.id}">Pesan</button>` : ''}
-        <button class="ghost sm" data-toggle="${x.id}" data-active="${x.active}">${x.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+        ${can('seeds.manage') ? `<button class="ghost sm" data-toggle="${x.id}" data-active="${x.active}">${x.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
         ${x.status === 'connected' ? `<button class="ghost sm" data-unlink="${x.id}">Keluarkan</button>` : ''}
-        <button class="ghost sm danger" data-seed-del="${x.id}">Hapus</button>
+        <button class="ghost sm danger" data-seed-del="${x.id}">Hapus</button>` : ''}
       </td></tr>`);
     $('#sSeeds').innerHTML = panel({
       title: 'Daftar nomor pantau', desc: 'Dipakai bergantian; nomor yang terputus / dibatasi otomatis dilewati.',
-      actions: `<button id="addSeed">${icon('plus')} Tambah nomor</button>`,
+      actions: can('seeds.manage') ? `<button id="addSeed">${icon('plus')} Tambah nomor</button>` : '',
       body: table(['Nomor', 'Status', 'Masuk 24j', 'Tugas', 'Cocok', 'Curang', ''], rows, 'Belum ada nomor pantau'),
     });
     const byId = (id) => seedItems.find((x) => String(x.id) === String(id));
-    $('#addSeed').addEventListener('click', () => addDialog(() => load().catch(() => {})));
+    $('#addSeed')?.addEventListener('click', () => addDialog(() => load().catch(() => {})));
     $$('[data-pair]').forEach((b) => b.addEventListener('click', () => relinkDialog(byId(b.dataset.pair), () => load().catch(() => {}))));
     $$('[data-rec]').forEach((b) => b.addEventListener('click', () => receiptsDialog(byId(b.dataset.rec)).catch((ex) => toast(ex.message, 'bad'))));
     $$('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
@@ -295,7 +295,7 @@ export default async function seeds(el, { embedded = false } = {}) {
       <td><small>${esc(f.detail || '')}</small></td>
       <td>${time(f.created_at)}</td>
       <td>${f.resolved_at ? `<small class="muted">Selesai ${time(f.resolved_at)}${f.resolved_by_name ? ` · ${esc(f.resolved_by_name)}` : ''}</small>`
-        : isSuper() ? `<button class="ghost sm" data-resolve="${f.user_id}" data-name="${esc(f.username)}">Tindak lanjut</button>` : ''}</td></tr>`);
+        : can('users.fraud') ? `<button class="ghost sm" data-resolve="${f.user_id}" data-name="${esc(f.username)}">Tindak lanjut</button>` : ''}</td></tr>`);
     $('#sFraud').innerHTML = panel({
       title: 'Tertangkap curang', desc: `Dari pemeriksaan nomor pantau dan deteksi pola · terbaru di atas · ${F_SIZE} per halaman`,
       actions: `<label class="check"><input type="checkbox" id="fAll" ${showAll ? 'checked' : ''}> Tampilkan yang sudah selesai</label>`,

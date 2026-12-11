@@ -1,19 +1,43 @@
-// Pengaturan (super admin), dibagi per tab: Pengiriman, Reward & Penarikan, Aplikasi (APK), Akun.
+// Pengaturan (super admin): menu samping per bagian; bagian bisa punya tab di dalamnya (mis. Keuangan).
 import {
-  $, $$, api, badge, esc, icon, num, pageHead, panel, platBadge, rp, session, tabs, time, toast,
+  $, $$, ago, api, badge, esc, icon, num, pageHead, panel, platBadge, rp, session, tabs, time, toast,
 } from '../lib.js';
 import seedsPage from './seeds.js';
 
 const mb = (n) => `${(Number(n || 0) / 1048576).toFixed(1)} MB`;
 
+// Bagian menu samping. `tabs` = sub-tab di dalam bagian; tanpa tabs, isi bagian = id bagian.
+const SECTIONS = [
+  { id: 'send', label: 'Pengiriman', hint: 'Kirim ulang, antrean, istirahat acak', icon: 'send' },
+  { id: 'finance', label: 'Keuangan', hint: 'Reward, penarikan, USDT, referral', icon: 'coins',
+    tabs: [['money', 'Reward & Penarikan'], ['usdt', 'USDT & Binance'], ['referral', 'Referral']] },
+  { id: 'telegram', label: 'Telegram', hint: 'Bot, channel pembayaran, support', icon: 'message' },
+  { id: 'apk', label: 'Aplikasi HP & PC', hint: 'Aktif / nonaktif, unggah APK & installer', icon: 'phone' },
+  { id: 'seeds', label: 'Nomor pantau', hint: 'Deteksi kecurangan & perangkat', icon: 'shield' },
+  { id: 'access', label: 'Hak akses admin', hint: 'Atur wewenang tiap admin', icon: 'key' },
+  { id: 'account', label: 'Akun & pendaftaran', hint: 'Landing page dan pendaftaran', icon: 'users' },
+];
+const sectionOf = (tab) => SECTIONS.find((x) => x.id === tab || x.tabs?.some((t) => t[0] === tab));
+
 export default async function settings(el) {
-  const state = { tab: new URLSearchParams(location.hash.split('?')[1] || '').get('tab') || 'send', settings: null, providers: [] };
-  el.innerHTML = pageHead('Pengaturan', 'Khusus super admin. Perubahan langsung berlaku untuk semua blaster.') + '<div id="sTabs"></div><div id="sBody"></div>';
+  const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  const sec0 = SECTIONS.find((x) => x.id === q.get('sec')) || sectionOf(q.get('tab')) || SECTIONS[0];
+  const tab0 = sec0.tabs ? (sec0.tabs.find((t) => t[0] === q.get('tab')) || sec0.tabs[0])[0] : sec0.id;
+  const state = { sec: sec0.id, tab: tab0, open: q.has('sec') || q.has('tab'), settings: null, providers: [] };
+  el.innerHTML = pageHead('Pengaturan', 'Khusus super admin. Perubahan langsung berlaku untuk semua blaster.')
+    + `<div class="set-layout"><nav class="set-nav" id="sNav"></nav>
+      <div class="set-main"><div class="set-mhead" id="sMHead"></div><div id="sTabs"></div><div id="sBody"></div></div></div>`;
 
   const field = (name, label, attrs = '', hint = '') => `<label>${label}<input name="${name}" ${attrs}>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 
   function renderTabs() {
-    $('#sTabs').innerHTML = tabs([['send', 'Pengiriman'], ['money', 'Reward & Penarikan'], ['usdt', 'USDT & Binance'], ['referral', 'Referral'], ['telegram', 'Telegram'], ['apk', 'Aplikasi (HP & PC)'], ['seeds', 'Nomor pantau'], ['account', 'Akun & pendaftaran']], state.tab, 'data-stab');
+    const sec = SECTIONS.find((x) => x.id === state.sec);
+    $('.set-layout').dataset.open = state.open;
+    $('#sNav').innerHTML = SECTIONS.map((x) => `<button type="button" data-sec="${x.id}" class="${x.id === state.sec ? 'active' : ''}">
+      <span class="set-ico">${icon(x.icon)}</span><span class="set-txt"><b>${x.label}</b><small>${x.hint}</small></span><span class="set-chev">${icon('chevron')}</span></button>`).join('');
+    $('#sMHead').innerHTML = `<button type="button" class="icon-btn" data-back aria-label="Kembali">${icon('chevron')}</button><div><small>Pengaturan</small><b>${sec.label}</b></div>`;
+    $('#sTabs').innerHTML = sec.tabs ? tabs(sec.tabs, state.tab, 'data-stab') : '';
+    history.replaceState(null, '', `#/settings?sec=${state.sec}${sec.tabs ? `&tab=${state.tab}` : ''}`);
   }
 
   function render() {
@@ -121,6 +145,10 @@ export default async function settings(el) {
     } else if (state.tab === 'seeds') {
       $('#sBody').innerHTML = '<div id="seedHost"></div>';
       seedsPage($('#seedHost'), { embedded: true }).catch((ex) => { $('#seedHost').innerHTML = `<div class="loading error">${esc(ex.message)}</div>`; });
+      return;
+    } else if (state.tab === 'access') {
+      $('#sBody').innerHTML = '<div id="permHost"><div class="loading">Memuat...</div></div>';
+      loadAccess();
       return;
     } else if (state.tab === 'apk') {
       $('#sBody').innerHTML = `${panel({ title: 'Aplikasi aktif', desc: 'Matikan salah satu bila sementara tidak ingin dipakai blast. Blaster yang sedang memakai aplikasi yang dimatikan tidak bisa mengambil tugas baru; tombol unduhnya hilang dari landing page.',
@@ -291,9 +319,87 @@ export default async function settings(el) {
     });
   }
 
+  // ---------- Hak akses admin ----------
+  let perm = null;
+  let permSel = '';
+  let permDraft = null;
+  async function loadAccess() {
+    try { perm = await api('GET', '/admin/permissions'); } catch (ex) { $('#permHost').innerHTML = `<div class="loading error">${esc(ex.message)}</div>`; return; }
+    if (!perm.admins.some((a) => String(a.id) === permSel)) { permSel = perm.admins[0] ? String(perm.admins[0].id) : ''; permDraft = null; }
+    renderAccess();
+  }
+  function renderAccess() {
+    const host = $('#permHost');
+    if (!host || !perm) return;
+    const a = perm.admins.find((x) => String(x.id) === permSel);
+    if (a && !permDraft) permDraft = [...a.permissions];
+    const same = a && permDraft.length === a.permissions.length && permDraft.every((k) => a.permissions.includes(k));
+    const info = panel({ title: 'Cara kerja', body: `<ul class="steps">
+      <li><b>Super admin</b> selalu punya semua hak dan satu-satunya yang bisa membuka Pengaturan & Notifikasi.</li>
+      <li>Admin yang <b>belum diatur</b> memakai hak bawaan admin (sama seperti sebelum fitur ini).</li>
+      <li>Admin tamu yang hanya boleh melihat: pilih paket <b>Lihat saja (tamu)</b>. Semua tombol aksi disembunyikan dan ditolak server.</li>
+      <li>Perubahan berlaku saat admin tersebut memuat ulang halaman / membuka menu lain.</li>
+      <li>Akun admin baru dibuat dari menu <a href="#/users">Pengguna</a> (peran Admin).</li></ul>` });
+    if (!perm.admins.length) {
+      host.innerHTML = `<div class="grid-2-1">${panel({ title: 'Hak akses admin', body: '<div class="empty-mini">Belum ada akun admin biasa. Buat akun dengan peran Admin di menu Pengguna.</div>' })}${info}</div>`;
+      return;
+    }
+    const groups = perm.groups.map((g) => `<div class="perm-group"><h4>${g.label}</h4>${perm.defs.filter((d) => d.group === g.id).map((d) => `
+      <label class="perm-row"><span><b>${esc(d.label)}</b><small>${esc(d.hint)}</small></span>
+        <span class="switch"><input type="checkbox" data-perm="${d.key}"${permDraft.includes(d.key) ? ' checked' : ''}><i></i></span></label>`).join('')}</div>`).join('');
+    host.innerHTML = `<div class="grid-2-1">${panel({
+      title: 'Hak akses admin',
+      desc: 'Pilih admin, lalu atur halaman dan tindakan yang boleh dilakukan.',
+      body: `<label>Admin<select id="permSel">${perm.admins.map((x) => `<option value="${x.id}"${String(x.id) === permSel ? ' selected' : ''}>${esc(x.username)}${x.active ? '' : ' (diblacklist)'}${x.configured ? '' : ' · bawaan'}</option>`).join('')}</select></label>
+        <div class="perm-meta">${a.configured ? badge('approved', 'Sudah diatur') : badge('pending', 'Hak bawaan')}
+          <span class="badge tone-muted">${permDraft.length} dari ${perm.defs.length} hak</span>
+          ${a.updated_at ? `<span class="muted small">Diubah ${esc(a.updated_by || '-')} · ${ago(a.updated_at)}</span>` : ''}</div>
+        <div class="perm-presets"><span class="muted small">Paket cepat:</span>${perm.presets.map((p) => `<button type="button" class="ghost sm" data-preset="${p.id}">${esc(p.label)}</button>`).join('')}</div>
+        <div class="perm-grid">${groups}</div>
+        <div class="row-btns top">
+          <button type="button" id="permSave"${same ? ' disabled' : ''}>${icon('check')} Simpan hak akses</button>
+          ${same ? '' : '<button type="button" class="ghost" id="permRevert">Batalkan perubahan</button>'}
+          ${a.configured ? '<button type="button" class="ghost" id="permReset">Kembalikan ke bawaan</button>' : ''}
+        </div>`,
+    })}${info}</div>`;
+  }
+  el.addEventListener('change', (e) => {
+    if (e.target.id === 'permSel') { permSel = e.target.value; permDraft = null; renderAccess(); return; }
+    const c = e.target.closest('[data-perm]');
+    if (c) {
+      permDraft = c.checked ? [...new Set([...permDraft, c.dataset.perm])] : permDraft.filter((k) => k !== c.dataset.perm);
+      renderAccess();
+    }
+  });
   el.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-stab],[data-del],#provAdd,#provSave');
+    const pr = e.target.closest('[data-preset]');
+    if (pr) { permDraft = [...perm.presets.find((p) => p.id === pr.dataset.preset).keys]; renderAccess(); return; }
+    if (e.target.closest('#permRevert')) { permDraft = null; renderAccess(); return; }
+    const sv = e.target.closest('#permSave,#permReset');
+    if (!sv) return;
+    const reset = sv.id === 'permReset';
+    if (reset && !confirm('Kembalikan admin ini ke hak bawaan admin?')) return;
+    sv.disabled = true;
+    try {
+      await api('PUT', `/admin/permissions/${permSel}`, reset ? { reset: true } : { permissions: permDraft });
+      toast(reset ? 'Hak akses dikembalikan ke bawaan' : 'Hak akses tersimpan');
+      permDraft = null;
+      await loadAccess();
+    } catch (ex) { toast(ex.message, 'bad'); sv.disabled = false; }
+  });
+
+  el.addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-sec],[data-back],[data-stab],[data-del],#provAdd,#provSave');
     if (!t) return;
+    if (t.dataset.sec) {
+      const sec = SECTIONS.find((x) => x.id === t.dataset.sec);
+      if (sec.id !== state.sec) { state.sec = sec.id; state.tab = sec.tabs ? sec.tabs[0][0] : sec.id; }
+      state.open = true;
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (t.hasAttribute('data-back')) { state.open = false; renderTabs(); window.scrollTo(0, 0); return; }
     if (t.dataset.stab) { state.tab = t.dataset.stab; render(); return; }
     if (t.hasAttribute('data-del')) { state.providers.splice(Number(t.closest('tr').dataset.i), 1); renderProviders(); return; }
     if (t.id === 'provAdd') { state.providers.push({ kind: 'bank', name: '', digits_min: 10, digits_max: 14 }); renderProviders(); $('#provTable tr:last-child input[data-f="name"]').focus(); return; }

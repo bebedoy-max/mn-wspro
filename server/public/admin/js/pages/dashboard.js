@@ -1,6 +1,6 @@
 // Dasbor monitoring: alur blast, grafik per menit, kampanye berjalan, kendala, keuangan, live blaster & blast.
 import {
-  campaignFlow,  $, api, badge, clock, confirmBox, duration, empty, esc, icon, isSuper, num, pageHead, pager, platBadge, panel, rp, rpShort,
+  campaignFlow,  $, api, badge, can, clock, confirmBox, duration, empty, esc, icon, isSuper, num, pageHead, pager, platBadge, panel, rp, rpShort,
   stat, table, tabs, toast, ago,
 } from '../lib.js';
 import { openUser } from './users.js';
@@ -13,7 +13,7 @@ export default async function dashboard(el) {
 
   el.innerHTML = pageHead('Monitoring Blast', 'Data live diperbarui otomatis tiap 15 detik.', `
     <button class="ghost" id="dbReload">${icon('refresh')} Muat ulang</button>
-    <button class="danger" id="dbStop">${icon('pause')} Hentikan semua</button>`) + '<div id="dbBody"><div class="loading">Memuat...</div></div>';
+    ${can('campaigns.run') ? `<button class="danger" id="dbStop">${icon('pause')} Hentikan semua</button>` : ''}`) + '<div id="dbBody"><div class="loading">Memuat...</div></div>';
 
   async function load() {
     state.data = await api('GET', '/admin/dashboard');
@@ -132,7 +132,7 @@ export default async function dashboard(el) {
     else if (t.dataset.user) openUser(Number(t.dataset.user), load);
   });
   $('#dbReload').addEventListener('click', () => load().then(() => toast('Data diperbarui')).catch((ex) => toast(ex.message, 'bad')));
-  $('#dbStop').addEventListener('click', async () => {
+  $('#dbStop')?.addEventListener('click', async () => {
     if (!(await confirmBox('Hentikan semua kampanye?', 'Semua kampanye berjalan akan dijeda. Blaster berhenti menerima nomor baru sampai kampanye dijalankan lagi.', 'Hentikan semua', 'danger'))) return;
     try {
       const r = await api('POST', '/admin/campaigns/pause-all');

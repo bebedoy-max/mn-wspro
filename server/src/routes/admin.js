@@ -20,10 +20,12 @@ import { latestPcRelease, updatePcReleaseMeta, uploadPcRelease } from '../pcrele
 import { isOnchain, LABEL, normalizeTxid, verifyTransfer } from '../usdt.js';
 import { createSeed, revertUserTasks, listFraud, listReceipts, listSeeds, resolveFraud, seedStatus, updateSeed } from '../seeds.js';
 import { pairingInfo, startPairing, unlinkSeed } from '../seedwa.js';
+import { perm, PERMISSIONS, PERMISSION_GROUPS, PERMISSION_PRESETS, LEGACY_PERMS, sanitizePerms, can } from '../permissions.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
-adminRouter.use('/reports', reportsRouter);
+// Unduh Excel dipakai di banyak halaman (hak data.export); sisanya halaman Laporan.
+adminRouter.use('/reports', (req, res, next) => perm(req.path.startsWith('/export') ? 'data.export' : 'page.reports')(req, res, next), reportsRouter);
 adminRouter.use(monitorRouter);
 
 const idParam = (req) => {
@@ -71,7 +73,7 @@ adminRouter.get('/summary', wrap(async (_req, res) => {
 }));
 
 // ---------- Kampanye ----------
-adminRouter.get('/campaigns', wrap(async (_req, res) => {
+adminRouter.get('/campaigns', perm('page.campaigns'), wrap(async (_req, res) => {
   const s = await getSettings();
   const { rows } = await pool.query(`${CAMPAIGN_STATS(s)} where c.status <> 'system' group by c.id order by c.id desc`);
   res.json({ items: rows, max_rounds: s.max_rounds });
@@ -131,7 +133,7 @@ const uniqueName = (err) => {
 
 // Pratinjau pesan: 3 contoh hasil spintax + variabel, dan placeholder yang tidak dikenal.
 // Body: { message, targets?: teks daftar nomor (baris pertama dipakai), campaign_id?: ambil variabel dari kampanye }.
-adminRouter.post('/campaigns/preview', wrap(async (req, res) => {
+adminRouter.post('/campaigns/preview', perm('campaigns.manage'), wrap(async (req, res) => {
   const message = String(req.body?.message ?? '');
   const s = await getSettings();
   let vars = {};
@@ -157,7 +159,7 @@ adminRouter.post('/campaigns/preview', wrap(async (req, res) => {
   });
 }));
 
-adminRouter.post('/campaigns', wrap(async (req, res) => {
+adminRouter.post('/campaigns', perm('campaigns.manage'), wrap(async (req, res) => {
   const input = campaignInput(req.body ?? {});
   const result = await tx(async (c) => {
     const { rows } = await c.query(
@@ -189,7 +191,7 @@ async function assertEditable(id, db = pool) {
   }
 }
 
-adminRouter.patch('/campaigns/:id', wrap(async (req, res) => {
+adminRouter.patch('/campaigns/:id', perm('campaigns.manage'), wrap(async (req, res) => {
   const id = idParam(req);
   await assertEditable(id);
   const input = campaignInput(req.body ?? {}, true);
@@ -207,7 +209,7 @@ adminRouter.patch('/campaigns/:id', wrap(async (req, res) => {
   res.json({ campaign: rows[0] });
 }));
 
-adminRouter.post('/campaigns/:id/targets', wrap(async (req, res) => {
+adminRouter.post('/campaigns/:id/targets', perm('campaigns.manage'), wrap(async (req, res) => {
   const id = idParam(req);
   const result = await tx(async (c) => {
     const { rows } = await c.query('select id, status from campaigns where id = $1 for update', [id]);
@@ -221,7 +223,7 @@ adminRouter.post('/campaigns/:id/targets', wrap(async (req, res) => {
   res.json(result);
 }));
 
-adminRouter.post('/campaigns/:id/status', wrap(async (req, res) => {
+adminRouter.post('/campaigns/:id/status', perm('campaigns.run'), wrap(async (req, res) => {
   const id = idParam(req);
   const status = req.body?.status;
   if (!['running', 'paused'].includes(status)) throw new HttpError(400, 'Status harus running atau paused');
@@ -245,7 +247,7 @@ adminRouter.post('/campaigns/:id/status', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-adminRouter.post('/campaigns/:id/requeue', wrap(async (req, res) => {
+adminRouter.post('/campaigns/:id/requeue', perm('campaigns.run'), wrap(async (req, res) => {
   const id = idParam(req);
   const kinds = (Array.isArray(req.body?.statuses) ? req.body.statuses : ['failed'])
     .filter((k) => ['failed', 'unconfirmed'].includes(k));
@@ -259,7 +261,7 @@ adminRouter.post('/campaigns/:id/requeue', wrap(async (req, res) => {
 }));
 
 // Gambar kampanye (opsional). Body: { data: base64 atau data URL, mime }.
-adminRouter.put('/campaigns/:id/image', wrap(async (req, res) => {
+adminRouter.put('/campaigns/:id/image', perm('campaigns.manage'), wrap(async (req, res) => {
   const id = idParam(req);
   await assertEditable(id);
   const img = decodeImage(req.body?.data, req.body?.mime);
@@ -277,7 +279,7 @@ adminRouter.put('/campaigns/:id/image', wrap(async (req, res) => {
   res.json({ image_sha: img.sha256, size: img.buffer.length });
 }));
 
-adminRouter.delete('/campaigns/:id/image', wrap(async (req, res) => {
+adminRouter.delete('/campaigns/:id/image', perm('campaigns.manage'), wrap(async (req, res) => {
   const id = idParam(req);
   await assertEditable(id);
   await pool.query('delete from campaign_images where campaign_id = $1', [id]);
@@ -285,7 +287,7 @@ adminRouter.delete('/campaigns/:id/image', wrap(async (req, res) => {
 }));
 
 // Beberapa gambar per kampanye (maks 5); tiap pesan memakai salah satu secara acak.
-adminRouter.post('/campaigns/:id/images', wrap(async (req, res) => {
+adminRouter.post('/campaigns/:id/images', perm('campaigns.manage'), wrap(async (req, res) => {
   const id = idParam(req);
   await assertEditable(id);
   const img = decodeImage(req.body?.data, req.body?.mime);
@@ -305,14 +307,14 @@ adminRouter.post('/campaigns/:id/images', wrap(async (req, res) => {
   res.json(out);
 }));
 
-adminRouter.delete('/campaigns/:id/images/:imageId', wrap(async (req, res) => {
+adminRouter.delete('/campaigns/:id/images/:imageId', perm('campaigns.manage'), wrap(async (req, res) => {
   const id = idParam(req);
   await assertEditable(id);
   await pool.query('delete from campaign_images where campaign_id = $1 and id = $2', [id, Number(req.params.imageId)]);
   res.json({ ok: true });
 }));
 
-adminRouter.delete('/campaigns/:id', wrap(async (req, res) => {
+adminRouter.delete('/campaigns/:id', perm('campaigns.manage'), wrap(async (req, res) => {
   const id = idParam(req);
   const { rows: st } = await pool.query('select status from campaigns where id = $1', [id]);
   if (st[0]?.status === 'system') throw new HttpError(404, 'Kampanye tidak ditemukan');
@@ -327,7 +329,7 @@ adminRouter.delete('/campaigns/:id', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-adminRouter.get('/campaigns/:id/targets', wrap(async (req, res) => {
+adminRouter.get('/campaigns/:id/targets', perm('page.campaigns'), wrap(async (req, res) => {
   const id = idParam(req);
   const status = String(req.query.status || '');
   const { rows } = await pool.query(
@@ -358,7 +360,7 @@ async function loadTarget(req) {
   return rows[0];
 }
 
-adminRouter.post('/users', wrap(async (req, res) => {
+adminRouter.post('/users', perm('users.create'), wrap(async (req, res) => {
   const { username, password } = validateCredentials(req.body?.username, req.body?.password);
   const role = req.body?.role || 'blaster';
   if (!ROLES.includes(role)) throw new HttpError(400, 'Peran tidak dikenal');
@@ -377,10 +379,14 @@ adminRouter.post('/users', wrap(async (req, res) => {
   }
 }));
 
-// Blacklist / buka blacklist / reset kata sandi: khusus super admin.
-adminRouter.patch('/users/:id', requireSuperAdmin, wrap(async (req, res) => {
-  const target = await loadTarget(req);
+// Blacklist / buka blacklist (hak users.block) dan reset kata sandi (hak users.reset_password).
+adminRouter.patch('/users/:id', wrap(async (req, res) => {
   const body = req.body ?? {};
+  const deny = (k, l) => { if (!can(req.user, k)) throw new HttpError(403, `Anda tidak punya hak akses: ${l}. Hubungi super admin.`); };
+  if (body.blacklist !== undefined) deny('users.block', 'Blacklist / buka blacklist');
+  if (body.password) deny('users.reset_password', 'Reset kata sandi');
+  if (body.blacklist === undefined && !body.password) throw new HttpError(400, 'Tidak ada perubahan');
+  const target = await loadTarget(req);
   if (body.blacklist !== undefined) {
     if (target.id === req.user.id) throw new HttpError(400, 'Tidak bisa mem-blacklist akun sendiri');
     if (body.blacklist) {
@@ -414,7 +420,7 @@ adminRouter.patch('/users/:id', requireSuperAdmin, wrap(async (req, res) => {
 }));
 
 // ---------- Rekap penarikan per admin (khusus super admin, seperti WS Pro web) ----------
-adminRouter.get('/withdrawals-recap', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.get('/withdrawals-recap', perm('wd.recap'), wrap(async (req, res) => {
   const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
   const from = day(req.query.from);
   const to = day(req.query.to);
@@ -496,7 +502,7 @@ adminRouter.delete('/push/:id', requireSuperAdmin, wrap(async (req, res) => {
 
 // Reset akun Telegram tertaut blaster (mis. akun Telegram lama hilang / ganti HP): khusus super admin.
 // Kunci sidik jari ikut dihapus agar blaster bisa menghubungkan Telegram & sidik jari baru.
-adminRouter.delete('/users/:id/telegram', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.delete('/users/:id/telegram', perm('users.reset_telegram'), wrap(async (req, res) => {
   const target = await loadTarget(req);
   const r = await tx(async (c) => {
     const tg = await c.query('delete from telegram_links where user_id = $1', [target.id]);
@@ -525,6 +531,36 @@ adminRouter.post('/users/:id/role', requireSuperAdmin, wrap(async (req, res) => 
   res.json({ user: rows[0] });
 }));
 
+// ---------- Hak akses admin (khusus super admin) ----------
+adminRouter.get('/permissions', requireSuperAdmin, wrap(async (_req, res) => {
+  const { rows } = await pool.query(
+    `select u.id, u.username, u.active, u.permissions, u.perms_updated_at, b.username as perms_updated_by, u.last_seen_at
+     from users u left join users b on b.id = u.perms_updated_by
+     where u.role = 'admin' order by lower(u.username)`,
+  );
+  res.json({
+    defs: PERMISSIONS.map(([key, group, label, hint, legacy]) => ({ key, group, label, hint, legacy })),
+    groups: PERMISSION_GROUPS.map(([id, label]) => ({ id, label })),
+    presets: PERMISSION_PRESETS.map(([id, label, keys]) => ({ id, label, keys })),
+    admins: rows.map((r) => ({
+      id: r.id, username: r.username, active: r.active, last_seen_at: r.last_seen_at,
+      configured: Array.isArray(r.permissions), permissions: Array.isArray(r.permissions) ? sanitizePerms(r.permissions) : LEGACY_PERMS,
+      updated_at: r.perms_updated_at, updated_by: r.perms_updated_by,
+    })),
+  });
+}));
+/** Simpan hak admin. `reset: true` kembali ke hak bawaan admin. */
+adminRouter.put('/permissions/:id', requireSuperAdmin, wrap(async (req, res) => {
+  const reset = !!req.body?.reset;
+  const perms = reset ? null : JSON.stringify(sanitizePerms(req.body?.permissions));
+  const { rows } = await pool.query(
+    `update users set permissions = $2::jsonb, perms_updated_at = now(), perms_updated_by = $3
+     where id = $1 and role = 'admin' returning id`, [idParam(req), perms, req.user.id],
+  );
+  if (!rows[0]) throw new HttpError(404, 'Admin tidak ditemukan (hak akses hanya untuk admin biasa)');
+  res.json({ ok: true });
+}));
+
 // ---------- Telegram ----------
 adminRouter.post('/telegram/test', requireSuperAdmin, wrap(async (_req, res) => {
   const s = await getSettings();
@@ -542,7 +578,7 @@ adminRouter.post('/telegram/test', requireSuperAdmin, wrap(async (_req, res) => 
 const CLAIM_LIVE = `claimed_by is not null and claimed_at > now() - make_interval(mins => ${WD_CLAIM_TTL_MIN})`;
 
 /** "Proses": kunci penarikan untuk admin ini. Gagal bila sedang dikunci admin lain. */
-adminRouter.post('/withdrawals/:id/claim', wrap(async (req, res) => {
+adminRouter.post('/withdrawals/:id/claim', perm('wd.process'), wrap(async (req, res) => {
   const id = idParam(req);
   const { rows } = await pool.query(
     `update withdrawals set claimed_by = $2, claimed_at = now()
@@ -562,7 +598,7 @@ adminRouter.post('/withdrawals/:id/claim', wrap(async (req, res) => {
 }));
 
 /** Perpanjang kunci selama pop up Proses terbuka. */
-adminRouter.post('/withdrawals/:id/touch', wrap(async (req, res) => {
+adminRouter.post('/withdrawals/:id/touch', perm('wd.process'), wrap(async (req, res) => {
   const { rowCount } = await pool.query(
     `update withdrawals set claimed_at = now() where id = $1 and status = 'pending' and claimed_by = $2`, [idParam(req), req.user.id],
   );
@@ -571,7 +607,7 @@ adminRouter.post('/withdrawals/:id/touch', wrap(async (req, res) => {
 }));
 
 /** Lepas kunci: pemilik kunci, atau super admin (melepas paksa kunci admin lain). */
-adminRouter.post('/withdrawals/:id/release', wrap(async (req, res) => {
+adminRouter.post('/withdrawals/:id/release', perm('wd.process'), wrap(async (req, res) => {
   const superAdmin = req.user.role === 'superadmin';
   const { rowCount } = await pool.query(
     `update withdrawals set claimed_by = null, claimed_at = null
@@ -582,7 +618,7 @@ adminRouter.post('/withdrawals/:id/release', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-adminRouter.post('/withdrawals/:id', wrap(async (req, res) => {
+adminRouter.post('/withdrawals/:id', perm('wd.process'), wrap(async (req, res) => {
   const id = idParam(req);
   const status = req.body?.status;
   if (!['approved', 'rejected'].includes(status)) throw new HttpError(400, 'Status harus approved atau rejected');
@@ -703,18 +739,18 @@ const pickSeedSettings = (s) => ({
   seed_fail_threshold: s.seed_fail_threshold, pattern_check: s.pattern_check, read_all_count: s.read_all_count, read_all_scope: s.read_all_scope, reward_hold_hours: s.reward_hold_hours,
   seed_trust_after: s.seed_trust_after, seed_trust_days: s.seed_trust_days, fraud_revert: s.fraud_revert, fraud_revert_days: s.fraud_revert_days,
 });
-adminRouter.get('/seeds', wrap(async (req, res) => {
+adminRouter.get('/seeds', perm('page.seeds'), wrap(async (req, res) => {
   const s = await getSettings();
   res.json({ items: await listSeeds(), settings: req.user.role === 'superadmin' ? pickSeedSettings(s) : { seed_enabled: s.seed_enabled, seed_rate: s.seed_rate } });
 }));
 /** Tambah nomor pantau lalu langsung mulai menautkan (QR, atau kode pairing bila `phone` diisi). */
-adminRouter.post('/seeds', wrap(async (req, res) => {
+adminRouter.post('/seeds', perm('seeds.manage'), wrap(async (req, res) => {
   const phone = pairPhone(req.body?.phone);
   const id = await createSeed(req.body ?? {});
   await startPairing(id, { phone });
   res.status(201).json({ id });
 }));
-adminRouter.post('/seeds/:id/pair', wrap(async (req, res) => {
+adminRouter.post('/seeds/:id/pair', perm('seeds.manage'), wrap(async (req, res) => {
   const id = idParam(req);
   const phone = pairPhone(req.body?.phone);
   await seedStatus(id);
@@ -722,24 +758,24 @@ adminRouter.post('/seeds/:id/pair', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 /** Dipanggil berkala oleh dialog tautkan: status + QR / kode pairing terbaru. */
-adminRouter.get('/seeds/:id/pair', wrap(async (req, res) => {
+adminRouter.get('/seeds/:id/pair', perm('page.seeds'), wrap(async (req, res) => {
   const id = idParam(req);
   res.json({ ...(await seedStatus(id)), ...(await pairingInfo(id)) });
 }));
-adminRouter.get('/seeds/:id/receipts', wrap(async (req, res) => {
+adminRouter.get('/seeds/:id/receipts', perm('page.seeds'), wrap(async (req, res) => {
   res.json({ items: await listReceipts(idParam(req)) });
 }));
-adminRouter.patch('/seeds/:id', wrap(async (req, res) => {
+adminRouter.patch('/seeds/:id', perm('seeds.manage'), wrap(async (req, res) => {
   await updateSeed(idParam(req), req.body ?? {});
   res.json({ ok: true });
 }));
-adminRouter.post('/seeds/:id/unlink', wrap(async (req, res) => {
+adminRouter.post('/seeds/:id/unlink', perm('seeds.manage'), wrap(async (req, res) => {
   const id = idParam(req);
   await seedStatus(id);
   await unlinkSeed(id);
   res.json({ ok: true });
 }));
-adminRouter.delete('/seeds/:id', wrap(async (req, res) => {
+adminRouter.delete('/seeds/:id', perm('seeds.manage'), wrap(async (req, res) => {
   const id = idParam(req);
   await seedStatus(id);
   await unlinkSeed(id);
@@ -749,22 +785,25 @@ adminRouter.delete('/seeds/:id', wrap(async (req, res) => {
 adminRouter.get('/devices', requireSuperAdmin, wrap(async (_req, res) => {
   res.json(await deviceSummary());
 }));
-adminRouter.get('/fraud', wrap(async (req, res) => {
+adminRouter.get('/fraud', perm('page.seeds'), wrap(async (req, res) => {
   const size = Math.min(300, Math.max(1, Number(req.query.size) || 300));
   const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
   res.json(await listFraud({ open: req.query.all !== '1', userId: req.query.user ? Number(req.query.user) : null, page, size }));
 }));
 /** Manual: kembalikan nomor kampanye blaster ke antrean & tarik reward pesannya (N hari terakhir). */
-adminRouter.post('/users/:id/revert-tasks', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.post('/users/:id/revert-tasks', perm('users.fraud'), wrap(async (req, res) => {
   const days = Math.min(90, Math.max(1, Number(req.body?.days) || 7));
+  await loadTarget(req);
   res.json(await tx((c) => revertUserTasks(c, idParam(req), days)));
 }));
-adminRouter.post('/fraud/user/:id/resolve', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.post('/fraud/user/:id/resolve', perm('users.fraud'), wrap(async (req, res) => {
+  await loadTarget(req);
   await resolveFraud(req.user.id, idParam(req), { release: !!req.body?.release });
   res.json({ ok: true });
 }));
-adminRouter.post('/users/:id/wd-hold', requireSuperAdmin, wrap(async (req, res) => {
+adminRouter.post('/users/:id/wd-hold', perm('users.fraud'), wrap(async (req, res) => {
   const hold = !!req.body?.hold;
+  await loadTarget(req);
   const { rowCount } = await pool.query(
     'update users set wd_hold = $2, wd_hold_reason = case when $2 then $3 else null end where id = $1',
     [idParam(req), hold, String(req.body?.reason ?? '').trim().slice(0, 200) || 'Ditahan admin'],

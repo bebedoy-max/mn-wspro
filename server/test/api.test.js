@@ -2048,3 +2048,60 @@ test('analisa rate centang 2: sidik pengiriman per pesan dan rekap per parameter
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_enabled: true }, T);
 });
+
+test('hak akses admin: bawaan, lihat saja, dan hak tambahan', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await call('POST', '/api/admin/users', { username: 'tamu1', password: 'rahasia1', role: 'admin' }, T);
+  const login = async () => (await call('POST', '/api/auth/login', { username: 'tamu1', password: 'rahasia1' })).body.token;
+  let G = await login();
+  const b = (await call('POST', '/api/admin/users', { username: 'blastertamu', password: 'rahasia1' }, T)).body.user;
+
+  // Belum diatur = hak bawaan admin lama.
+  let me = (await call('GET', '/api/me', null, G)).body.user;
+  assert.ok(me.perms.includes('campaigns.manage') && me.perms.includes('wd.process'));
+  assert.ok(!me.perms.includes('users.block'));
+  assert.equal((await call('PATCH', `/api/admin/users/${b.id}`, { blacklist: true }, G)).status, 403);
+
+  // Daftar hak hanya untuk super admin.
+  assert.equal((await call('GET', '/api/admin/permissions', null, G)).status, 403);
+  const list = (await call('GET', '/api/admin/permissions', null, T)).body;
+  const row = list.admins.find((a) => a.username === 'tamu1');
+  assert.equal(row.configured, false);
+  const view = list.presets.find((p) => p.id === 'view').keys;
+
+  // Lihat saja: halaman terbuka, semua aksi ditolak.
+  assert.equal((await call('PUT', `/api/admin/permissions/${row.id}`, { permissions: [...view, 'bukan.hak'] }, T)).status, 200);
+  me = (await call('GET', '/api/me', null, G)).body.user;
+  assert.deepEqual([...me.perms].sort(), [...view].sort());
+  assert.equal((await call('GET', '/api/admin/campaigns', null, G)).status, 200);
+  assert.equal((await call('GET', '/api/admin/users', null, G)).status, 200);
+  assert.equal((await call('GET', '/api/admin/reports/summary', null, G)).status, 200);
+  assert.equal((await call('POST', '/api/admin/campaigns', { name: 'x', message: 'halo', targets: '6281234567890' }, G)).status, 403);
+  assert.equal((await call('POST', '/api/admin/campaigns/pause-all', null, G)).status, 403);
+  assert.equal((await call('POST', '/api/admin/users', { username: 'blasterx', password: 'rahasia1' }, G)).status, 403);
+  assert.equal((await call('POST', '/api/admin/withdrawals/1/claim', null, G)).status, 403);
+  assert.equal((await call('GET', '/api/admin/reports/export?type=users', null, G)).status, 403);
+  assert.equal((await call('POST', '/api/admin/seeds', {}, G)).status, 403);
+
+  // Tanpa halaman: menu Pengguna ditolak.
+  await call('PUT', `/api/admin/permissions/${row.id}`, { permissions: ['page.campaigns'] }, T);
+  assert.equal((await call('GET', '/api/admin/users', null, G)).status, 403);
+  assert.equal((await call('GET', '/api/admin/dashboard', null, G)).status, 200);
+
+  // Hak tambahan: blacklist blaster boleh, tapi tetap tidak bisa menyentuh akun admin.
+  await call('PUT', `/api/admin/permissions/${row.id}`, { permissions: ['page.users', 'users.block', 'users.fraud'] }, T);
+  assert.equal((await call('PATCH', `/api/admin/users/${b.id}`, { blacklist: true, reason: 'uji' }, G)).status, 200);
+  assert.equal((await call('PATCH', `/api/admin/users/${b.id}`, { password: 'barubaru1' }, G)).status, 403);
+  const adm1 = (await pool.query(`select id from users where username = 'adm1'`)).rows[0].id;
+  assert.equal((await call('PATCH', `/api/admin/users/${adm1}`, { blacklist: true }, G)).status, 403);
+  assert.equal((await call('POST', `/api/admin/users/${adm1}/wd-hold`, { hold: true }, G)).status, 403);
+  assert.equal((await call('POST', `/api/admin/users/${b.id}/wd-hold`, { hold: true }, G)).status, 200);
+
+  // Kembali ke bawaan.
+  await call('PUT', `/api/admin/permissions/${row.id}`, { reset: true }, T);
+  G = await login();
+  me = (await call('GET', '/api/me', null, G)).body.user;
+  assert.ok(me.perms.includes('campaigns.manage') && !me.perms.includes('users.block'));
+  // Hak akses tidak berlaku untuk super admin / blaster.
+  assert.equal((await call('PUT', `/api/admin/permissions/${b.id}`, { permissions: [] }, T)).status, 404);
+});

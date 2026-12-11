@@ -40,6 +40,8 @@ export const session = {
   me: null,
 };
 export const isSuper = () => session.me?.role === 'superadmin';
+/** Hak akses admin (super admin selalu boleh). Server tetap memeriksa ulang setiap permintaan. */
+export const can = (key) => isSuper() || !!session.me?.perms?.includes(key);
 
 let onUnauthorized = () => {};
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };

@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { HttpError, wrap } from '../errors.js';
 import { getSettings } from '../settings.js';
+import { perm } from '../permissions.js';
 import { listAccounts } from '../payout.js';
 import { getBalance, roundStatsSql } from '../tasks.js';
 
@@ -133,7 +134,7 @@ monitorRouter.get('/dashboard', wrap(async (_req, res) => {
   });
 }));
 
-monitorRouter.post('/campaigns/pause-all', wrap(async (_req, res) => {
+monitorRouter.post('/campaigns/pause-all', perm('campaigns.run'), wrap(async (_req, res) => {
   const r = await pool.query(`update campaigns set status = 'paused', updated_at = now() where status = 'running'`);
   res.json({ paused: r.rowCount });
 }));
@@ -171,7 +172,7 @@ const USER_SORTS = {
   status: '(not u.active)', // A-Z: Aktif dulu, lalu Blacklist
 };
 
-monitorRouter.get('/users', wrap(async (req, res) => {
+monitorRouter.get('/users', perm('page.users'), wrap(async (req, res) => {
   const tab = String(req.query.tab || 'all');
   const q = String(req.query.q || '').trim().toLowerCase();
   const role = String(req.query.role || '');
@@ -218,7 +219,7 @@ monitorRouter.get('/users', wrap(async (req, res) => {
   res.json({ items: list.rows, total: count.rows[0].n, page, size, stats: stats.rows[0] });
 }));
 
-monitorRouter.get('/users/:id', wrap(async (req, res) => {
+monitorRouter.get('/users/:id', perm('page.users'), wrap(async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) throw new HttpError(400, 'ID tidak valid');
   const { rows } = await pool.query(`select ${USER_COLUMNS} ${USER_JOINS} where u.id = $1`, [id]);
@@ -307,7 +308,7 @@ monitorRouter.get('/users/:id', wrap(async (req, res) => {
 export const WD_CLAIM_TTL_MIN = 10;
 const mask = (v) => { const d = String(v || '').replace(/\s+/g, ''); return d.length > 4 ? `${'•'.repeat(Math.min(8, d.length - 4))}${d.slice(-4)}` : d; };
 
-monitorRouter.get('/withdrawals', wrap(async (req, res) => {
+monitorRouter.get('/withdrawals', perm('page.withdrawals'), wrap(async (req, res) => {
   const status = String(req.query.status || 'pending');
   const q = String(req.query.q || '').trim().toLowerCase();
   const page = Math.max(1, Number(req.query.page) || 1);

@@ -1,5 +1,5 @@
 // Laporan: ringkasan per rentang tanggal (WIB) dan unduhan Excel.
-import { $, $$, api, download, esc, icon, modal, modalHead, num, pageHead, pager, panel, rp, stat, table, tabs } from '../lib.js';
+import { $, $$, api, can, download, esc, icon, modal, modalHead, num, pageHead, pager, panel, rp, stat, table, tabs } from '../lib.js';
 import { COUNTRIES } from '../countries.js';
 
 const wibDate = (offsetDays = 0) => new Date(Date.now() + 7 * 3600_000 - offsetDays * 86400_000).toISOString().slice(0, 10);
@@ -21,7 +21,7 @@ export default async function reports(el) {
     <div id="rStats" class="grid-4"></div>
     <div class="grid-2-1"><div id="rTable"></div><div id="rDl"></div></div>`;
 
-  $('#rDl').innerHTML = panel({
+  if (can('data.export')) $('#rDl').innerHTML = panel({
     title: 'Unduh laporan (Excel)', desc: 'Mengikuti rentang tanggal di atas',
     body: `<div class="dl-list">
       <button class="ghost block" data-export="blaster">${icon('users')} Rekap per blaster</button>

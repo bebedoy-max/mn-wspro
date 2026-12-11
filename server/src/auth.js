@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool } from './db.js';
 import { HttpError } from './errors.js';
+import { effectivePerms } from './permissions.js';
 
 const SECRET = process.env.JWT_SECRET || '';
 if (!SECRET || SECRET.length < 16) {
@@ -42,13 +43,15 @@ export async function requireAuth(req, _res, next) {
     }
     const { rows } = await pool.query(
       `update users set last_seen_at = now() where id = $1
-       returning id, username, role, active, blacklist_reason`,
+       returning id, username, role, active, blacklist_reason, permissions`,
       [payload.sub],
     );
     const user = rows[0];
     if (!user) throw new HttpError(401, 'Akun tidak ditemukan');
     if (!user.active) throw new HttpError(403, blockedMessage(user));
     delete user.blacklist_reason;
+    user.perms = effectivePerms(user);
+    delete user.permissions;
     req.user = user;
     next();
   } catch (err) {

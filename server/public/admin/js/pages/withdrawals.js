@@ -1,6 +1,6 @@
 // Manajemen penarikan: ringkasan, tab status, pencarian, salin jumlah/nomor, proses atau tolak.
 import {
-  $, ago, api, badge, confirmBox, copyBtn, download, empty, esc, icon, isSuper, modal, modalHead, num, pageHead, pager, panel,
+  $, ago, api, badge, can, confirmBox, copyBtn, download, empty, esc, icon, isSuper, modal, modalHead, num, pageHead, pager, panel,
   promptBox, rp, stat, table, tabs, time, toast,
 } from '../lib.js';
 import { openUser } from './users.js';
@@ -31,7 +31,7 @@ export default async function withdrawals(el) {
 
   el.innerHTML = pageHead('Manajemen Penarikan', 'Tinjau dan proses pengajuan pencairan saldo blaster.', `
     <button class="ghost" id="wReload">${icon('refresh')} Muat ulang</button>
-    <button class="ghost" id="wExport">${icon('download')} Unduh</button>`) + '<div class="period-bar" id="wPeriod"></div><div id="wStats" class="grid-3"></div><div id="wPanel"></div>';
+    ${can('data.export') ? `<button class="ghost" id="wExport">${icon('download')} Unduh</button>` : ''}`) + '<div class="period-bar" id="wPeriod"></div><div id="wStats" class="grid-3"></div><div id="wPanel"></div>';
 
   function renderPeriod() {
     $('#wPeriod').innerHTML = `<div class="tabs period-tabs">${PERIODS.map(([k, l]) => `<button type="button" data-period="${k}" class="${state.period === k ? 'active' : ''}">${l}</button>`).join('')}</div>
@@ -91,11 +91,12 @@ export default async function withdrawals(el) {
       <td>${time(w.created_at)}<span class="sub">${ago(w.created_at)}</span></td>
       <td>${badge(w.status)}${w.note ? `<span class="sub">${esc(w.note)}</span>` : ''}${w.processed_at ? `<span class="sub">${time(w.processed_at)}</span>` : ''}</td>
       <td class="right">${w.status !== 'pending' ? (w.processed_by_name ? `<span class="sub">oleh ${esc(w.processed_by_name)}</span>` : '')
+        : !can('wd.process') ? (w.claimed_by ? `<span class="badge tone-info">Diproses ${esc(w.claimed_by_name || 'admin lain')}</span>` : '<span class="muted small">Menunggu</span>')
         : w.claimed_by_me ? `<button class="sm" data-proc>${icon('play')} Proses</button>`
         : w.claimed_by ? `<div class="row-btns"><span class="badge tone-info">Diproses ${esc(w.claimed_by_name || 'admin lain')}</span>${isSuper() ? '<button class="sm ghost" data-force>Lepas paksa</button>' : ''}</div>`
         : `<button class="sm" data-proc>${icon('play')} Proses</button>`}</td>
     </tr>`);
-    const TABS = [['pending', 'Menunggu', s.pending_count], ['approved', 'Selesai'], ['rejected', 'Ditolak'], ['all', 'Semua'], ...(isSuper() ? [['recap', 'Rekap admin']] : [])];
+    const TABS = [['pending', 'Menunggu', s.pending_count], ['approved', 'Selesai'], ['rejected', 'Ditolak'], ['all', 'Semua'], ...(can('wd.recap') ? [['recap', 'Rekap admin']] : [])];
     if (state.status === 'recap' && state.recap) { renderRecap(TABS); return; }
     $('#wPanel').innerHTML = panel({
       title: 'Pengajuan penarikan', desc: `${num(total)} pengajuan · ${pending ? 'semua tanggal · terlama di atas' : periodLabel()} · diperbarui otomatis tiap 10 detik`,
@@ -233,7 +234,7 @@ export default async function withdrawals(el) {
   }
 
   $('#wReload').addEventListener('click', () => load().then(() => toast('Data diperbarui')));
-  $('#wExport').addEventListener('click', (e) => {
+  $('#wExport')?.addEventListener('click', (e) => {
     // Unduh sesuai periode yang dipilih.
     download({ type: 'withdrawals', from: state.from, to: state.to }, e.currentTarget);
   });

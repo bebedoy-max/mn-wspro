@@ -1,5 +1,5 @@
 // Kerangka konsol admin: login, navigasi, dan router berbasis hash (#/dashboard, #/users, ...).
-import { $, $$, api, avatar, esc, icon, isSuper, session, setUnauthorizedHandler, badge } from './lib.js';
+import { $, $$, api, avatar, can, esc, icon, isSuper, session, setUnauthorizedHandler, badge } from './lib.js';
 import dashboard from './pages/dashboard.js';
 import campaigns from './pages/campaigns.js';
 import users from './pages/users.js';
@@ -11,11 +11,11 @@ import seeds from './pages/seeds.js';
 
 const PAGES = [
   { key: 'dashboard', label: 'Dasbor', icon: 'gauge', page: dashboard },
-  { key: 'campaigns', label: 'Kampanye', icon: 'send', page: campaigns },
-  { key: 'users', label: 'Pengguna', icon: 'users', page: users },
-  { key: 'withdrawals', label: 'Penarikan', icon: 'wallet', page: withdrawals },
-  { key: 'reports', label: 'Laporan', icon: 'file', page: reports },
-  { key: 'seeds', label: 'Nomor Pantau', icon: 'shield', page: seeds },
+  { key: 'campaigns', perm: 'page.campaigns', label: 'Kampanye', icon: 'send', page: campaigns },
+  { key: 'users', perm: 'page.users', label: 'Pengguna', icon: 'users', page: users },
+  { key: 'withdrawals', perm: 'page.withdrawals', label: 'Penarikan', icon: 'wallet', page: withdrawals },
+  { key: 'reports', perm: 'page.reports', label: 'Laporan', icon: 'file', page: reports },
+  { key: 'seeds', perm: 'page.seeds', label: 'Nomor Pantau', icon: 'shield', page: seeds },
   { key: 'notifications', label: 'Notifikasi', icon: 'bell', page: notifications, superOnly: true },
   { key: 'settings', label: 'Pengaturan', icon: 'settings', page: settings, superOnly: true },
 ];
@@ -23,22 +23,23 @@ const PAGES = [
 let current = null;
 let cleanup = null;
 
-const visible = () => PAGES.filter((p) => !p.superOnly || isSuper());
+const visible = () => PAGES.filter((p) => (!p.superOnly || isSuper()) && (!p.perm || can(p.perm)));
 
 function renderNav(active) {
   const items = visible();
   $('#nav').innerHTML = items.map((p) => `<a href="#/${p.key}" class="${p.key === active ? 'active' : ''}">${icon(p.icon)}<span>${p.label}</span></a>`).join('');
   // Bar bawah ponsel: Dasbor di tengah; menu aktif naik ke lingkaran emas dengan label di bawahnya.
-  const mob = MOBILE_NAV.map((k) => PAGES.find((p) => p.key === k));
+  const mob = MOBILE_NAV.map((k) => items.find((p) => p.key === k)).filter(Boolean);
   const i = mob.findIndex((p) => p.key === active);
   const on = mob[i];
   const nav = $('#amNav');
-  nav.style.setProperty('--am-i', i >= 0 ? i : 2);
+  nav.style.setProperty('--am-n', mob.length);
+  nav.style.setProperty('--am-i', i >= 0 ? i : Math.floor(mob.length / 2));
   nav.dataset.hasActive = i >= 0;
   nav.innerHTML = `<div class="am-nav-bg"></div><div class="am-nav-items">${mob.map((p, j) =>
     `<a href="#/${p.key}" class="am-nav-item" aria-label="${p.label}" data-on="${j === i}">${icon(p.icon)}</a>`).join('')}</div>
     ${on ? `<span class="am-nav-bubble">${icon(on.icon)}</span><span class="am-nav-label">${on.label}</span>` : ''}`;
-  $('#amPill').innerHTML = `<a href="#/seeds" title="Nomor Pantau" aria-label="Nomor Pantau" data-active="${active === 'seeds'}">${icon('shield')}</a>${isSuper() ? `<a href="#/notifications" title="Notifikasi" aria-label="Notifikasi" data-active="${active === 'notifications'}">${icon('bell')}</a><a href="#/settings" title="Pengaturan" aria-label="Pengaturan" data-active="${active === 'settings'}">${icon('settings')}</a><i></i>` : ''}
+  $('#amPill').innerHTML = `${can('page.seeds') ? `<a href="#/seeds" title="Nomor Pantau" aria-label="Nomor Pantau" data-active="${active === 'seeds'}">${icon('shield')}</a>` : ''}${isSuper() ? `<a href="#/notifications" title="Notifikasi" aria-label="Notifikasi" data-active="${active === 'notifications'}">${icon('bell')}</a><a href="#/settings" title="Pengaturan" aria-label="Pengaturan" data-active="${active === 'settings'}">${icon('settings')}</a><i></i>` : ''}
     <button type="button" class="am-out" title="Keluar" aria-label="Keluar">${icon('logout')}</button>`;
   fitNav();
 }

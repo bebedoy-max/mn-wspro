@@ -1,6 +1,6 @@
 // Manajemen pengguna: statistik, tab, pencarian, daftar berhalaman, dan detail lengkap per akun.
 import {
-  $, $$, ago, api, avatar, badge, confirmBox, copyBtn, date, download, empty, esc, icon, isSuper, modal, modalHead,
+  $, $$, ago, api, avatar, badge, can, confirmBox, copyBtn, date, download, empty, esc, icon, isSuper, modal, modalHead,
   num, pageHead, pager, panel, platBadge, promptBox, rp, session, stat, table, tabs, time, toast,
 } from '../lib.js';
 
@@ -19,8 +19,8 @@ export default async function users(el) {
   };
 
   el.innerHTML = pageHead('Manajemen Pengguna', 'Daftar blaster & admin beserta saldo, pengiriman, dan rekening penarikan.', `
-    <button class="ghost" id="uExport">${icon('download')} Unduh Excel</button>
-    <button id="uAdd">${icon('plus')} Tambah akun</button>`) + '<div id="uStats" class="grid-4"></div><div id="uPanel"></div>';
+    ${can('data.export') ? `<button class="ghost" id="uExport">${icon('download')} Unduh Excel</button>` : ''}
+    ${can('users.create') ? `<button id="uAdd">${icon('plus')} Tambah akun</button>` : ''}`) + '<div id="uStats" class="grid-4"></div><div id="uPanel"></div>';
 
   async function load() {
     const p = new URLSearchParams({ tab: state.tab, q: state.q, page: state.page });
@@ -84,8 +84,8 @@ export default async function users(el) {
     else if (t.dataset.upage) { state.page = Number(t.dataset.upage); load(); }
     else openUser(Number(t.dataset.id), load);
   });
-  $('#uExport').addEventListener('click', (e) => download({ type: 'users' }, e.currentTarget));
-  $('#uAdd').addEventListener('click', () => addUserDialog(load));
+  $('#uExport')?.addEventListener('click', (e) => download({ type: 'users' }, e.currentTarget));
+  $('#uAdd')?.addEventListener('click', () => addUserDialog(load));
 
   await load();
 }
@@ -129,6 +129,8 @@ export async function openUser(id, onChange) {
   const self = session.me?.id === u.id;
   const protectedRow = u.role === 'superadmin' && !self;
   const canManage = isSuper() && !protectedRow;
+  // Admin biasa hanya boleh menindak akun blaster, sesuai hak aksesnya.
+  const tgtOk = isSuper() ? !protectedRow : u.role === 'blaster';
   const totalSent = Number(s.sent) || 0;
   const rate = (n) => (totalSent ? `${Math.round((Number(n) / totalSent) * 100)}%` : '-');
   const accs = d.payout_accounts || (d.payout_account ? [d.payout_account] : []);
@@ -185,11 +187,11 @@ export async function openUser(id, onChange) {
         ${canManage && !self ? `<label class="inline">Peran <select data-role>${['blaster', 'admin', 'superadmin'].map((r) => `<option value="${r}"${r === u.role ? ' selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select></label>` : ''}
       </div>
       <div class="row-btns">
-        ${canManage && !self ? `<button type="button" class="${u.active ? 'danger' : 'ghost'}" data-bl>${icon('ban')} ${u.active ? 'Blacklist' : 'Buka blacklist'}</button>` : ''}
-        ${canManage && u.role === 'blaster' ? `<button type="button" class="ghost" data-revert>${icon('refresh')} Kembalikan nomor &amp; reward</button>` : ''}
-        ${canManage && u.role === 'blaster' ? `<button type="button" class="ghost" data-hold>${icon('lock')} ${d.balance.wd_hold ? 'Lepas tahanan WD' : 'Tahan penarikan'}</button>` : ''}
-        ${canManage ? `<button type="button" class="ghost" data-reset>${icon('key')} Reset sandi</button>` : ''}
-        ${canManage && u.role === 'blaster' ? `<button type="button" class="ghost" data-tgreset>${icon('send')} Reset Telegram</button>` : ''}
+        ${tgtOk && !self && can('users.block') ? `<button type="button" class="${u.active ? 'danger' : 'ghost'}" data-bl>${icon('ban')} ${u.active ? 'Blacklist' : 'Buka blacklist'}</button>` : ''}
+        ${tgtOk && u.role === 'blaster' && can('users.fraud') ? `<button type="button" class="ghost" data-revert>${icon('refresh')} Kembalikan nomor &amp; reward</button>` : ''}
+        ${tgtOk && u.role === 'blaster' && can('users.fraud') ? `<button type="button" class="ghost" data-hold>${icon('lock')} ${d.balance.wd_hold ? 'Lepas tahanan WD' : 'Tahan penarikan'}</button>` : ''}
+        ${tgtOk && can('users.reset_password') ? `<button type="button" class="ghost" data-reset>${icon('key')} Reset sandi</button>` : ''}
+        ${tgtOk && u.role === 'blaster' && can('users.reset_telegram') ? `<button type="button" class="ghost" data-tgreset>${icon('send')} Reset Telegram</button>` : ''}
         <button type="button" data-close>Tutup</button>
       </div>
     </div>`;
