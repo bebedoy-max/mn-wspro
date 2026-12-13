@@ -66,7 +66,7 @@ data class Me(
     val appRelease: AppRelease?,
 )
 
-data class AppEvent(val id: String, val title: String, val body: String)
+data class AppEvent(val id: String, val title: String, val body: String, val type: String = "", val code: String = "")
 data class EventsResult(val now: String, val events: List<AppEvent>)
 
 /** APK terbaru yang diunggah admin. */
@@ -200,7 +200,7 @@ class Api(private val prefs: Prefs) {
         val r = request("GET", q)
         val arr = r.optJSONArray("events")
         val list = (0 until (arr?.length() ?: 0)).map { i ->
-            arr!!.getJSONObject(i).let { AppEvent(it.optString("id"), it.optString("title"), it.optString("body")) }
+            arr!!.getJSONObject(i).let { AppEvent(it.optString("id"), it.optString("title"), it.optString("body"), it.optString("type"), it.optString("code")) }
         }
         return EventsResult(r.optString("now"), list)
     }

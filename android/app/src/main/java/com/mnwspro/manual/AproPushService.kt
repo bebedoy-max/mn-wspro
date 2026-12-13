@@ -30,7 +30,7 @@ class AproPushService : FirebaseMessagingService() {
             val prefs = Prefs(applicationContext)
             if (code > prefs.notifiedVersion) prefs.notifiedVersion = code
         }
-        Events.show(applicationContext, d["id"] ?: "p${System.currentTimeMillis()}", title, body)
+        Events.show(applicationContext, d["id"] ?: "p${System.currentTimeMillis()}", title, body, d["type"] ?: "", d["code"] ?: "")
     }
 }
 

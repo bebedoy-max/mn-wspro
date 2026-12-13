@@ -61,24 +61,37 @@ object Events {
             val res = try { Api(prefs).events(prefs.eventsSince, prefs.lang, Push.active(context)) } catch (e: ApiException) { return }
             prefs.eventsSince = res.now
             if (res.events.isEmpty()) return
-            for (e in res.events) show(context, e.id, e.title, e.body)
+            for (e in res.events) show(context, e.id, e.title, e.body, e.type, e.code)
         }
     }
 
     private const val SHOWN = "events_shown"
 
+    /** Tujuan saat notifikasi diketuk. */
+    fun tapIntent(context: Context, type: String?, code: String?): Intent =
+        if (type == "update") downloadIntent(context, code)
+        else Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra("type", type ?: "")
+
+    /** Unduh APK terbaru langsung dari server (dibuka di browser / pengunduh HP). */
+    fun downloadIntent(context: Context, code: String?): Intent {
+        val v = code?.toIntOrNull()?.let { "?v=$it" } ?: ""
+        return Intent(Intent.ACTION_VIEW, Uri.parse("${Prefs(context).serverUrl}/apk$v")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
     /** Tampilkan notifikasi bersuara; id yang sudah pernah tampil (push lalu polling) dilewati agar tidak dobel. */
     @Synchronized
-    fun show(context: Context, id: String, title: String, body: String) {
+    fun show(context: Context, id: String, title: String, body: String, type: String = "", code: String = "") {
         val sp = context.getSharedPreferences("mnw", Context.MODE_PRIVATE)
         val shown = (sp.getString(SHOWN, "") ?: "").split('\n').filter { it.isNotBlank() }
         if (id in shown) return
         sp.edit().putString(SHOWN, (shown.takeLast(150) + id).joinToString("\n")).apply()
         channel(context)
         val nm = context.getSystemService(NotificationManager::class.java)
+        // Ketuk: update APK -> langsung unduh APK; lainnya -> buka aplikasi (kampanye / data baru ke halaman blast, penarikan ke Klaim Dana).
         val open = PendingIntent.getActivity(
-            context, 7,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            context, id.hashCode(), tapIntent(context, type, code),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = NotificationCompat.Builder(context, CHANNEL)

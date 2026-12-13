@@ -103,7 +103,30 @@ class MainActivity : AppCompatActivity() {
         Updates.schedule(this)
         Events.schedule(this)
         Push.refresh(this)
-        if (savedInstanceState == null) web.loadUrl(appUrl) else web.restoreState(savedInstanceState)
+        val target = if (savedInstanceState == null) handleTap(intent) else null
+        if (savedInstanceState == null) web.loadUrl(appUrl + (target ?: "")) else web.restoreState(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleTap(intent)?.let { runJs("location.hash = ${org.json.JSONObject.quote(it)}") }
+    }
+
+    /**
+     * Notifikasi push diketuk. Saat aplikasi tertutup Android menampilkan push sendiri dan membuka aplikasi ini
+     * dengan data push sebagai extra: update APK -> langsung unduh APK; kampanye / data baru -> halaman blast; penarikan -> Klaim Dana.
+     * Mengembalikan hash halaman tujuan, atau null.
+     */
+    private fun handleTap(i: Intent?): String? {
+        val type = i?.getStringExtra("type") ?: return null
+        i.removeExtra("type")
+        return when (type) {
+            "update" -> { runCatching { startActivity(Events.downloadIntent(this, i.getStringExtra("code"))) }; "#/settings" }
+            "campaign", "data" -> "#/blast"
+            "withdraw" -> "#/claim"
+            else -> null
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
