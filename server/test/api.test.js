@@ -2040,6 +2040,10 @@ test('analisa rate centang 2: sidik pengiriman per pesan dan rekap per parameter
     const c = await (await fetch(`${base}/api/tasks/claim`, { method: 'POST', headers: hdr })).json();
     await call('POST', `/api/tasks/${c.task.id}/report`, { status: st }, r.token);
   }
+  // Daftar pantau centang (dibaca APK dari daftar chat WhatsApp): pesan centang 1, terbaru dulu.
+  await pool.query(`update targets set sent_at = now() - interval '1 minute' where claimed_by = $1`, [r.user.id]);
+  const wl = (await call('GET', '/api/tasks/watch', null, r.token)).body.items;
+  assert.deepEqual(wl.map((x) => x.status), ['sent']);
   const ctx = (await pool.query('select ctx from targets where claimed_by = $1 limit 1', [r.user.id])).rows[0].ctx;
   assert.equal(ctx.wa_pkg, 'com.whatsapp.w4b');
   assert.equal(ctx.wa_ver, '2.26.48.77');

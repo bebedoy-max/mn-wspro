@@ -184,6 +184,56 @@ class WaScreen(private val pkg: String) {
     }
 
     /**
+     * Daftar chat WhatsApp (layar utama): judul tiap baris (nomor / nama kontak) dan centang pesan terakhirnya
+     * (null bila pesan terakhir bukan dari kita / ikon tidak terbaca). Satu layar = banyak chat sekaligus,
+     * tanpa membuka chatnya satu per satu.
+     */
+    fun chatListRows(root: AccessibilityNodeInfo): List<Pair<String, Tick?>> {
+        var titles = byId(root, "conversations_row_contact_name")
+        if (titles.isEmpty()) {
+            val found = ArrayList<AccessibilityNodeInfo>()
+            walk(root) { n ->
+                val t = n.text?.toString()?.trim()
+                if (t != null && !n.isEditable && (PHONE_TITLE.matches(t) || t.startsWith(Contacts.PREFIX))) found.add(n)
+                true
+            }
+            titles = found
+        }
+        if (titles.isEmpty()) return emptyList()
+        val rects = titles.map { Rect().also(it::getBoundsInScreen) }
+        val r = Rect()
+        return titles.mapIndexedNotNull { i, title ->
+            val name = title.text?.toString()?.trim() ?: return@mapIndexedNotNull null
+            // Naik ke induk selama hanya berisi satu judul (baris chat ini, bukan seluruh daftar).
+            var row: AccessibilityNodeInfo = title
+            var p = title.parent
+            var depth = 0
+            while (p != null && depth < 6) {
+                p.getBoundsInScreen(r)
+                if (rects.count { r.contains(it) } > 1) break
+                row = p
+                p = p.parent
+                depth++
+            }
+            var tick: Tick? = null
+            walk(row) { n ->
+                // Hanya ikon (deskripsi pendek tanpa teks): teks pratinjau pesan bisa memuat kata "enviado", dsb.
+                val d = n.contentDescription?.toString()
+                if (n !== row && n.text.isNullOrEmpty() && d != null && d.length <= 40) tick = tickFromDescription(d)
+                tick == null
+            }
+            name to tick
+        }
+    }
+
+    /** Gulir daftar (chat) satu layar ke bawah. False bila tidak ada daftar yang bisa digulir. */
+    fun scrollList(root: AccessibilityNodeInfo): Boolean {
+        val list = findFirst(root) { it.isScrollable && it.className?.toString()?.contains("Recycler") == true }
+            ?: findFirst(root) { it.isScrollable } ?: return false
+        return list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+    }
+
+    /**
      * Pesan [message] sudah ada sebagai gelembung chat di layar (bukan di kolom ketik)? Dipakai sebelum
      * mengirim ulang, agar penerima tidak dapat pesan yang sama dua kali. Dicocokkan dengan awal pesan
      * (WhatsApp memotong pesan panjang dan menghapus tanda format *_~).
@@ -282,6 +332,9 @@ class WaScreen(private val pkg: String) {
     companion object {
         /** Waktu klik terakhir oleh aplikasi ini (klik lain di WhatsApp = disentuh blaster). */
         @Volatile var lastClickAt = 0L
+
+        /** Judul baris chat berupa nomor (mis. "+55 47 9101-4699"). */
+        private val PHONE_TITLE = Regex("^\\+?[0-9][0-9 ()\\-\u00A0]{7,22}$")
 
         private fun normText(s: String) = s.lowercase().replace(Regex("[*_~`]"), "").replace(Regex("\\s+"), " ").trim()
 

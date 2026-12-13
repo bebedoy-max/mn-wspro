@@ -578,7 +578,12 @@ class BlastAccessibilityService : AccessibilityService() {
      * bila sudah centang 2 / dibaca. Berhenti sebelum [end] agar jeda kirim tidak bertambah.
      */
     private suspend fun recheckOld(pkg: String, screen: WaScreen, end: Long, after: () -> Unit) {
-        val items = try { api.recheck(2) } catch (e: ApiException) { emptyList() }
+        // Daftar chat WhatsApp dulu: centang banyak pesan terbaca sekaligus tanpa membuka chat satu per satu.
+        if (end - SystemClock.elapsedRealtime() >= LIST_SCAN_MIN_LEFT_MS && SystemClock.elapsedRealtime() - lastListScan > LIST_SCAN_EVERY_MS) {
+            scanChatList(pkg, screen, end)
+        }
+        val items = if (end - SystemClock.elapsedRealtime() < RECHECK_MIN_LEFT_MS) emptyList()
+            else try { api.recheck(2) } catch (e: ApiException) { emptyList() }
         if (items.isEmpty()) {
             after()
             // Tidak ada yang perlu dicek: tunggu sisa jeda saja.
@@ -606,23 +611,90 @@ class BlastAccessibilityService : AccessibilityService() {
             }
             // Centang 2 / dibaca dilaporkan; centang 1 juga dilaporkan untuk pesan yang tadinya "tanpa centang"
             // (mis. masih ikon jam saat jeda kirim habis karena sinyal lambat).
-            val minRank = if (wasUnconfirmed) Tick.SENT.rank else Tick.DELIVERED.rank
-            val status = tick?.takeIf { it.rank >= minRank }?.apiStatus ?: continue
-            try {
-                val r = api.report(id, status)
-                cover.row(id, phone, status, r.rewarded)
-                Engine.update {
-                    it.copy(
-                        sent = it.sent + if (wasUnconfirmed) 1 else 0,
-                        failed = (it.failed - if (wasUnconfirmed) 1 else 0).coerceAtLeast(0),
-                        delivered = it.delivered + if (r.status in setOf("delivered", "read")) 1 else 0,
-                        reward = it.reward + r.rewarded,
-                    )
-                }
-                Engine.status("Cek ulang $phone: ${tickLabel(tick)}")
-            } catch (e: ApiException) { /* dicoba lagi pada cek berikutnya */ }
+            applyRecheck(id, phone, wasUnconfirmed, tick)
         }
         after()
+    }
+
+    /**
+     * Laporkan centang hasil cek ulang bila naik: centang 2 / dibaca; centang 1 juga untuk pesan yang tadinya
+     * "tanpa centang" (mis. masih ikon jam saat jeda kirim habis karena sinyal lambat). True bila dilaporkan.
+     */
+    private suspend fun applyRecheck(id: Long, phone: String, wasUnconfirmed: Boolean, tick: Tick?): Boolean {
+        val minRank = if (wasUnconfirmed) Tick.SENT.rank else Tick.DELIVERED.rank
+        val status = tick?.takeIf { it.rank >= minRank }?.apiStatus ?: return false
+        return try {
+            val r = api.report(id, status)
+            cover.row(id, phone, status, r.rewarded)
+            Engine.update {
+                it.copy(
+                    sent = it.sent + if (wasUnconfirmed) 1 else 0,
+                    failed = (it.failed - if (wasUnconfirmed) 1 else 0).coerceAtLeast(0),
+                    delivered = it.delivered + if (r.status in setOf("delivered", "read")) 1 else 0,
+                    reward = it.reward + r.rewarded,
+                )
+            }
+            Engine.status("Cek ulang $phone: ${tickLabel(tick)}")
+            true
+        } catch (e: ApiException) { false /* dicoba lagi pada cek berikutnya */ }
+    }
+
+    private var lastListScan = 0L
+    private var listDiagSent = false
+
+    /**
+     * Buka layar utama WhatsApp (daftar chat) dan baca centang pesan terakhir tiap chat yang tampil (sampai 3 layar).
+     * Pesan centang 1 di APRO yang di WhatsApp sudah centang 2 / dibaca langsung dilaporkan.
+     */
+    private suspend fun scanChatList(pkg: String, screen: WaScreen, end: Long) {
+        lastListScan = SystemClock.elapsedRealtime()
+        val items = try { api.watch(40) } catch (e: ApiException) { return }
+        if (items.isEmpty()) return
+        val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        cover.phase("list", n = "${items.size}")
+        Engine.status("Cek centang dari daftar chat WhatsApp (${items.size} pesan)")
+        try { startActivity(launch) } catch (e: Exception) { return }
+        val pending = items.toMutableList()
+        var seen = false
+        var page = 0
+        var updated = 0
+        while (page < 3 && pending.isNotEmpty() && end - SystemClock.elapsedRealtime() > 3_000) {
+            var rows: List<Pair<String, Tick?>> = emptyList()
+            var root: AccessibilityNodeInfo? = null
+            val until = minOf(end - 1_000, SystemClock.elapsedRealtime() + if (page == 0) 6_000 else 2_500)
+            delay(if (page == 0) 900 else 700)
+            while (SystemClock.elapsedRealtime() < until) {
+                root = waRoot(pkg)
+                rows = root?.let { screen.chatListRows(it) } ?: emptyList()
+                if (rows.isNotEmpty()) break
+                delay(500)
+            }
+            if (rows.isEmpty()) break
+            seen = true
+            for ((title, tick) in rows) {
+                if (tick == null) continue
+                val t = matchTitle(title, pending) ?: continue
+                pending.remove(t)
+                if (applyRecheck(t.first, t.second, t.third, tick)) updated++
+            }
+            page++
+            if (page >= 3 || pending.isEmpty() || root == null || !screen.scrollList(root)) break
+        }
+        if (updated > 0) Engine.status("Daftar chat: $updated pesan naik centang")
+        if (!seen && !listDiagSent) { listDiagSent = true; diag("chatlist", pkg) }
+    }
+
+    /** Cocokkan judul baris chat (nomor, atau nama kontak buatan APRO "APRO xxxxxx") dengan pesan yang dipantau. */
+    private fun matchTitle(title: String, list: List<Triple<Long, String, Boolean>>): Triple<Long, String, Boolean>? {
+        val digits = title.filter { it.isDigit() }
+        val hits = when {
+            title.startsWith(Contacts.PREFIX) && digits.length >= 6 -> list.filter { it.second.endsWith(digits.takeLast(6)) }
+            digits.length >= 8 -> list.filter { it.second == digits || it.second.endsWith(digits) || digits.endsWith(it.second) }
+            else -> emptyList()
+        }
+        // Beberapa pesan ke nomor sama: yang terbaru (urutan dari server) yang tampil sebagai pesan terakhir.
+        return hits.firstOrNull()?.takeIf { h -> hits.all { it.second == h.second } }
     }
 
     /** Buka chat [task] tanpa mengetik apa pun; centang pesan itu bila ternyata sudah pernah terkirim, atau null. */
@@ -1309,6 +1381,8 @@ class BlastAccessibilityService : AccessibilityService() {
         private const val REVERIFY_EVERY = 15
         private const val WATCH_CURRENT_MS = 10_000L
         private const val RECHECK_MIN_LEFT_MS = 8_000L
+        private const val LIST_SCAN_MIN_LEFT_MS = 9_000L
+        private const val LIST_SCAN_EVERY_MS = 40_000L
         private const val MAX_FAILED_STREAK = 3
         private const val BLOCKED_PREFIX = "BLOCKED:"
         private const val SELF_PREFIX = "SELF:"

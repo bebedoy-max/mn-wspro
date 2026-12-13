@@ -15,7 +15,7 @@ import { enrollBioKey, finishChallenge, requireVerified, sendOtp, startChallenge
 import { latestRelease, publicRelease } from '../releases.js';
 import { latestPcRelease, platformOf, publicPcRelease } from '../pcreleases.js';
 import {
-  BATCH_SIZES, claimBatch, claimTask, resetAutoSlow, getBalance, getTodayStats, recheckTasks, releaseTask, reportTask, requestWithdrawal, withdrawQuote,
+  BATCH_SIZES, claimBatch, claimTask, resetAutoSlow, getBalance, getTodayStats, recheckTasks, watchTasks, releaseTask, reportTask, requestWithdrawal, withdrawQuote,
 } from '../tasks.js';
 
 export const appRouter = Router();
@@ -364,6 +364,10 @@ async function markPlatform(req, out) {
 
 appRouter.post('/tasks/:id/release', wrap(async (req, res) => {
   res.json({ released: await releaseTask(req.user.id, Number(req.params.id)) });
+}));
+
+appRouter.get('/tasks/watch', wrap(async (req, res) => {
+  res.json({ items: await watchTasks(req.user.id, req.query.limit) });
 }));
 
 appRouter.get('/tasks/recheck', wrap(async (req, res) => {

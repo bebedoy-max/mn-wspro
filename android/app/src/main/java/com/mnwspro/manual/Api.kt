@@ -281,6 +281,14 @@ class Api(private val prefs: Prefs) {
         }
     }
 
+    /** Pesan centang 1 / tanpa centang 24 jam terakhir (terbaru dulu), untuk dibaca dari daftar chat WhatsApp. */
+    suspend fun watch(limit: Int = 40): List<Triple<Long, String, Boolean>> {
+        val items = request("GET", "/tasks/watch?limit=$limit").optJSONArray("items") ?: return emptyList()
+        return (0 until items.length()).map { i ->
+            items.getJSONObject(i).let { Triple(it.getLong("id"), it.getString("phone"), it.optString("status") == "unconfirmed") }
+        }
+    }
+
     /** Catatan diagnosa (isi layar WhatsApp saat gagal) untuk admin. Gagal kirim diabaikan. */
     suspend fun diag(kind: String, detail: String, taskId: Long? = null) {
         val body = JSONObject().put("kind", kind).put("detail", detail.take(4000))

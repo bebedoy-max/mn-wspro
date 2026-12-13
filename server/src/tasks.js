@@ -338,6 +338,21 @@ export async function recheckTasks(userId, limit = 2) {
   return rows;
 }
 
+/**
+ * Pesan yang centangnya masih bisa naik (centang 1 / tanpa centang, 24 jam terakhir), terbaru dulu.
+ * Dibaca APK dari daftar chat WhatsApp sekaligus (tanpa membuka chat), jadi tidak menandai rechecked_at.
+ */
+export async function watchTasks(userId, limit = 40) {
+  const { rows } = await pool.query(
+    `select id, phone, status from targets
+     where claimed_by = $1 and status in ('sent', 'unconfirmed')
+       and coalesce(sent_at, claimed_at) between now() - interval '24 hours' and now() - interval '20 seconds'
+     order by coalesce(sent_at, claimed_at) desc limit $2`,
+    [userId, Math.min(100, Math.max(1, Number(limit) || 40))],
+  );
+  return rows;
+}
+
 /** Pesan WhatsApp tentang akun WhatsApp worker sendiri (bukan nomor tujuan). */
 export const SELF_WA_ISSUE = /nomor telepon anda|your phone number|aplikasi whatsapp business|with whatsapp business|whatsapp business app/i;
 export const WA_ISSUE_HOLD_MIN = 5;
