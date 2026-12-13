@@ -396,7 +396,6 @@
 "Failed to fetch": "सर्वर से कनेक्ट नहीं हो सका। इंटरनेट जाँचें।",
 "Menyiapkan...": "तैयार हो रहा है...",
 "Simpan Kontak": "संपर्क सहेजें",
-"Nomor tujuan disimpan ke kontak HP sebelum kirim, dihapus otomatis setelah 24 jam": "भेजने से पहले लक्ष्य नंबर फ़ोन संपर्क में सहेजा जाता है, 24 घंटे बाद अपने आप हटता है",
 "Izin kontak belum diberikan: matikan lalu nyalakan lagi toggle ini untuk memberi izin.": "संपर्क अनुमति नहीं दी गई: अनुमति देने के लिए इस टॉगल को बंद करके फिर चालू करें।",
 "Update aplikasi APRO BC ke versi terbaru untuk memakai Simpan Kontak": "संपर्क सहेजें उपयोग करने के लिए APRO BC ऐप को नवीनतम संस्करण में अपडेट करें",
 "Izin kontak ditolak. Simpan Kontak tidak bisa dipakai.": "संपर्क अनुमति अस्वीकृत। संपर्क सहेजें उपयोग नहीं हो सकता।",
@@ -408,7 +407,8 @@
 "Beri izin": "अनुमति दें",
 "✓ Izin kontak aktif": "✓ संपर्क अनुमति चालू",
 "Izin kontak aktif": "संपर्क अनुमति चालू",
-"Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "संपर्क अनुमति अस्वीकृत। ऐप जानकारी → अनुमतियाँ में संपर्क चालू करें।"
+"Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "संपर्क अनुमति अस्वीकृत। ऐप जानकारी → अनुमतियाँ में संपर्क चालू करें।",
+"Simpan kontak sebelum blast": "ब्लास्ट से पहले संपर्क सहेजें"
 },
 "p": [
 [

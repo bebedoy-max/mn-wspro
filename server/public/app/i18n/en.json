@@ -396,7 +396,6 @@
 "Failed to fetch": "Can't reach the server. Check your internet.",
 "Menyiapkan...": "Preparing...",
 "Simpan Kontak": "Save Contact",
-"Nomor tujuan disimpan ke kontak HP sebelum kirim, dihapus otomatis setelah 24 jam": "Target number is saved to phone contacts before sending, auto-deleted after 24 hours",
 "Izin kontak belum diberikan: matikan lalu nyalakan lagi toggle ini untuk memberi izin.": "Contacts permission not granted: turn this toggle off and on again to grant it.",
 "Update aplikasi APRO BC ke versi terbaru untuk memakai Simpan Kontak": "Update the APRO BC app to the latest version to use Save Contact",
 "Izin kontak ditolak. Simpan Kontak tidak bisa dipakai.": "Contacts permission denied. Save Contact can't be used.",
@@ -408,7 +407,8 @@
 "Beri izin": "Allow",
 "✓ Izin kontak aktif": "✓ Contacts permission on",
 "Izin kontak aktif": "Contacts permission on",
-"Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "Contacts permission denied. Turn on Contacts in App info → Permissions."
+"Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "Contacts permission denied. Turn on Contacts in App info → Permissions.",
+"Simpan kontak sebelum blast": "Save contact before blasting"
 },
 "p": [
 [

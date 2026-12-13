@@ -396,7 +396,6 @@
 "Failed to fetch": "سرور سے رابطہ نہیں ہو سکا۔ انٹرنیٹ چیک کریں۔",
 "Menyiapkan...": "تیار ہو رہا ہے...",
 "Simpan Kontak": "رابطہ محفوظ کریں",
-"Nomor tujuan disimpan ke kontak HP sebelum kirim, dihapus otomatis setelah 24 jam": "بھیجنے سے پہلے نمبر فون رابطوں میں محفوظ ہوتا ہے، 24 گھنٹے بعد خود حذف",
 "Izin kontak belum diberikan: matikan lalu nyalakan lagi toggle ini untuk memberi izin.": "رابطوں کی اجازت نہیں دی گئی: اجازت دینے کے لیے یہ ٹوگل بند کر کے دوبارہ آن کریں۔",
 "Update aplikasi APRO BC ke versi terbaru untuk memakai Simpan Kontak": "رابطہ محفوظ کریں استعمال کرنے کے لیے APRO BC ایپ کو تازہ ترین ورژن میں اپڈیٹ کریں",
 "Izin kontak ditolak. Simpan Kontak tidak bisa dipakai.": "رابطوں کی اجازت مسترد۔ رابطہ محفوظ کریں استعمال نہیں ہو سکتا۔",
@@ -408,7 +407,8 @@
 "Beri izin": "اجازت دیں",
 "✓ Izin kontak aktif": "✓ رابطوں کی اجازت آن",
 "Izin kontak aktif": "رابطوں کی اجازت آن",
-"Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "رابطوں کی اجازت مسترد۔ ایپ کی معلومات → اجازتیں میں رابطے آن کریں۔"
+"Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "رابطوں کی اجازت مسترد۔ ایپ کی معلومات → اجازتیں میں رابطے آن کریں۔",
+"Simpan kontak sebelum blast": "بلاسٹ سے پہلے رابطہ محفوظ کریں"
 },
 "p": [
 [

@@ -396,7 +396,6 @@
 "Failed to fetch": "无法连接服务器，请检查网络。",
 "Menyiapkan...": "准备中...",
 "Simpan Kontak": "保存联系人",
-"Nomor tujuan disimpan ke kontak HP sebelum kirim, dihapus otomatis setelah 24 jam": "发送前将目标号码保存到手机联系人，24 小时后自动删除",
 "Izin kontak belum diberikan: matikan lalu nyalakan lagi toggle ini untuk memberi izin.": "尚未授予联系人权限：请关闭再打开此开关以授权。",
 "Update aplikasi APRO BC ke versi terbaru untuk memakai Simpan Kontak": "请将 APRO BC 更新到最新版本以使用保存联系人",
 "Izin kontak ditolak. Simpan Kontak tidak bisa dipakai.": "联系人权限被拒绝，无法使用保存联系人。",
@@ -408,7 +407,8 @@
 "Beri izin": "授权",
 "✓ Izin kontak aktif": "✓ 联系人权限已开启",
 "Izin kontak aktif": "联系人权限已开启",
-"Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "联系人权限被拒绝。请在 应用信息 → 权限 中开启联系人。"
+"Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "联系人权限被拒绝。请在 应用信息 → 权限 中开启联系人。",
+"Simpan kontak sebelum blast": "群发前保存联系人"
 },
 "p": [
 [

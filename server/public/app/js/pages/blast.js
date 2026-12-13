@@ -110,7 +110,7 @@ export default async function blast(el) {
                 <input type="checkbox" class="switch" data-act="rest" ${u.rest_enabled !== false ? 'checked' : ''} ${st.running ? 'disabled' : ''}></label>
             </div>` : ''}
           ${me.settings.save_contact_available ? `<div class="panel-body typing-pick">
-              <label class="switch-row"><div><b>Simpan Kontak</b><span>Nomor tujuan disimpan ke kontak HP sebelum kirim, dihapus otomatis setelah 24 jam</span></div>
+              <label class="switch-row"><div><b>Simpan Kontak</b><span>Simpan kontak sebelum blast</span></div>
                 <input type="checkbox" class="switch" data-act="savecontact" ${u.save_contact ? 'checked' : ''} ${st.running ? 'disabled' : ''}></label>
               ${!u.save_contact ? '' : st.contacts === undefined
                 ? '<p class="hint contact-warn">Perlu aplikasi APRO BC versi 1.11.0 atau lebih baru. Update aplikasi dulu agar kontak bisa disimpan.</p>'
