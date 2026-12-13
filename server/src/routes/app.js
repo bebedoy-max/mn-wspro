@@ -353,7 +353,8 @@ async function markPlatform(req, out) {
       mode: p === 'pc' ? 'normal' : u[0]?.send_mode, batch: u[0]?.send_mode === 'batch' && p === 'hp' ? u[0]?.batch_size : undefined,
       speed: u[0]?.send_speed, typing: u[0]?.typing_effect, auto: Number(u[0]?.auto_level) || undefined,
       // Kontak disimpan dulu sebelum chat dibuka (hanya APK HP, dan hanya bila diizinkan admin).
-      contact: p === 'hp' ? !!((await getSettings()).save_contact_enabled && u[0]?.save_contact) : undefined,
+      // APK lama / izin kontak belum diberi (header X-Contacts bukan "1") = kontak tidak disimpan.
+      contact: p === 'hp' ? !!((await getSettings()).save_contact_enabled && u[0]?.save_contact && req.get('x-contacts') === '1') : undefined,
     }).filter(([, v]) => v !== undefined && v !== null && v !== ''));
     await pool.query(`update targets set platform = $2, ctx = $3::jsonb || jsonb_strip_nulls(jsonb_build_object('img', with_image)) where id = any($1)`, [ids, p, ctx]);
   }

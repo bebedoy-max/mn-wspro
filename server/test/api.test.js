@@ -2034,7 +2034,7 @@ test('analisa rate centang 2: sidik pengiriman per pesan dan rekap per parameter
   const ms = (await call('GET', '/api/me', null, r.token)).body.settings;
   assert.equal(ms.save_contact_available, true);
   assert.equal(ms.save_contact, true);
-  const hdr = { authorization: `Bearer ${r.token}`, 'x-wa': 'com.whatsapp.w4b|2.26.48.77|3987d043d10aefaf5a8710b3671418fe57e0e19b653c9df82558feb5ffce5d44', 'x-dev': 'HONOR DNP-NX9|37', 'x-app-build': '144' };
+  const hdr = { authorization: `Bearer ${r.token}`, 'x-wa': 'com.whatsapp.w4b|2.26.48.77|3987d043d10aefaf5a8710b3671418fe57e0e19b653c9df82558feb5ffce5d44', 'x-dev': 'HONOR DNP-NX9|37', 'x-app-build': '144', 'x-contacts': '1' };
   for (const st of ['delivered', 'sent']) {
     await pool.query('update users set last_claim_at = null where id = $1', [r.user.id]);
     const c = await (await fetch(`${base}/api/tasks/claim`, { method: 'POST', headers: hdr })).json();

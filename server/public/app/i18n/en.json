@@ -402,7 +402,13 @@
 "Izin kontak ditolak. Simpan Kontak tidak bisa dipakai.": "Contacts permission denied. Save Contact can't be used.",
 "Simpan Kontak aktif": "Save Contact on",
 "Simpan Kontak mati": "Save Contact off",
-"Fitur simpan kontak sedang dinonaktifkan admin": "Save contact is currently disabled by admin"
+"Fitur simpan kontak sedang dinonaktifkan admin": "Save contact is currently disabled by admin",
+"Perlu aplikasi APRO BC versi 1.11.0 atau lebih baru. Update aplikasi dulu agar kontak bisa disimpan.": "Requires APRO BC app 1.11.0 or newer. Update the app so contacts can be saved.",
+"Izin kontak belum diberikan, kontak belum bisa disimpan.": "Contacts permission not granted, contacts can't be saved yet.",
+"Beri izin": "Allow",
+"✓ Izin kontak aktif": "✓ Contacts permission on",
+"Izin kontak aktif": "Contacts permission on",
+"Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "Contacts permission denied. Turn on Contacts in App info → Permissions."
 },
 "p": [
 [

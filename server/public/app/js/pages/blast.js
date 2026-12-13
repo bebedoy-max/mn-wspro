@@ -25,6 +25,16 @@ export default async function blast(el) {
   el.innerHTML = `<div class="page-title"><h1>WhatsApp</h1><p>Akun WhatsApp di HP ini dipakai untuk mengirim pesan kampanye.</p></div>
     <div id="bBody"></div>`;
 
+  // Minta izin kontak (Simpan kontak). Ditolak permanen -> buka Info aplikasi agar izin dinyalakan manual.
+  async function askContacts() {
+    const ok = await bridge.requestContacts();
+    if (ok === null) { toast('Update aplikasi APRO BC ke versi terbaru untuk memakai Simpan Kontak', 'bad'); return false; }
+    if (ok) { toast('Izin kontak aktif'); return true; }
+    toast('Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.', 'bad');
+    setTimeout(() => bridge.openAppInfo(), 1200);
+    return false;
+  }
+
   let lastSig = '';
   let lastLog = null;
   let waCountry = null;
@@ -102,7 +112,11 @@ export default async function blast(el) {
           ${me.settings.save_contact_available ? `<div class="panel-body typing-pick">
               <label class="switch-row"><div><b>Simpan Kontak</b><span>Nomor tujuan disimpan ke kontak HP sebelum kirim, dihapus otomatis setelah 24 jam</span></div>
                 <input type="checkbox" class="switch" data-act="savecontact" ${u.save_contact ? 'checked' : ''} ${st.running ? 'disabled' : ''}></label>
-              ${u.save_contact && st.contacts === false ? '<p class="hint" style="margin:6px 0 0;color:var(--warn,#f2b33d)">Izin kontak belum diberikan: matikan lalu nyalakan lagi toggle ini untuk memberi izin.</p>' : ''}
+              ${!u.save_contact ? '' : st.contacts === undefined
+                ? '<p class="hint contact-warn">Perlu aplikasi APRO BC versi 1.11.0 atau lebih baru. Update aplikasi dulu agar kontak bisa disimpan.</p>'
+                : st.contacts === false
+                  ? '<div class="contact-warn"><span>Izin kontak belum diberikan, kontak belum bisa disimpan.</span><button type="button" class="btn-sm" data-act="contactperm">Beri izin</button></div>'
+                  : '<p class="hint contact-ok">✓ Izin kontak aktif</p>'}
             </div>` : ''}
           ${(() => {
             const ok = u.send_speed === 'aman_banget' && u.send_image === false;
@@ -183,17 +197,14 @@ export default async function blast(el) {
     if (e.target.dataset?.act === 'savecontact') {
       const box = e.target;
       const on = box.checked;
-      (async () => {
-        if (on && bridge.contactsGranted() !== true) {
-          const ok = await bridge.requestContacts();
-          if (ok === null) { box.checked = false; toast('Update aplikasi APRO BC ke versi terbaru untuk memakai Simpan Kontak', 'bad'); return; }
-          if (!ok) { box.checked = false; toast('Izin kontak ditolak. Simpan Kontak tidak bisa dipakai.', 'bad'); return; }
-        }
-        const r = await api('PUT', '/me/wa', { save_contact: on });
-        Object.assign(store.me.user, r);
-        toast(r.save_contact ? 'Simpan Kontak aktif' : 'Simpan Kontak mati');
-        lastSig = ''; render(); refreshMe().catch(() => {});
-      })().catch((ex) => { box.checked = !on; toast(ex.message, 'bad'); });
+      api('PUT', '/me/wa', { save_contact: on })
+        .then(async (r) => {
+          Object.assign(store.me.user, r);
+          toast(r.save_contact ? 'Simpan Kontak aktif' : 'Simpan Kontak mati');
+          if (r.save_contact && bridge.contactsGranted() === false) await askContacts();
+          lastSig = ''; render(); refreshMe().catch(() => {});
+        })
+        .catch((ex) => { box.checked = !on; toast(ex.message, 'bad'); });
       return;
     }
     if (e.target.dataset?.act === 'typing') {
@@ -212,9 +223,10 @@ export default async function blast(el) {
   });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act],[data-pkg],[data-img],[data-mode]');
-    if (b?.dataset.act === 'autooff' || b?.dataset.act === 'typing' || b?.dataset.act === 'rest') return;
+    if (['autooff', 'typing', 'rest', 'savecontact'].includes(b?.dataset.act)) return;
     if (!b) return;
     e.preventDefault();
+    if (b.dataset.act === 'contactperm') { askContacts().then(() => { lastSig = ''; render(); }); return; }
     if (b.dataset.mode) {
       api('PUT', '/me/wa', { send_mode: b.dataset.mode })
         .then((r) => { Object.assign(store.me.user, r); toast(r.send_mode === 'batch' ? 'Mode Batch aktif' : 'Mode Normal aktif'); lastSig = ''; render(); refreshMe().catch(() => {}); })

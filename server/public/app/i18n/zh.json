@@ -402,7 +402,13 @@
 "Izin kontak ditolak. Simpan Kontak tidak bisa dipakai.": "联系人权限被拒绝，无法使用保存联系人。",
 "Simpan Kontak aktif": "保存联系人已开启",
 "Simpan Kontak mati": "保存联系人已关闭",
-"Fitur simpan kontak sedang dinonaktifkan admin": "保存联系人功能已被管理员停用"
+"Fitur simpan kontak sedang dinonaktifkan admin": "保存联系人功能已被管理员停用",
+"Perlu aplikasi APRO BC versi 1.11.0 atau lebih baru. Update aplikasi dulu agar kontak bisa disimpan.": "需要 APRO BC 1.11.0 或更高版本。请先更新应用以保存联系人。",
+"Izin kontak belum diberikan, kontak belum bisa disimpan.": "尚未授予联系人权限，暂时无法保存联系人。",
+"Beri izin": "授权",
+"✓ Izin kontak aktif": "✓ 联系人权限已开启",
+"Izin kontak aktif": "联系人权限已开启",
+"Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "联系人权限被拒绝。请在 应用信息 → 权限 中开启联系人。"
 },
 "p": [
 [

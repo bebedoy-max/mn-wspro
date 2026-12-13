@@ -24,7 +24,8 @@ object Device {
             cacheKey = key
             cacheAt = now
         }
-        return cache
+        // Izin kontak (Simpan kontak) dibaca setiap kali agar server tahu kontak benar-benar bisa disimpan.
+        return cache + ("X-Contacts" to if (Contacts.granted(prefs.appContext)) "1" else "0")
     }
 
     private fun build(ctx: Context, waPkg: String): Map<String, String> {

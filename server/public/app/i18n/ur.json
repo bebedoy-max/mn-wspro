@@ -402,7 +402,13 @@
 "Izin kontak ditolak. Simpan Kontak tidak bisa dipakai.": "رابطوں کی اجازت مسترد۔ رابطہ محفوظ کریں استعمال نہیں ہو سکتا۔",
 "Simpan Kontak aktif": "رابطہ محفوظ کریں آن",
 "Simpan Kontak mati": "رابطہ محفوظ کریں بند",
-"Fitur simpan kontak sedang dinonaktifkan admin": "رابطہ محفوظ کرنے کی سہولت ایڈمن نے بند کی ہے"
+"Fitur simpan kontak sedang dinonaktifkan admin": "رابطہ محفوظ کرنے کی سہولت ایڈمن نے بند کی ہے",
+"Perlu aplikasi APRO BC versi 1.11.0 atau lebih baru. Update aplikasi dulu agar kontak bisa disimpan.": "APRO BC ورژن 1.11.0 یا نیا درکار ہے۔ رابطے محفوظ کرنے کے لیے پہلے ایپ اپڈیٹ کریں۔",
+"Izin kontak belum diberikan, kontak belum bisa disimpan.": "رابطوں کی اجازت نہیں دی گئی، ابھی رابطے محفوظ نہیں ہو سکتے۔",
+"Beri izin": "اجازت دیں",
+"✓ Izin kontak aktif": "✓ رابطوں کی اجازت آن",
+"Izin kontak aktif": "رابطوں کی اجازت آن",
+"Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "رابطوں کی اجازت مسترد۔ ایپ کی معلومات → اجازتیں میں رابطے آن کریں۔"
 },
 "p": [
 [
