@@ -5,6 +5,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Push instan (Firebase Cloud Messaging): aktif bila app/google-services.json (Firebase Console, paket
+// com.mnwspro.manual) ada. Tanpa file itu APK tetap jalan dan notifikasi memakai cek berkala.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 val serverUrl = (project.findProperty("SERVER_URL") as String?)?.trimEnd('/') ?: "https://apro.fly"
 
 // Nomor build naik otomatis di GitHub Actions (100 + nomor run) agar setiap APK baru selalu
@@ -31,7 +35,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "1.11.3"
+        versionName = "1.12.0"
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"$serverUrl\"")
     }
 
@@ -128,4 +132,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation(platform("com.google.firebase:firebase-bom:33.1.2"))
+    implementation("com.google.firebase:firebase-messaging")
 }

@@ -102,6 +102,7 @@ class MainActivity : AppCompatActivity() {
         askNotificationPermission()
         Updates.schedule(this)
         Events.schedule(this)
+        Push.refresh(this)
         if (savedInstanceState == null) web.loadUrl(appUrl) else web.restoreState(savedInstanceState)
     }
 

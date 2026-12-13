@@ -7,8 +7,53 @@ const wibNow = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 
 
 export default async function notifications(el) {
   let settings = null;
-  el.innerHTML = pageHead('Notifikasi', 'Notifikasi bersuara "Aprooo" ke HP blaster. Sampai ±30 detik saat aplikasi terbuka, maks ±15 menit saat tertutup (APK 1.10.0+).')
-    + `<div class="grid-2 notif-grid"><div id="nSend"></div><div id="nAuto"></div></div><div id="nSched"></div><div id="nHist"></div>`;
+  el.innerHTML = pageHead('Notifikasi', 'Notifikasi bersuara "Aprooo" ke HP blaster. Dengan push instan (Firebase) langsung sampai dalam hitungan detik walau aplikasi tertutup (APK 1.12.0+); tanpa itu ±30 detik saat aplikasi terbuka, maks ±15 menit saat tertutup.')
+    + `<div id="nFcm"></div><div class="grid-2 notif-grid"><div id="nSend"></div><div id="nAuto"></div></div><div id="nSched"></div><div id="nHist"></div>`;
+
+  // ---------- Push instan (Firebase Cloud Messaging) ----------
+  async function loadFcm() {
+    const c = await api('GET', '/admin/push-config').catch(() => null);
+    if (!c) { $('#nFcm').innerHTML = ''; return; }
+    $('#nFcm').innerHTML = panel({
+      title: 'Push instan (Firebase)',
+      desc: 'Notifikasi langsung muncul di HP blaster dalam hitungan detik, walau aplikasi APRO BC tertutup (seperti WSPro).',
+      actions: c.configured ? badge('success', 'Aktif') : badge('failed', 'Belum diatur'),
+      body: `<div class="kv"><span>Project Firebase</span><b>${esc(c.project_id || '–')}</b></div>
+        <div class="kv"><span>HP terdaftar</span><b>${c.tokens} HP · ${c.users} blaster</b></div>
+        ${c.source === 'env' ? '<p class="hint">Kunci dari variabel server FCM_SERVICE_ACCOUNT.</p>' : `
+        <form id="fcmForm" class="form-col" style="margin-top:10px">
+          <label>Kunci service account Firebase (JSON)<textarea name="sa" rows="3" placeholder='${c.configured ? 'Tersimpan. Tempel kunci baru untuk mengganti.' : 'Tempel isi file JSON service account dari Firebase Console'}'></textarea></label>
+          <label class="file-pick">${icon('file')} Atau pilih file .json<input type="file" accept=".json,application/json" hidden></label>
+          <p class="error" data-err></p>
+          <div class="row-btns"><button type="submit">${icon('check')} Simpan kunci</button>
+            ${c.configured ? '<button type="button" class="ghost" data-clear>Hapus kunci</button>' : ''}</div>
+        </form>`}
+        ${c.configured ? `<form id="fcmTest" class="form-2" style="margin-top:12px;align-items:end">
+          <label>Kirim uji ke (kosongkan = semua blaster)<input name="username" placeholder="username blaster" autocomplete="off"></label>
+          <button type="submit" class="ghost">${icon('send')} Kirim uji</button></form>` : ''}` });
+    const f = $('#fcmForm');
+    if (f) {
+      $('input[type=file]', f).addEventListener('change', async (e) => { const file = e.target.files?.[0]; if (file) f.sa.value = await file.text(); });
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!f.sa.value.trim()) { $('[data-err]', f).textContent = 'Tempel kunci service account dulu'; return; }
+        try { await api('PUT', '/admin/push-config', { service_account: f.sa.value }); toast('Kunci Firebase tersimpan'); loadFcm(); }
+        catch (ex) { $('[data-err]', f).textContent = ex.message; }
+      });
+      $('[data-clear]', f)?.addEventListener('click', async () => {
+        if (!(await confirmBox('Hapus kunci Firebase?', 'Notifikasi kembali memakai cek berkala (tidak instan).'))) return;
+        await api('PUT', '/admin/push-config', { service_account: '' }); toast('Kunci Firebase dihapus'); loadFcm();
+      });
+    }
+    $('#fcmTest')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api('POST', '/admin/push-test', { username: e.target.username.value.trim() });
+        toast(r.sent ? `Terkirim ke ${r.sent} HP${r.failed ? ` · ${r.failed} gagal` : ''}` : 'Belum ada HP terdaftar (pasang APK 1.12.0+ lalu login)', r.sent ? 'ok' : 'bad');
+      } catch (ex) { toast(ex.message, 'bad'); }
+    });
+  }
+  loadFcm();
 
   // ---------- Kirim manual ----------
   $('#nSend').innerHTML = panel({

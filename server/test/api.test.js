@@ -2169,3 +2169,31 @@ test('rekap admin per jam + dana dari owner & selisih', { skip }, async () => {
   r = (await call('GET', `/api/admin/withdrawals-recap?from=2026-03-02&to=2026-03-02&admin=${adm}`, null, T)).body;
   assert.equal(r.admins[0].funds_in, 0);
 });
+
+test('push instan FCM: token HP, kunci service account, polling tidak dobel', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const r = (await call('POST', '/api/auth/register', { username: 'pushfcm1', password: 'rahasia1' })).body;
+  assert.equal((await call('POST', '/api/push/token', { token: 'x' }, r.token)).status, 400);
+  assert.equal((await call('POST', '/api/push/token', { token: 'tok-'.padEnd(40, 'a'), lang: 'id' }, r.token)).status, 200);
+  let c = (await call('GET', '/api/admin/push-config', null, T)).body;
+  assert.equal(c.configured, false);
+  assert.ok(c.tokens >= 1);
+  assert.equal((await call('PUT', '/api/admin/push-config', { service_account: '{"a":1}' }, T)).status, 400);
+  const { generateKeyPairSync } = await import('node:crypto');
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
+  const sa = { project_id: 'apro-test', client_email: 'push@apro-test.iam.gserviceaccount.com', private_key: privateKey };
+  assert.equal((await call('PUT', '/api/admin/push-config', { service_account: JSON.stringify(sa) }, T)).status, 200);
+  c = (await call('GET', '/api/admin/push-config', null, T)).body;
+  assert.equal(c.configured, true);
+  assert.equal(c.project_id, 'apro-test');
+  await call('PUT', '/api/admin/push-config', { service_account: '' }, T);
+  assert.equal((await call('GET', '/api/admin/push-config', null, T)).body.configured, false);
+  // Polling dengan push=1 tidak menampilkan notifikasi yang sudah dikirim lewat push.
+  const since = new Date(Date.now() - 120_000).toISOString();
+  await pool.query(`insert into push_notifications (title, body, send_at, source, pushed_at) values ('A', 'a', now() - interval '60 seconds', 'manual', now())`);
+  await pool.query(`insert into push_notifications (title, body, send_at, source) values ('B', 'b', now() - interval '60 seconds', 'manual')`);
+  const ev = async (q) => (await call('GET', `/api/events?lang=id&since=${encodeURIComponent(since)}${q}`, null, r.token)).body.events.map((e) => e.title);
+  assert.ok((await ev('')).includes('A'));
+  assert.deepEqual((await ev('&push=1')).filter((t) => t === 'A' || t === 'B'), ['B']);
+  assert.equal((await call('DELETE', '/api/push/token', { token: 'tok-'.padEnd(40, 'a') }, r.token)).status, 200);
+});

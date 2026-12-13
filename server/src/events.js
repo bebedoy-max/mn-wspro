@@ -45,37 +45,46 @@ const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
  * Kejadian setelah waktu `since` (ISO, dari panggilan sebelumnya). Tanpa `since`: hanya mengembalikan
  * waktu server sekarang sebagai titik awal (tidak ada notifikasi lama yang menumpuk).
  */
-export async function eventsFor(userId, since, lang) {
-  const L = T[LANGS.includes(lang) ? lang : 'en'];
-  const { rows: [{ now }] } = await pool.query('select now() as now');
+export async function eventsFor(userId, since, lang, pushOn = false) {
+  // Dengan push: 30 detik terakhir ditunda agar pengirim push (tiap 5 dtk) menandainya dulu (tidak tampil dobel).
+  const { rows: [{ now }] } = await pool.query(`select now() - make_interval(secs => $1) as now`, [pushOn ? 30 : 0]);
   const t = since ? new Date(since) : null;
   if (!t || Number.isNaN(t.getTime())) return { now, events: [] };
   const events = [];
   const s = await getSettings();
   const { rows: wds } = !s.notif_wd ? { rows: [] } : await pool.query(
     `select id, status, amount, fee, method, note, usdt_network, usdt_amount from withdrawals
-     where user_id = $1 and status in ('approved', 'rejected') and processed_at > $2 and processed_at <= $3
+     where user_id = $1 and status in ('approved', 'rejected') and processed_at > $2 and processed_at <= $3 ${pushOn ? 'and pushed_at is null' : ''}
      order by processed_at limit 5`, [userId, t, now],
   );
-  for (const w of wds) {
-    if (w.status === 'approved') {
-      const amount = w.usdt_network ? usdt(w.usdt_amount) : rp(Number(w.amount) - Number(w.fee || 0));
-      events.push({ id: `wd${w.id}`, type: 'withdraw', title: L.paid_t, body: fill(L.paid_b, { amount, method: w.method }) });
-    } else {
-      events.push({ id: `wd${w.id}`, type: 'withdraw', title: L.rejected_t, body: fill(L.rejected_b, { amount: rp(w.amount), note: w.note ? ` (${w.note})` : '' }) });
-    }
-  }
+  for (const w of wds) events.push(wdEvent(w, lang));
   // Notifikasi dari admin (manual / terjadwal) dan pemicu otomatis (kampanye baru, data baru, jadwal harian).
   const { rows: push } = await pool.query(
     `select id, title, body, source from push_notifications
-     where send_at > $2 and send_at <= $3 and (user_id is null or user_id = $1)
+     where send_at > $2 and send_at <= $3 and (user_id is null or user_id = $1) ${pushOn ? 'and pushed_at is null' : ''}
      order by send_at limit 5`, [userId, t, now],
   );
-  for (const n of push) {
-    const def = n.source === 'campaign' ? [L.campaign_t, L.campaign_b] : n.source === 'data' ? [L.data_t, L.data_b] : ['APRO BC', ''];
-    events.push({ id: `n${n.id}`, type: n.source, title: n.title || def[0], body: n.body || def[1] });
-  }
+  for (const n of push) events.push(pushEvent(n, lang));
   return { now, events };
+}
+
+const langOf = (lang) => T[LANGS.includes(lang) ? lang : 'en'];
+
+/** Teks notifikasi penarikan diproses (dipakai polling /events dan push FCM; id sama = tidak dobel di HP). */
+export function wdEvent(w, lang) {
+  const L = langOf(lang);
+  if (w.status === 'approved') {
+    const amount = w.usdt_network ? usdt(w.usdt_amount) : rp(Number(w.amount) - Number(w.fee || 0));
+    return { id: `wd${w.id}`, type: 'withdraw', title: L.paid_t, body: fill(L.paid_b, { amount, method: w.method }) };
+  }
+  return { id: `wd${w.id}`, type: 'withdraw', title: L.rejected_t, body: fill(L.rejected_b, { amount: rp(w.amount), note: w.note ? ` (${w.note})` : '' }) };
+}
+
+/** Teks notifikasi dari admin / pemicu otomatis. */
+export function pushEvent(n, lang) {
+  const L = langOf(lang);
+  const def = n.source === 'campaign' ? [L.campaign_t, L.campaign_b] : n.source === 'data' ? [L.data_t, L.data_b] : ['APRO BC', ''];
+  return { id: `n${n.id}`, type: n.source, title: n.title || def[0], body: n.body || def[1] };
 }
 
 /** Notifikasi ke semua blaster (atau satu blaster), langsung atau terjadwal. */

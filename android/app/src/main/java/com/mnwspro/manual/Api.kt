@@ -191,9 +191,10 @@ class Api(private val prefs: Prefs) {
 
     /** Versi APK terbaru (tanpa login) untuk pemeriksa latar belakang. */
     /** Kejadian baru untuk notifikasi (penarikan diproses, kampanye baru) sejak [since]. */
-    suspend fun events(since: String?, lang: String): EventsResult {
+    suspend fun events(since: String?, lang: String, push: Boolean = false): EventsResult {
         val q = buildString {
             append("/events?lang=").append(java.net.URLEncoder.encode(lang, "UTF-8"))
+            if (push) append("&push=1")
             if (!since.isNullOrBlank()) append("&since=").append(java.net.URLEncoder.encode(since, "UTF-8"))
         }
         val r = request("GET", q)
@@ -279,6 +280,14 @@ class Api(private val prefs: Prefs) {
         return (0 until items.length()).map { i ->
             items.getJSONObject(i).let { Triple(it.getLong("id"), it.getString("phone"), it.optString("status") == "unconfirmed") }
         }
+    }
+
+    suspend fun registerPush(token: String, lang: String) {
+        request("POST", "/push/token", JSONObject().put("token", token).put("lang", lang))
+    }
+
+    suspend fun unregisterPush(token: String) {
+        request("DELETE", "/push/token", JSONObject().put("token", token))
     }
 
     /** Pesan centang 1 / tanpa centang 24 jam terakhir (terbaru dulu), untuk dibaca dari daftar chat WhatsApp. */

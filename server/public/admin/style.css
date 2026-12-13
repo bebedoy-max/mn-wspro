@@ -783,3 +783,6 @@ td.hbar i { display: block; height: 8px; border-radius: 4px; background: var(--b
 @media (max-width: 1180px) { .recap-totals.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } .recap-x-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .recap-totals.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } .recap-filter > label:not(.check) { width: calc(50% - 6px); } }
 .period-bar[hidden] { display: none; }
+.file-pick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--brand); font-size: 13px; font-weight: 600; }
+.file-pick .ic { width: 16px; height: 16px; }
+#nFcm { margin-bottom: 16px; }

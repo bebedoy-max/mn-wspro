@@ -110,11 +110,13 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
     fun setSession(token: String, username: String) {
         prefs.token = token
         prefs.username = username
+        Push.refresh(activity)
     }
 
     @JavascriptInterface
     fun clearSession() {
         main.post { Engine.stop() }
+        Push.unregister(activity)
         prefs.clearSession()
     }
 
@@ -182,7 +184,10 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
     /** Bahasa aplikasi dari halaman (en, id, zh, hi, ur): teks notifikasi & status blast. */
     @JavascriptInterface
     fun setLanguage(lang: String) {
-        if (lang in setOf("en", "id", "zh", "hi", "ur")) prefs.lang = lang
+        if (lang in setOf("en", "id", "zh", "hi", "ur") && prefs.lang != lang) {
+            prefs.lang = lang
+            Push.refresh(activity) // teks push mengikuti bahasa baru
+        }
     }
 
     /** Cek penarikan diproses / kampanye baru sekarang (dipanggil halaman tiap ~30 detik). */

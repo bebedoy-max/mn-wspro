@@ -1,5 +1,6 @@
 // API halaman admin.
 import { deviceSummary } from '../device.js';
+import { clearAccountCache, loadAccount, parseServiceAccount, pushTo } from '../fcm.js';
 import { Router } from 'express';
 import { pool, tx } from '../db.js';
 import { HttpError, wrap } from '../errors.js';
@@ -594,6 +595,42 @@ adminRouter.post('/push', requireSuperAdmin, wrap(async (req, res) => {
     if (sendAt.getTime() < Date.now()) sendAt = null;
   }
   res.status(201).json({ item: await queuePush({ title, body, userId, sendAt, source: 'manual', createdBy: req.user.id }) });
+}));
+// Push instan (FCM): status kunci, simpan kunci service account, kirim uji.
+adminRouter.get('/push-config', requireSuperAdmin, wrap(async (_req, res) => {
+  const { account, source } = await loadAccount();
+  const { rows } = await pool.query(
+    `select count(*)::int as tokens, count(distinct user_id)::int as users from push_tokens p join users u on u.id = p.user_id where u.active`,
+  );
+  res.json({ configured: !!account, source, project_id: account?.project_id ?? null, client_email: account?.client_email ?? null, ...rows[0] });
+}));
+adminRouter.put('/push-config', requireSuperAdmin, wrap(async (req, res) => {
+  const raw = String(req.body?.service_account ?? '').trim();
+  if (!raw) {
+    await pool.query(`delete from app_secrets where key = 'fcm_service_account'`);
+  } else {
+    const sa = parseServiceAccount(raw);
+    if (!sa) throw new HttpError(400, 'Bukan file kunci service account Firebase yang sah (JSON berisi project_id, client_email, private_key)');
+    await pool.query(
+      `insert into app_secrets (key, value, updated_by) values ('fcm_service_account', $1, $2)
+       on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`,
+      [JSON.stringify(sa), req.user.id],
+    );
+  }
+  clearAccountCache();
+  res.json({ ok: true });
+}));
+adminRouter.post('/push-test', requireSuperAdmin, wrap(async (req, res) => {
+  let userId = null;
+  const uname = String(req.body?.username ?? '').trim();
+  if (uname) {
+    const { rows } = await pool.query(`select id from users where lower(username) = lower($1) and role = 'blaster'`, [uname]);
+    if (!rows[0]) throw new HttpError(404, `Blaster "${uname}" tidak ditemukan`);
+    userId = rows[0].id;
+  }
+  const r = await pushTo(userId, () => ({ id: `test${Date.now()}`, type: 'test', title: 'APRO BC', body: 'Tes notifikasi push instan ✅' }));
+  if (r.error && !r.sent) throw new HttpError(400, `Push gagal: ${r.error}`);
+  res.json(r);
 }));
 adminRouter.delete('/push/:id', requireSuperAdmin, wrap(async (req, res) => {
   const r = await pool.query('delete from push_notifications where id = $1 and send_at > now()', [idParam(req)]);

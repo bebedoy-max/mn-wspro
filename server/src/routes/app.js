@@ -313,7 +313,8 @@ appRouter.post('/me/blast-start', wrap(async (req, res) => {
 
 // Notifikasi bersuara di APK: penarikan diproses & kampanye baru (dicek berkala oleh aplikasi).
 appRouter.get('/events', wrap(async (req, res) => {
-  res.json(await eventsFor(req.user.id, req.query.since, String(req.query.lang || '')));
+  // push=1: HP ini menerima push instan (FCM); yang sudah dikirim lewat push tidak ditampilkan lagi oleh polling.
+  res.json(await eventsFor(req.user.id, req.query.since, String(req.query.lang || ''), req.query.push === '1'));
 }));
 
 appRouter.post('/tasks/claim', wrap(async (req, res) => {
@@ -364,6 +365,23 @@ async function markPlatform(req, out) {
 
 appRouter.post('/tasks/:id/release', wrap(async (req, res) => {
   res.json({ released: await releaseTask(req.user.id, Number(req.params.id)) });
+}));
+
+// Token push (FCM) HP ini untuk akun yang sedang login. Token yang sama pindah ke akun terbaru yang login di HP itu.
+appRouter.post('/push/token', wrap(async (req, res) => {
+  const token = String(req.body?.token ?? '').trim();
+  if (token.length < 20 || token.length > 4096) throw new HttpError(400, 'Token push tidak valid');
+  const lang = String(req.body?.lang ?? '').trim().slice(0, 8) || null;
+  await pool.query(
+    `insert into push_tokens (token, user_id, lang) values ($1, $2, $3)
+     on conflict (token) do update set user_id = excluded.user_id, lang = coalesce(excluded.lang, push_tokens.lang), updated_at = now()`,
+    [token, req.user.id, lang],
+  );
+  res.json({ ok: true });
+}));
+appRouter.delete('/push/token', wrap(async (req, res) => {
+  await pool.query('delete from push_tokens where token = $1 and user_id = $2', [String(req.body?.token ?? ''), req.user.id]);
+  res.json({ ok: true });
 }));
 
 appRouter.get('/tasks/watch', wrap(async (req, res) => {

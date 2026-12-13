@@ -39,7 +39,7 @@ object Events {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, req)
     }
 
-    private fun channel(context: Context) {
+    fun channel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) != null) return
         val sound = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${R.raw.aprooo}")
@@ -58,29 +58,39 @@ object Events {
             val now = System.currentTimeMillis()
             if (now - lastCheck < minGapMs) return
             lastCheck = now
-            val res = try { Api(prefs).events(prefs.eventsSince, prefs.lang) } catch (e: ApiException) { return }
+            val res = try { Api(prefs).events(prefs.eventsSince, prefs.lang, Push.active(context)) } catch (e: ApiException) { return }
             prefs.eventsSince = res.now
             if (res.events.isEmpty()) return
-            channel(context)
-            val nm = context.getSystemService(NotificationManager::class.java)
-            val open = PendingIntent.getActivity(
-                context, 7,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            for (e in res.events) {
-                val n = NotificationCompat.Builder(context, CHANNEL)
-                    .setSmallIcon(R.drawable.ic_stat_apro)
-                    .setContentTitle(e.title)
-                    .setContentText(e.body)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(e.body))
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setContentIntent(open)
-                    .setAutoCancel(true)
-                    .build()
-                runCatching { nm.notify(e.id.hashCode(), n) }
-            }
+            for (e in res.events) show(context, e.id, e.title, e.body)
         }
+    }
+
+    private const val SHOWN = "events_shown"
+
+    /** Tampilkan notifikasi bersuara; id yang sudah pernah tampil (push lalu polling) dilewati agar tidak dobel. */
+    @Synchronized
+    fun show(context: Context, id: String, title: String, body: String) {
+        val sp = context.getSharedPreferences("mnw", Context.MODE_PRIVATE)
+        val shown = (sp.getString(SHOWN, "") ?: "").split('\n').filter { it.isNotBlank() }
+        if (id in shown) return
+        sp.edit().putString(SHOWN, (shown.takeLast(150) + id).joinToString("\n")).apply()
+        channel(context)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val open = PendingIntent.getActivity(
+            context, 7,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_apro)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm.notify(id.hashCode(), n) }
     }
 }
 

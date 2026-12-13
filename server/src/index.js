@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { releaseExpiredClaims, requeueRounds } from './tasks.js';
 import { runSchedules } from './events.js';
+import { dispatchPush } from './fcm.js';
 import { startTelegramPolling } from './telegram.js';
 import { checkPatterns, checkSeeds } from './seeds.js';
 import { startSeedMonitor } from './seedwa.js';
@@ -9,6 +10,9 @@ const port = Number(process.env.PORT || 3000);
 createApp().listen(port, () => {
   console.log(`APRO BC server berjalan di http://localhost:${port} (admin: /admin)`);
 });
+
+// Notifikasi push instan (FCM): notifikasi jatuh tempo & penarikan yang baru diproses, dicek tiap 5 detik.
+setInterval(() => { dispatchPush().catch(() => {}); }, 5_000).unref();
 
 // Ronde kirim ulang: setiap menit, pesan tanpa reward yang lewat masa tunggu diantre ulang ke worker lain.
 setInterval(() => {
