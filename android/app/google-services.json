@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "136744157013",
+    "project_id": "apro-f7eb1",
+    "storage_bucket": "apro-f7eb1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:136744157013:android:3064a0e40c21dad8d879dc",
+        "android_client_info": {
+          "package_name": "com.mnwspro.manual"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAaf0e6KbNYwZX36yiMKh7VJdHowlGUkRA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
