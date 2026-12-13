@@ -51,7 +51,7 @@ export default async function reports(el) {
   const DIM_TABS = [
     ['wa_ver', 'Versi WhatsApp'], ['wa_app', 'Jenis WhatsApp'], ['brand', 'Merek HP'], ['model', 'Tipe HP'], ['sdk', 'Android SDK'],
     ['build', 'Versi APK'], ['platform', 'HP / PC'], ['mode', 'Mode kirim'], ['speed', 'Kecepatan'], ['content', 'Gambar / teks'],
-    ['typing', 'Efek mengetik'], ['country', 'Negara nomor blast'], ['hour', 'Jam kirim (WIB)'], ['age', 'Umur akun'], ['wa_off', 'WA resmi'],
+    ['typing', 'Efek mengetik'], ['contact', 'Simpan kontak'], ['country', 'Negara nomor blast'], ['hour', 'Jam kirim (WIB)'], ['age', 'Umur akun'], ['wa_off', 'WA resmi'],
   ];
   const SPEED = { nekad: 'NEKAD 7-15 dtk', barbar: 'Barbar 15-30 dtk', aman: 'Aman 30-40 dtk', aman_banget: 'Aman Banget 40-60 dtk' };
   const BY_DIAL = [...COUNTRIES].sort((a, b) => b.dial.length - a.dial.length);

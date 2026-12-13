@@ -45,6 +45,7 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
             .put("noticeId", s.noticeId)
             .put("verify", JSONObject().put("status", s.verifyStatus).put("phone", s.verifyPhone).put("message", s.verifyMessage))
             .put("senderPhone", prefs.senderPhone)
+            .put("contacts", Contacts.granted(activity))
             // Island / profil kerja / Dual Apps / Second Space: pengguna Android selain utama (id 0).
             // Android tidak menjalankan layanan Aksesibilitas dari profil seperti itu.
             .put("otherProfile", android.os.Process.myUserHandle().hashCode() != 0)
@@ -208,6 +209,17 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
 
     @JavascriptInterface
     fun bioReset() = Bio.reset()
+
+    /** Izin kontak (pilihan Simpan kontak) sudah diberikan. */
+    @JavascriptInterface
+    fun contactsGranted(): Boolean = Contacts.granted(activity)
+
+    /** Minta izin kontak; hasil dikirim ke window.__aproContacts(cbId, granted). */
+    @JavascriptInterface
+    fun requestContacts(cbId: String) {
+        val act = activity as? MainActivity ?: return
+        main.post { act.askContactsPermission(cbId) }
+    }
 
     private fun bio(nonce: String, title: String, cbId: String, enroll: Boolean) {
         val act = activity as? FragmentActivity ?: return reply(cbId, JSONObject().put("ok", false).put("error", "Tidak didukung"))

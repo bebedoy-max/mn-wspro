@@ -129,6 +129,26 @@ class MainActivity : AppCompatActivity() {
         </div></body></html>
     """.trimIndent()
 
+    private var contactsCb: String? = null
+
+    /** Izin baca/tulis kontak untuk pilihan "Simpan kontak"; hasil ke window.__aproContacts(cbId, granted). */
+    fun askContactsPermission(cbId: String) {
+        if (Contacts.granted(this)) return contactsReply(cbId, true)
+        contactsCb = cbId
+        requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS), REQ_CONTACTS)
+    }
+
+    private fun contactsReply(cbId: String, ok: Boolean) =
+        runJs("window.__aproContacts && window.__aproContacts(${org.json.JSONObject.quote(cbId)}, $ok)")
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_CONTACTS) {
+            contactsCb?.let { contactsReply(it, Contacts.granted(this)) }
+            contactsCb = null
+        }
+    }
+
     private fun askNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -138,6 +158,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val REQ_CONTACTS = 11
+
         fun isAccessibilityEnabled(ctx: Context): Boolean {
             val enabled = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
                 ?: return false

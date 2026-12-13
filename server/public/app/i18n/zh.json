@@ -394,7 +394,15 @@
 "JSON tidak valid": "请求无效",
 "Akun tidak ditemukan": "找不到账号",
 "Failed to fetch": "无法连接服务器，请检查网络。",
-"Menyiapkan...": "准备中..."
+"Menyiapkan...": "准备中...",
+"Simpan Kontak": "保存联系人",
+"Nomor tujuan disimpan ke kontak HP sebelum kirim, dihapus otomatis setelah 24 jam": "发送前将目标号码保存到手机联系人，24 小时后自动删除",
+"Izin kontak belum diberikan: matikan lalu nyalakan lagi toggle ini untuk memberi izin.": "尚未授予联系人权限：请关闭再打开此开关以授权。",
+"Update aplikasi APRO BC ke versi terbaru untuk memakai Simpan Kontak": "请将 APRO BC 更新到最新版本以使用保存联系人",
+"Izin kontak ditolak. Simpan Kontak tidak bisa dipakai.": "联系人权限被拒绝，无法使用保存联系人。",
+"Simpan Kontak aktif": "保存联系人已开启",
+"Simpan Kontak mati": "保存联系人已关闭",
+"Fitur simpan kontak sedang dinonaktifkan admin": "保存联系人功能已被管理员停用"
 },
 "p": [
 [

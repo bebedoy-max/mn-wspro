@@ -394,7 +394,15 @@
 "JSON tidak valid": "Invalid request",
 "Akun tidak ditemukan": "Account not found",
 "Failed to fetch": "Can't reach the server. Check your internet.",
-"Menyiapkan...": "Preparing..."
+"Menyiapkan...": "Preparing...",
+"Simpan Kontak": "Save Contact",
+"Nomor tujuan disimpan ke kontak HP sebelum kirim, dihapus otomatis setelah 24 jam": "Target number is saved to phone contacts before sending, auto-deleted after 24 hours",
+"Izin kontak belum diberikan: matikan lalu nyalakan lagi toggle ini untuk memberi izin.": "Contacts permission not granted: turn this toggle off and on again to grant it.",
+"Update aplikasi APRO BC ke versi terbaru untuk memakai Simpan Kontak": "Update the APRO BC app to the latest version to use Save Contact",
+"Izin kontak ditolak. Simpan Kontak tidak bisa dipakai.": "Contacts permission denied. Save Contact can't be used.",
+"Simpan Kontak aktif": "Save Contact on",
+"Simpan Kontak mati": "Save Contact off",
+"Fitur simpan kontak sedang dinonaktifkan admin": "Save contact is currently disabled by admin"
 },
 "p": [
 [

@@ -88,6 +88,7 @@ class BlastAccessibilityService : AccessibilityService() {
         api = Api(prefs)
         Engine.service = this
         cover = BlastCover(this) { stopBlast() }
+        scope.launch(Dispatchers.IO) { Contacts.cleanup(this@BlastAccessibilityService, force = true) }
         createChannel()
         ContextCompat.registerReceiver(
             this, stopReceiver, IntentFilter(ACTION_STOP), ContextCompat.RECEIVER_NOT_EXPORTED,
@@ -364,6 +365,9 @@ class BlastAccessibilityService : AccessibilityService() {
             val already = try { findSentBefore(pkg, screen, task) } catch (e: ActivityNotFoundException) { null }
             if (already != null) return finishAlreadySent(task, already)
         }
+
+        // Simpan kontak: nomor tujuan disimpan dulu ke kontak HP agar chat pertama tidak dianggap nomor asing.
+        if (me.saveContact) saveContacts(listOf(task.phone), task)
 
         try {
             val typed = image == null && me.typingEffect
@@ -724,6 +728,9 @@ class BlastAccessibilityService : AccessibilityService() {
         val releaseRest = suspend { settleBatch() }
         notify("Batch · ${tasks.size} " + tl("nomor", "numbers", "个号码", "नंबर", "نمبر"))
 
+        // Simpan kontak: semua nomor batch disimpan dulu, lalu satu jeda agar WhatsApp sempat sinkron.
+        if (me.saveContact) saveContacts(tasks.map { it.phone }, tasks.first())
+
         // 1) Draft
         val drafted = mutableListOf<Task>()
         for ((i, t) in tasks.withIndex()) {
@@ -1056,6 +1063,24 @@ class BlastAccessibilityService : AccessibilityService() {
             try { verifySelf(prefs.waPackage, digits) } finally { hideCover() }
         }
         return true
+    }
+
+    /**
+     * Simpan nomor ke kontak HP (yang belum ada saja), lalu tunggu WhatsApp menyinkronkan kontak baru.
+     * Kontak buatan APRO yang sudah 24 jam dihapus otomatis.
+     */
+    private suspend fun saveContacts(phones: List<String>, task: Task) {
+        Contacts.cleanup(this)
+        if (!Contacts.granted(this)) {
+            Engine.status("Simpan kontak dilewati: izin kontak belum diberikan")
+            return
+        }
+        cover.phase("contact", task.phone, 5, id = task.id)
+        val made = withContext(Dispatchers.IO) { phones.count { Contacts.ensure(this@BlastAccessibilityService, it) } }
+        if (made > 0) {
+            Engine.status("Kontak disimpan: $made nomor, menunggu sinkron WhatsApp")
+            delay(Random.nextLong(3_000, 4_500) + (made - 1).coerceAtMost(20) * 150L)
+        }
     }
 
     private fun openChat(pkg: String, task: Task, withText: Boolean = true) =

@@ -236,6 +236,7 @@ const DIMS = {
   speed: `h.ctx->>'speed'`,
   content: `case when coalesce(h.with_image, (h.ctx->>'img')::boolean) then 'Gambar' when coalesce(h.with_image, (h.ctx->>'img')::boolean) = false then 'Teks' end`,
   typing: `case when (h.ctx->>'typing')::boolean then 'Efek mengetik' when h.ctx ? 'typing' then 'Tanpa efek mengetik' end`,
+  contact: `case when (h.ctx->>'contact')::boolean then 'Simpan kontak' when h.ctx ? 'contact' then 'Tanpa simpan kontak' end`,
   prefix: `left(h.sender_phone, 4)`,
   hour: `lpad(extract(hour from h.at at time zone 'Asia/Jakarta')::int::text, 2, '0') || ':00'`,
   age: `case when h.at - u.created_at < interval '1 day' then '1. < 1 hari' when h.at - u.created_at < interval '3 days' then '2. 1-3 hari'

@@ -20,6 +20,12 @@ const bioCall = (fn, nonce, title) => new Promise((resolve) => {
   try { N[fn](nonce, title, id); } catch (e) { pending.delete(id); resolve({ ok: false, error: String(e) }); }
 });
 
+// Hasil izin kontak dari APK: window.__aproContacts(id, granted).
+const contactWait = new Map();
+if (typeof window !== 'undefined') {
+  window.__aproContacts = (id, ok) => { const f = contactWait.get(id); contactWait.delete(id); f?.(!!ok); };
+}
+
 export const bridge = {
   /** Status mesin blast & izin HP. */
   state: () => json(call('getState'), null),
@@ -49,4 +55,13 @@ export const bridge = {
   bioReset: () => call('bioReset'),
   /** Notifikasi bersuara: cek penarikan diproses / kampanye baru (APK 1.10+). */
   checkEvents: () => call('checkEvents'),
+  /** Simpan kontak (APK 1.11+): null = APK lama tanpa fitur ini. */
+  contactsGranted: () => (N && typeof N.contactsGranted === 'function' ? !!call('contactsGranted') : null),
+  requestContacts: () => new Promise((resolve) => {
+    if (!N || typeof N.requestContacts !== 'function') { resolve(null); return; }
+    const id = `c${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
+    contactWait.set(id, resolve);
+    setTimeout(() => { if (contactWait.has(id)) { contactWait.delete(id); resolve(!!call('contactsGranted')); } }, 60000);
+    try { N.requestContacts(id); } catch { contactWait.delete(id); resolve(null); }
+  }),
 };

@@ -107,7 +107,7 @@ const L = {
   id: {
     sent: 'Terkirim', c2: 'Centang 2', rw: 'Reward', lock: 'Layar terkunci · blast berjalan', lockV: 'Layar terkunci · verifikasi nomor',
     stopAgain: 'TEKAN LAGI UNTUK STOP', stopping: 'MENGHENTIKAN…', empty: 'Menunggu pesan pertama',
-    open: 'Membuka chat {p}', prep: 'Menyiapkan gambar & teks', type: 'Mengetik pesan {p}', send: 'Mengirim ke {p}',
+    contact: 'Menyimpan kontak {p}', bContact: 'kontak', open: 'Membuka chat {p}', prep: 'Menyiapkan gambar & teks', type: 'Mengetik pesan {p}', send: 'Mengirim ke {p}',
     watch: 'Memantau centang {p}', check: 'Cek ulang centang {p}', draft: 'Draft {n} · {p}', verify: 'Memeriksa nomor WhatsApp {p}',
     wait: 'Menunggu jeda kirim', rest: 'Istirahat acak', brest: 'Istirahat sebelum batch berikutnya', server: 'Menghubungi server', start: 'Memulai blast',
     bOpen: 'membuka chat', bPrep: 'menyiapkan', bType: 'mengetik', bSend: 'mengirim', bCheck: 'cek centang', bVerify: 'verifikasi',
@@ -118,7 +118,7 @@ const L = {
   en: {
     sent: 'Sent', c2: 'Delivered', rw: 'Reward', lock: 'Screen locked · blast running', lockV: 'Screen locked · verifying number',
     stopAgain: 'TAP AGAIN TO STOP', stopping: 'STOPPING…', empty: 'Waiting for the first message',
-    open: 'Opening chat {p}', prep: 'Preparing image & text', type: 'Typing message {p}', send: 'Sending to {p}',
+    contact: 'Saving contact {p}', bContact: 'contact', open: 'Opening chat {p}', prep: 'Preparing image & text', type: 'Typing message {p}', send: 'Sending to {p}',
     watch: 'Watching ticks {p}', check: 'Rechecking ticks {p}', draft: 'Draft {n} · {p}', verify: 'Checking WhatsApp number {p}',
     wait: 'Waiting for send delay', rest: 'Random rest', brest: 'Resting before next batch', server: 'Contacting server', start: 'Starting blast',
     bOpen: 'opening chat', bPrep: 'preparing', bType: 'typing', bSend: 'sending', bCheck: 'checking', bVerify: 'verifying',
@@ -129,7 +129,7 @@ const L = {
   zh: {
     sent: '已发送', c2: '已送达', rw: '奖励', lock: '屏幕已锁定 · 群发中', lockV: '屏幕已锁定 · 正在验证号码',
     stopAgain: '再按一次停止', stopping: '正在停止…', empty: '等待第一条消息',
-    open: '打开聊天 {p}', prep: '准备图片和文字', type: '正在输入 {p}', send: '发送给 {p}',
+    contact: '保存联系人 {p}', bContact: '联系人', open: '打开聊天 {p}', prep: '准备图片和文字', type: '正在输入 {p}', send: '发送给 {p}',
     watch: '查看勾号 {p}', check: '复查勾号 {p}', draft: '草稿 {n} · {p}', verify: '检查 WhatsApp 号码 {p}',
     wait: '等待发送间隔', rest: '随机休息', brest: '下一批次前休息', server: '连接服务器', start: '开始群发',
     bOpen: '打开聊天', bPrep: '准备中', bType: '输入中', bSend: '发送中', bCheck: '复查', bVerify: '验证',
@@ -140,7 +140,7 @@ const L = {
   hi: {
     sent: 'भेजे गए', c2: 'डिलीवर', rw: 'इनाम', lock: 'स्क्रीन लॉक · ब्लास्ट चल रहा है', lockV: 'स्क्रीन लॉक · नंबर सत्यापन',
     stopAgain: 'रोकने के लिए फिर दबाएँ', stopping: 'रोक रहे हैं…', empty: 'पहले संदेश की प्रतीक्षा',
-    open: 'चैट खोल रहे हैं {p}', prep: 'चित्र और टेक्स्ट तैयार', type: 'संदेश टाइप हो रहा है {p}', send: '{p} को भेज रहे हैं',
+    contact: 'संपर्क सहेज रहे हैं {p}', bContact: 'संपर्क', open: 'चैट खोल रहे हैं {p}', prep: 'चित्र और टेक्स्ट तैयार', type: 'संदेश टाइप हो रहा है {p}', send: '{p} को भेज रहे हैं',
     watch: 'टिक देख रहे हैं {p}', check: 'टिक दोबारा जाँच {p}', draft: 'ड्राफ्ट {n} · {p}', verify: 'WhatsApp नंबर जाँच {p}',
     wait: 'भेजने के अंतराल की प्रतीक्षा', rest: 'रैंडम आराम', brest: 'अगले बैच से पहले आराम', server: 'सर्वर से जुड़ रहे हैं', start: 'ब्लास्ट शुरू',
     bOpen: 'चैट खुल रही', bPrep: 'तैयारी', bType: 'टाइपिंग', bSend: 'भेज रहे', bCheck: 'जाँच', bVerify: 'सत्यापन',
@@ -151,7 +151,7 @@ const L = {
   ur: {
     sent: 'بھیجے گئے', c2: 'ڈیلیور', rw: 'انعام', lock: 'اسکرین لاک · بلاسٹ جاری ہے', lockV: 'اسکرین لاک · نمبر کی تصدیق',
     stopAgain: 'روکنے کے لیے دوبارہ دبائیں', stopping: 'روک رہے ہیں…', empty: 'پہلے پیغام کا انتظار',
-    open: 'چیٹ کھول رہے ہیں {p}', prep: 'تصویر اور متن تیار', type: 'پیغام ٹائپ ہو رہا ہے {p}', send: '{p} کو بھیج رہے ہیں',
+    contact: 'رابطہ محفوظ کر رہے ہیں {p}', bContact: 'رابطہ', open: 'چیٹ کھول رہے ہیں {p}', prep: 'تصویر اور متن تیار', type: 'پیغام ٹائپ ہو رہا ہے {p}', send: '{p} کو بھیج رہے ہیں',
     watch: 'ٹک دیکھ رہے ہیں {p}', check: 'ٹک دوبارہ جانچ {p}', draft: 'ڈرافٹ {n} · {p}', verify: 'WhatsApp نمبر کی جانچ {p}',
     wait: 'بھیجنے کے وقفے کا انتظار', rest: 'رینڈم آرام', brest: 'اگلے بیچ سے پہلے آرام', server: 'سرور سے رابطہ', start: 'بلاسٹ شروع',
     bOpen: 'چیٹ کھل رہی', bPrep: 'تیاری', bType: 'ٹائپنگ', bSend: 'بھیج رہے', bCheck: 'جانچ', bVerify: 'تصدیق',
@@ -166,7 +166,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const fmt = (k, v = {}) => esc(T[k] || k).replace(/\{(\w)\}/g, (_, x) => `<b>${esc(v[x] ?? '')}</b>`);
 const rp = (n) => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
 const hhmm = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-const BIG = { open: 'bOpen', prep: 'bPrep', type: 'bType', send: 'bSend', draft: 'bPrep', check: 'bCheck', verify: 'bVerify', watch: 'bWait', wait: 'bWait', rest: 'bRest', brest: 'bRest', server: 'bServer', start: 'bServer' };
+const BIG = { contact: 'bContact', open: 'bOpen', prep: 'bPrep', type: 'bType', send: 'bSend', draft: 'bPrep', check: 'bCheck', verify: 'bVerify', watch: 'bWait', wait: 'bWait', rest: 'bRest', brest: 'bRest', server: 'bServer', start: 'bServer' };
 const TICK = { read: 'tRead', delivered: 'tDel', sent: 'tSent' };
 
 const st = { mode: 'blast', ph: { k: 'start', p: -1 }, sent: 0, c2: 0, rw: 0, cd: 0, cdMax: 0, rows: [], okFor: null };

@@ -60,6 +60,8 @@ data class Me(
     val restEveryMax: Int = 10,
     val restSecMin: Int = 60,
     val restSecMax: Int = 180,
+    /** Simpan nomor tujuan ke kontak HP sebelum chat dibuka (diizinkan admin + dinyalakan blaster). */
+    val saveContact: Boolean = false,
     val payoutAccount: PayoutAccount?,
     val appRelease: AppRelease?,
 )
@@ -173,6 +175,7 @@ class Api(private val prefs: Prefs) {
             restEveryMax = s.optInt("rest_every_max", 10).coerceAtLeast(s.optInt("rest_every_min", 5).coerceAtLeast(1)),
             restSecMin = s.optInt("rest_sec_min", 60).coerceAtLeast(10),
             restSecMax = s.optInt("rest_sec_max", 180).coerceAtLeast(s.optInt("rest_sec_min", 60).coerceAtLeast(10)),
+            saveContact = s.optBoolean("save_contact", false),
             payoutAccount = r.optJSONObject("payout_account")?.let(::parseAccount),
             appRelease = r.optJSONObject("app_release")?.let(::parseRelease),
         )

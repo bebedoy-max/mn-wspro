@@ -2026,6 +2026,14 @@ test('analisa rate centang 2: sidik pengiriman per pesan dan rekap per parameter
   await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
   const r = (await call('POST', '/api/auth/register', { username: 'analisa1', password: 'rahasia1' })).body;
   await call('PUT', '/api/me/wa', { wa_phone: '081277700130', verified: true }, r.token);
+  // Simpan kontak: hanya bisa dinyalakan blaster bila diizinkan admin.
+  assert.equal((await call('GET', '/api/me', null, r.token)).body.settings.save_contact_available, false);
+  assert.equal((await call('PUT', '/api/me/wa', { save_contact: true }, r.token)).status, 403);
+  await call('PUT', '/api/admin/settings', { save_contact_enabled: true }, T);
+  assert.equal((await call('PUT', '/api/me/wa', { save_contact: true }, r.token)).body.save_contact, true);
+  const ms = (await call('GET', '/api/me', null, r.token)).body.settings;
+  assert.equal(ms.save_contact_available, true);
+  assert.equal(ms.save_contact, true);
   const hdr = { authorization: `Bearer ${r.token}`, 'x-wa': 'com.whatsapp.w4b|2.26.48.77|3987d043d10aefaf5a8710b3671418fe57e0e19b653c9df82558feb5ffce5d44', 'x-dev': 'HONOR DNP-NX9|37', 'x-app-build': '144' };
   for (const st of ['delivered', 'sent']) {
     await pool.query('update users set last_claim_at = null where id = $1', [r.user.id]);
@@ -2038,6 +2046,7 @@ test('analisa rate centang 2: sidik pengiriman per pesan dan rekap per parameter
   assert.equal(ctx.model, 'HONOR DNP-NX9');
   assert.equal(ctx.build, 144);
   assert.equal(ctx.wa_off, true);
+  assert.equal(ctx.contact, true);
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const a = (await call('GET', `/api/admin/reports/analysis?from=${today}&to=${today}`, null, T)).body;
   const v = a.dims.wa_ver.find((x) => x.key === 'Business 2.26.48.77');
@@ -2045,6 +2054,10 @@ test('analisa rate centang 2: sidik pengiriman per pesan dan rekap per parameter
   assert.equal(v.delivered, 1);
   assert.ok(a.dims.brand.some((x) => x.key === 'HONOR'));
   assert.ok(a.dims.build.some((x) => x.key === 'build 144'));
+  assert.equal(a.dims.contact.find((x) => x.key === 'Simpan kontak').sent, 2);
+  // Admin mematikan: APK tidak lagi menyimpan kontak walau toggle blaster masih menyala.
+  await call('PUT', '/api/admin/settings', { save_contact_enabled: false }, T);
+  assert.equal((await call('GET', '/api/me', null, r.token)).body.settings.save_contact, false);
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_enabled: true }, T);
 });

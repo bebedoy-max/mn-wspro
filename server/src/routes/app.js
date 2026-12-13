@@ -99,7 +99,7 @@ appRouter.get('/me', wrap(async (req, res) => {
     getSettings(), getBalance(req.user.id), getTodayStats(req.user.id), listAccounts(req.user.id), pc ? latestPcRelease() : latestRelease(),
   ]);
   const { rows: extra } = await pool.query(
-    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.rest_enabled, u.auto_level, u.send_mode, u.batch_size, u.max_messages, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
+    `select u.referral_code, u.created_at, u.last_claim_at, u.wa_phone, u.wa_business_phone, u.wa_active, u.send_image, u.send_speed, u.typing_effect, u.rest_enabled, u.save_contact, u.auto_level, u.send_mode, u.batch_size, u.max_messages, u.wa_phone_verified_at, u.wa_business_phone_verified_at,
        ${WA_TAKEN_SQL('wa_phone')} as wa_phone_taken, ${WA_TAKEN_SQL('wa_business_phone')} as wa_business_phone_taken,
        (select count(*) from targets where claimed_by = u.id and sent_at is not null) as sent_total,
        (select count(*) from targets t join campaigns c on c.id = t.campaign_id
@@ -128,6 +128,9 @@ appRouter.get('/me', wrap(async (req, res) => {
       rest_available: s.rest_enabled,
       // Tahap 2 penyesuaian otomatis menyalakan istirahat acak walau dimatikan.
       rest_enabled: (s.rest_enabled && extra[0]?.rest_enabled !== false) || (Number(extra[0]?.auto_level) >= 2 && extra[0]?.send_mode !== 'batch'),
+      // Simpan kontak sebelum kirim: diizinkan admin (save_contact_available) dan dinyalakan blaster (dibaca APK).
+      save_contact_available: s.save_contact_enabled,
+      save_contact: s.save_contact_enabled && extra[0]?.save_contact === true,
     },
     app_release: pc ? publicPcRelease(release) : publicRelease(release),
   });
@@ -189,6 +192,12 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
     vals.push(!(b.rest_enabled === false || b.rest_enabled === 'false'));
     sets.push(`rest_enabled = $${vals.length}`);
   }
+  if (b.save_contact !== undefined) {
+    const on = b.save_contact === true || b.save_contact === 'true';
+    if (on && !s.save_contact_enabled) throw new HttpError(403, 'Fitur simpan kontak sedang dinonaktifkan admin');
+    vals.push(on);
+    sets.push(`save_contact = $${vals.length}`);
+  }
   if (b.typing_effect !== undefined) {
     vals.push(b.typing_effect === true || b.typing_effect === 'true');
     sets.push(`typing_effect = $${vals.length}`);
@@ -199,7 +208,7 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
   }
   if (sets.length) sets.push('wa_issue = null', 'wa_issue_at = null'); // pengaturan WhatsApp diubah -> boleh mencoba lagi
   if (sets.length) await pool.query(`update users set ${sets.join(', ')} where id = $1`, vals);
-  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, typing_effect, rest_enabled, send_mode, batch_size, max_messages, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
+  const { rows } = await pool.query('select wa_phone, wa_business_phone, wa_active, send_image, send_speed, typing_effect, rest_enabled, save_contact, send_mode, batch_size, max_messages, wa_phone_verified_at, wa_business_phone_verified_at from users where id = $1', [req.user.id]);
   res.json(rows[0]);
 }));
 
@@ -336,13 +345,15 @@ async function markPlatform(req, out) {
   if (ids.length) {
     // Sidik pengiriman untuk analisa rate centang 2 (perangkat, WhatsApp, APK, mode & kecepatan saat diambil).
     const d = req.device || {};
-    const { rows: u } = await pool.query('select send_mode, batch_size, send_speed, typing_effect, auto_level, device from users where id = $1', [req.user.id]);
+    const { rows: u } = await pool.query('select send_mode, batch_size, send_speed, typing_effect, save_contact, auto_level, device from users where id = $1', [req.user.id]);
     const dv = p === 'hp' ? { ...(u[0]?.device || {}), ...d } : {};
     const ctx = Object.fromEntries(Object.entries({
       wa_pkg: dv.wa_pkg, wa_ver: dv.wa_ver, model: dv.model, sdk: dv.sdk, build: dv.app_build,
       wa_off: dv.wa_cert ? waOfficial(dv, await getSettings()) : undefined,
       mode: p === 'pc' ? 'normal' : u[0]?.send_mode, batch: u[0]?.send_mode === 'batch' && p === 'hp' ? u[0]?.batch_size : undefined,
       speed: u[0]?.send_speed, typing: u[0]?.typing_effect, auto: Number(u[0]?.auto_level) || undefined,
+      // Kontak disimpan dulu sebelum chat dibuka (hanya APK HP, dan hanya bila diizinkan admin).
+      contact: p === 'hp' ? !!((await getSettings()).save_contact_enabled && u[0]?.save_contact) : undefined,
     }).filter(([, v]) => v !== undefined && v !== null && v !== ''));
     await pool.query(`update targets set platform = $2, ctx = $3::jsonb || jsonb_strip_nulls(jsonb_build_object('img', with_image)) where id = any($1)`, [ids, p, ctx]);
   }

@@ -59,6 +59,9 @@ export default async function settings(el) {
             <div class="form-2">${field('rest_sec_min', 'Lama istirahat minimal (detik)', 'type="number" min="10" max="3600"')}
             ${field('rest_sec_max', 'Lama istirahat maksimal (detik)', 'type="number" min="10" max="3600"')}</div>
             <p class="hint">Contoh: 5–10 pesan &amp; 60–180 detik = setelah 5 sampai 10 pesan (acak), istirahat 1 sampai 3 menit (acak).</p>` })}
+        ${panel({ title: 'Simpan kontak sebelum kirim', desc: 'Aplikasi HP menyimpan nomor tujuan ke kontak HP blaster sebelum chat dibuka, agar pesan pertama tidak dianggap nomor asing. Kontak buatan APRO dihapus otomatis setelah 24 jam; kontak pribadi blaster tidak disentuh. Berlaku APK 1.11.0+.',
+          body: `<label class="check"><input name="save_contact_enabled" type="checkbox"> Izinkan blaster memakai Simpan Kontak</label>
+            <p class="hint">Bila diizinkan, blaster menyalakan/mematikan sendiri lewat toggle Simpan Kontak di menu WhatsApp aplikasi. Dampaknya bisa dilihat di Laporan → Analisa Rate C2 → Simpan kontak.</p>` })}
       </div>${save}</form>`;
     } else if (state.tab === 'money') {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">

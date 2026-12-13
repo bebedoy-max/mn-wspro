@@ -33,7 +33,7 @@ export default async function blast(el) {
     const me = store.me;
     const u = me.user;
     const sig = JSON.stringify([st.running, st.a11y, st.waPackage, st.waInstalled, st.autoA11yOff, u.wa_phone, u.wa_business_phone, u.send_image,
-      u.wa_phone_verified_at, u.wa_business_phone_verified_at, u.wa_phone_taken, u.wa_business_phone_taken, st.verify?.status, st.otherProfile, u.send_speed, u.typing_effect, u.rest_enabled, u.send_mode, u.batch_size, u.max_messages]);
+      u.wa_phone_verified_at, u.wa_business_phone_verified_at, u.wa_phone_taken, u.wa_business_phone_taken, st.verify?.status, st.otherProfile, u.send_speed, u.typing_effect, u.rest_enabled, u.save_contact, st.contacts, u.send_mode, u.batch_size, u.max_messages]);
     const structural = sig !== lastSig;
     lastSig = sig;
     if (structural) {
@@ -98,6 +98,11 @@ export default async function blast(el) {
           ${me.settings.rest_available ? `<div class="panel-body typing-pick">
               <label class="switch-row"><div><b>Istirahat Acak</b><span>Jeda istirahat acak anti deteksi</span></div>
                 <input type="checkbox" class="switch" data-act="rest" ${u.rest_enabled !== false ? 'checked' : ''} ${st.running ? 'disabled' : ''}></label>
+            </div>` : ''}
+          ${me.settings.save_contact_available ? `<div class="panel-body typing-pick">
+              <label class="switch-row"><div><b>Simpan Kontak</b><span>Nomor tujuan disimpan ke kontak HP sebelum kirim, dihapus otomatis setelah 24 jam</span></div>
+                <input type="checkbox" class="switch" data-act="savecontact" ${u.save_contact ? 'checked' : ''} ${st.running ? 'disabled' : ''}></label>
+              ${u.save_contact && st.contacts === false ? '<p class="hint" style="margin:6px 0 0;color:var(--warn,#f2b33d)">Izin kontak belum diberikan: matikan lalu nyalakan lagi toggle ini untuk memberi izin.</p>' : ''}
             </div>` : ''}
           ${(() => {
             const ok = u.send_speed === 'aman_banget' && u.send_image === false;
@@ -173,6 +178,22 @@ export default async function blast(el) {
       api('PUT', '/me/wa', { rest_enabled: e.target.checked })
         .then((r) => { Object.assign(store.me.user, r); toast(r.rest_enabled ? 'Istirahat Acak aktif' : 'Istirahat Acak mati'); refreshMe().catch(() => {}); })
         .catch((ex) => toast(ex.message, 'bad'));
+      return;
+    }
+    if (e.target.dataset?.act === 'savecontact') {
+      const box = e.target;
+      const on = box.checked;
+      (async () => {
+        if (on && bridge.contactsGranted() !== true) {
+          const ok = await bridge.requestContacts();
+          if (ok === null) { box.checked = false; toast('Update aplikasi APRO BC ke versi terbaru untuk memakai Simpan Kontak', 'bad'); return; }
+          if (!ok) { box.checked = false; toast('Izin kontak ditolak. Simpan Kontak tidak bisa dipakai.', 'bad'); return; }
+        }
+        const r = await api('PUT', '/me/wa', { save_contact: on });
+        Object.assign(store.me.user, r);
+        toast(r.save_contact ? 'Simpan Kontak aktif' : 'Simpan Kontak mati');
+        lastSig = ''; render(); refreshMe().catch(() => {});
+      })().catch((ex) => { box.checked = !on; toast(ex.message, 'bad'); });
       return;
     }
     if (e.target.dataset?.act === 'typing') {

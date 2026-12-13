@@ -35,6 +35,8 @@ export const DEFAULTS = {
   max_unconfirmed_streak: 5,
   // Istirahat acak (anti deteksi): tiap N pesan (acak min-maks), berhenti X-Y detik (acak).
   rest_enabled: true,
+  // Simpan nomor tujuan ke kontak HP sebelum chat dibuka (APK HP). Blaster boleh menyalakannya bila diizinkan admin.
+  save_contact_enabled: false,
   rest_every_min: 5,
   rest_every_max: 10,
   rest_sec_min: 60,
@@ -132,6 +134,7 @@ export function normalizeSettings(raw) {
     min_withdraw: Math.max(0, int(s.min_withdraw, DEFAULTS.min_withdraw)),
     max_unconfirmed_streak: clamp(int(s.max_unconfirmed_streak, DEFAULTS.max_unconfirmed_streak), 1, 100),
     rest_enabled: bool(s.rest_enabled, true),
+    save_contact_enabled: bool(s.save_contact_enabled, false),
     rest_every_min: clamp(int(s.rest_every_min, DEFAULTS.rest_every_min), 1, 500),
     rest_every_max: clamp(int(s.rest_every_max, DEFAULTS.rest_every_max), clamp(int(s.rest_every_min, DEFAULTS.rest_every_min), 1, 500), 500),
     rest_sec_min: clamp(int(s.rest_sec_min, DEFAULTS.rest_sec_min), 10, 3600),
@@ -231,6 +234,7 @@ export function publicSettings(s) {
     min_withdraw: s.min_withdraw,
     max_unconfirmed_streak: s.max_unconfirmed_streak,
     rest_enabled: s.rest_enabled,
+    save_contact_enabled: s.save_contact_enabled,
     hp_enabled: s.hp_enabled,
     pc_enabled: s.pc_enabled,
     rest_every_min: s.rest_every_min,
