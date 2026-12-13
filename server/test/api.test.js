@@ -36,6 +36,21 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 });
 
+// Syarat tangkap: 20 pesan terakhir blaster 100% dibaca. Pesan isian di kampanye draft (tidak ikut dikembalikan).
+let fillSeq = 0;
+async function bacaSemua(userId) {
+  let camp = (await pool.query(`select id from campaigns where name = 'Isian baca'`)).rows[0];
+  if (!camp) camp = (await pool.query(`insert into campaigns (name, message) values ('Isian baca', '-') returning id`)).rows[0];
+  for (let i = 0; i < 20; i++) {
+    fillSeq++;
+    await pool.query(
+      `insert into targets (campaign_id, phone, status, claimed_by, claimed_at, sent_at)
+       values ($1, $2, 'read', $3, now() + interval '1 day', now() + interval '1 day')`,
+      [camp.id, `62877${String(fillSeq).padStart(8, '0')}`, userId],
+    );
+  }
+}
+
 after(async () => {
   server?.close();
   await pool?.end();
@@ -1245,6 +1260,7 @@ test('nomor pantau otomatis: tugas tersamar, pesan masuk dicocokkan, kecurangan 
 
   // Pesan tidak pernah masuk ke nomor pantau -> lewat batas waktu: kecurangan, penarikan ditahan.
   await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [t1.id]);
+  await bacaSemua(reg.body.user.id);
   assert.ok(await checkSeeds() >= 1);
   assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t1.id])).rows[0].seed_verdict, 'missing');
   const me = (await call('GET', '/api/me', null, tok)).body;
@@ -1477,6 +1493,7 @@ test('tertangkap curang: nomor kampanye kembali ke antrean & reward ditarik', { 
   assert.equal(ts.phone, '6281299900201');
   await call('POST', `/api/tasks/${ts.id}/report`, { status: 'read' }, tok);
   await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [ts.id]);
+  await bacaSemua(u.body.user.id);
   await checkSeeds();
   const back = (await pool.query('select status, claimed_by, excluded_users from targets where id = any($1)', [done])).rows;
   assert.ok(back.every((r) => r.status === 'pending' && r.claimed_by === null && r.excluded_users.map(Number).includes(Number(u.body.user.id))), JSON.stringify(back));
@@ -1488,7 +1505,7 @@ test('tertangkap curang: nomor kampanye kembali ke antrean & reward ditarik', { 
   // Detail untuk analisa: riwayat tetap terlihat walau nomornya sudah dikembalikan.
   const det = (await call('GET', `/api/admin/users/${u.body.user.id}`, null, T)).body;
   assert.equal(Number(det.stats.cancelled), 2);
-  assert.equal(Number(det.stats.read), 3); // 2 dibatalkan (lapor dibaca) + 1 tugas pantau
+  assert.equal(Number(det.stats.read), 23); // 20 isian + 2 dibatalkan (lapor dibaca) + 1 tugas pantau
   assert.equal(det.sends.filter((x) => x.cancelled).length, 2);
   assert.ok(det.sends.some((x) => x.seed && x.seed_verdict === 'fake_read'));
   assert.equal(det.seed_checks[0].seed_verdict, 'fake_read');
@@ -1624,6 +1641,7 @@ test('nomor pantau: pasti muncul tiap N tugas (juga mode batch); selalu dilepas 
   } finally {
     Math.random = rnd;
   }
+  await bacaSemua((await pool.query(`select id from users where username = 'penghindar'`)).rows[0].id);
   await checkSeeds();
   const f = (await call('GET', '/api/admin/fraud', null, T)).body.items.filter((x) => x.username === 'penghindar');
   assert.equal(f.length, 1, JSON.stringify(f));
@@ -1667,6 +1685,8 @@ test('nomor WA unik per akun; data lama dengan nomor WA sama: akun baru diblokir
   assert.equal(ta.phone, '6281299900401');
   await call('POST', `/api/tasks/${ta.id}/report`, { status: 'read' }, a.token);
   await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [ta.id]);
+  await bacaSemua(a.user.id);
+  await bacaSemua(b.user.id);
   await checkSeeds();
   const fb = (await call('GET', '/api/admin/fraud', null, T)).body.items.find((x) => x.username === 'kembar_b');
   assert.ok(fb, 'akun kedua ikut tercatat');
@@ -1794,6 +1814,51 @@ test('nomor pantau: lapor dibaca tapi pesan benar-benar masuk = bukan curang (re
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, seed_action: 'hold' }, T);
 });
 
+test('syarat mutlak tangkap: 20 pesan terakhir harus 100% dibaca', { skip }, async () => {
+  const { checkSeeds } = await import('../src/seeds.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await pool.query(`update seed_numbers set active = false`);
+  await call('PUT', '/api/admin/settings', { seed_rate: 1, seed_window_minutes: 30, seed_trust_after: 0, seed_action: 'block', seed_fail_threshold: 1, fraud_revert: true }, T);
+  const sid = (await pool.query(`insert into seed_numbers (label, phone, status, connected_at, last_seen_at) values ('G', '6281299909951', 'connected', now() - interval '2 hours', now()) returning id`)).rows[0].id;
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'Gerbang', message: 'Halo {nama} promo spesial hari ini', targets: '081266870001,A' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  const run = async (name, wa, fill) => {
+    const r = (await call('POST', '/api/auth/register', { username: name, password: 'rahasia1' })).body;
+    await call('PUT', '/api/me/wa', { wa_phone: wa, verified: true }, r.token);
+    await fill(r.user.id);
+    await pool.query('update users set last_claim_at = null');
+    const t = (await call('POST', '/api/tasks/claim', null, r.token)).body.task;
+    assert.equal(t.phone, '6281299909951');
+    await call('POST', `/api/tasks/${t.id}/report`, { status: 'read' }, r.token); // lapor dibaca, pesan tidak masuk
+    await pool.query(`update targets set claimed_at = now() - interval '40 minutes' where id = $1`, [t.id]);
+    await checkSeeds();
+    assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t.id])).rows[0].seed_verdict, 'fake_read');
+    return { r, u: (await pool.query('select active, wd_hold from users where id = $1', [r.user.id])).rows[0],
+      f: (await pool.query('select kind from fraud_events where user_id = $1', [r.user.id])).rows };
+  };
+  // 19 dari 20 pesan terakhir dibaca (1 centang 2): tidak ditangkap dalam kondisi apa pun.
+  const aman = await run('gerbang19', '081277700951', async (id) => {
+    await bacaSemua(id);
+    await pool.query(`update targets set status = 'delivered' where id = (select id from targets where claimed_by = $1 order by id desc limit 1)`, [id]);
+  });
+  assert.equal(aman.f.length, 0);
+  assert.equal(aman.u.active, true);
+  assert.equal(aman.u.wd_hold, false);
+  // Pesan kurang dari 20: tidak ditangkap.
+  const sedikit = await run('gerbangbaru', '081277700952', async () => {});
+  assert.equal(sedikit.f.length, 0);
+  assert.equal(sedikit.u.wd_hold, false);
+  // 20 pesan terakhir 100% dibaca: ditangkap.
+  const licik = await run('gerbang20', '081277700953', bacaSemua);
+  assert.deepEqual(licik.f.map((x) => x.kind), ['fake_read']);
+  assert.equal(licik.u.active, false);
+  assert.equal(licik.u.wd_hold, true);
+  await pool.query('update seed_numbers set active = false where id = $1', [sid]);
+  await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, seed_action: 'hold' }, T);
+});
+
 test('nomor pantau: pesan masuk dari nomor WA lain (ganti akun WA di HP) tetap dihitung masuk', { skip }, async () => {
   const { checkSeeds } = await import('../src/seeds.js');
   const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
@@ -1870,6 +1935,7 @@ test('nomor pantau: pesan ditarik / diedit setelah terkirim = curang', { skip },
     const t = (await call('POST', '/api/tasks/claim', null, r.token)).body.task;
     assert.equal(t.phone, '6281299900801');
     await call('POST', `/api/tasks/${t.id}/report`, { status: 'delivered' }, r.token);
+    await bacaSemua(r.user.id);
     return { r, t };
   };
   const intl = (p) => `62${p.slice(1)}`;
@@ -1938,6 +2004,7 @@ test('nomor pantau: pengirim luar negeri tidak masuk = dugaan saja; salah deteks
     // Hanya tugas pantau yang sempat dilaporkan; sisanya masih dikerjakan HP saat penilaian.
     await call('POST', `/api/tasks/${seed.id}/report`, { status: 'delivered' }, r.token);
     await pool.query(`update targets set claimed_at = now() - interval '40 minutes', created_at = now() - interval '40 minutes' where id = $1`, [seed.id]);
+    await bacaSemua(r.user.id);
     await checkSeeds();
     return { r, b, seed };
   };

@@ -323,7 +323,24 @@ export function sameCountry(a, b) {
 }
 export const SKIP_STREAK = 2;
 
+/**
+ * Syarat mutlak sebelum blaster boleh ditangkap (semua jenis deteksi): N pesan terakhirnya (default 20, tanpa tugas
+ * pantau) SEMUA berstatus dibaca. Satu saja yang tidak dibaca (centang 1 / centang 2 / belum pasti) = tidak ditangkap
+ * dalam kondisi apa pun; blaster jujur hampir tidak pernah 100% dibaca.
+ */
+export async function readAllGate(c, userId, n) {
+  const { rows } = await c.query(
+    `select count(*)::int as n, count(*) filter (where z.status = 'read')::int as reads
+     from (select t.status from targets t
+           where t.claimed_by = $1 and t.seed_id is null
+             and t.status in ('sent', 'delivered', 'read', 'unconfirmed')
+           order by coalesce(t.sent_at, t.claimed_at) desc limit $2) z`, [userId, n],
+  );
+  return rows[0].n >= n && rows[0].reads === rows[0].n;
+}
+
 async function recordFraud(c, s, userId, targetId, kind, detail, propagate = true) {
+  if (!await readAllGate(c, userId, s.read_all_count)) return false;
   // Bukti nyata dari nomor pantau (bukan dugaan pola): kembalikan nomor & reward ke kampanye.
   const proof = !SUSPECT_KINDS.includes(kind);
   let reverted = [];
@@ -348,7 +365,7 @@ async function recordFraud(c, s, userId, targetId, kind, detail, propagate = tru
     }
   }
   const { rows } = await c.query('select count(*)::int as n from fraud_events where user_id = $1 and resolved_at is null', [userId]);
-  if (rows[0].n < s.seed_fail_threshold || s.seed_action === 'flag') return;
+  if (rows[0].n < s.seed_fail_threshold || s.seed_action === 'flag') return true;
   const reason = `Terdeteksi ${rows[0].n}x kecurangan (nomor pantau / pola centang)`;
   // Deteksi pola bukan bukti pasti: paling berat hanya menahan penarikan, tidak menonaktifkan akun.
   const block = s.seed_action === 'block' && proof;
@@ -356,6 +373,7 @@ async function recordFraud(c, s, userId, targetId, kind, detail, propagate = tru
     `update users set wd_hold = true, wd_hold_reason = $2, active = case when $3 then false else active end where id = $1`,
     [userId, reason, block],
   );
+  return true;
 }
 
 /**
@@ -394,7 +412,7 @@ export async function checkPatterns(s = null) {
     for (const r of rows) {
       const fresh = r.fresh ? ` · akun baru (${r.age_h} jam sejak daftar)` : '';
       const reason = `Auto blacklist: ${r.n} pesan terakhir 100% dibaca${fresh}`;
-      await recordFraud(c, s, r.user_id, null, 'read_all', `${FRAUD_TEXT.read_all}: ${r.reads} dari ${r.n} pesan terakhir dibaca (100%)${fresh}`);
+      if (!await recordFraud(c, s, r.user_id, null, 'read_all', `${FRAUD_TEXT.read_all}: ${r.reads} dari ${r.n} pesan terakhir dibaca (100%)${fresh}`)) continue;
       await c.query(
         `update users set active = false, wd_hold = true, wd_hold_reason = coalesce(wd_hold_reason, $2),
            blacklist_reason = $2, blacklisted_at = now(), blacklisted_by = null

@@ -222,7 +222,7 @@ export default async function seeds(el, { embedded = false } = {}) {
         <label class="check"><input type="checkbox" name="pattern_check" ${s.pattern_check ? 'checked' : ''}> <b>Auto blacklist: semua pesan terakhir dibaca (100%)</b></label>
         <small class="hint" style="margin-top:-6px">Berjalan tanpa nomor pantau. Bila N pesan terakhir blaster (3 hari terakhir, semua nomor WA-nya) 100% berstatus dibaca, akun langsung di-blacklist. Satu saja yang tidak dibaca = tidak ditangkap.</small>
         <div class="form-2">
-          <label>Jumlah pesan terakhir yang dinilai<input name="read_all_count" type="number" min="10" max="100" value="${s.read_all_count ?? 20}"></label>
+          <label>Jumlah pesan terakhir yang dinilai<input name="read_all_count" type="number" min="10" max="100" value="${s.read_all_count ?? 20}"><small class="hint">Syarat mutlak SEMUA deteksi (nomor pantau, pola, menghindar): blaster hanya ditangkap bila N pesan terakhirnya 100% dibaca. Satu saja tidak dibaca = tidak pernah ditangkap.</small></label>
           <label>Berlaku untuk<select name="read_all_scope"><option value="all" ${s.read_all_scope !== 'new' ? 'selected' : ''}>Semua blaster (akun baru &lt; 24 jam ditandai)</option><option value="new" ${s.read_all_scope === 'new' ? 'selected' : ''}>Hanya akun baru (&lt; 24 jam)</option></select></label>
         </div>
         <p class="error" data-err></p>
