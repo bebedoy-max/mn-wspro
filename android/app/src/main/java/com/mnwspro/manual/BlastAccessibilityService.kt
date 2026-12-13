@@ -1141,7 +1141,14 @@ class BlastAccessibilityService : AccessibilityService() {
      * Simpan nomor ke kontak HP (yang belum ada saja), lalu tunggu WhatsApp menyinkronkan kontak baru.
      * Kontak buatan APRO yang sudah 24 jam dihapus otomatis.
      */
+    @Volatile private var coverHold = false
+
     private suspend fun saveContacts(phones: List<String>, task: Task) {
+        coverHold = true
+        try { saveContactsInner(phones, task) } finally { coverHold = false }
+    }
+
+    private suspend fun saveContactsInner(phones: List<String>, task: Task) {
         Contacts.cleanup(this)
         if (!Contacts.granted(this)) {
             Engine.status("Simpan kontak dilewati: izin kontak belum diberikan")
@@ -1280,7 +1287,8 @@ class BlastAccessibilityService : AccessibilityService() {
             var reported = false
             while (isActive) {
                 delay(700)
-                val wa = waRoots(prefs.waPackage).isNotEmpty()
+                // Saat menyimpan kontak WhatsApp memang belum dibuka: penutup jangan minggir.
+                val wa = coverHold || waRoots(prefs.waPackage).isNotEmpty()
                 missing = if (wa) 0 else missing + 1
                 cover.setPassThrough(missing >= 5)
                 if (missing >= 8 && !reported) {
