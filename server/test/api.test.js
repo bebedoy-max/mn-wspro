@@ -2197,3 +2197,16 @@ test('push instan FCM: token HP, kunci service account, polling tidak dobel', { 
   assert.deepEqual((await ev('&push=1')).filter((t) => t === 'A' || t === 'B'), ['B']);
   assert.equal((await call('DELETE', '/api/push/token', { token: 'tok-'.padEnd(40, 'a') }, r.token)).status, 200);
 });
+
+test('update APK baru: notifikasi otomatis berisi versi & catatan rilis', { skip }, async () => {
+  const { onAppRelease, pushEvent } = await import('../src/events.js');
+  await onAppRelease({ version_name: '9.9.9', version_code: 99999, notes: '• Simpan kontak\n• Push instan' });
+  await onAppRelease({ version_name: '9.9.9', version_code: 99999, notes: 'dobel' }); // sekali per build
+  const { rows } = await pool.query(`select * from push_notifications where source = 'update' and schedule_key = 'apk:99999'`);
+  assert.equal(rows.length, 1);
+  const ev = pushEvent(rows[0], 'id');
+  assert.equal(ev.title, 'Update APRO BC 9.9.9 tersedia 🚀');
+  assert.match(ev.body, /Push instan/);
+  assert.equal(ev.code, '99999');
+  assert.match(pushEvent({ ...rows[0], body: null }, 'en').body, /latest version/);
+});

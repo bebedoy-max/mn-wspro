@@ -9,30 +9,35 @@ const usdt = (n) => `${Number(n || 0).toFixed(2)} USDT`;
 
 const T = {
   id: {
+    update_t: 'Update APRO BC {version} tersedia 🚀', update_b: 'Buka APRO BC lalu pasang versi terbaru.',
     data_t: 'Data baru masuk!', data_b: 'Nomor baru sudah ditambahkan ke kampanye. Buka APRO BC lalu tekan START.',
     campaign_t: 'Kampanye baru dimulai!', campaign_b: 'Ada pesan baru untuk dikirim. Buka APRO BC lalu tekan START untuk mulai dapat reward.',
     paid_t: 'Penarikan dibayar ✅', paid_b: '{amount} ke {method} sudah dikirim. Cek rekening kamu.',
     rejected_t: 'Penarikan ditolak', rejected_b: '{amount} dikembalikan ke saldo.{note}',
   },
   en: {
+    update_t: 'APRO BC {version} update available 🚀', update_b: 'Open APRO BC and install the latest version.',
     data_t: 'New data added!', data_b: 'New numbers were added to the campaign. Open APRO BC and tap START.',
     campaign_t: 'New campaign started!', campaign_b: 'There are new messages to send. Open APRO BC and tap START to start earning.',
     paid_t: 'Withdrawal paid ✅', paid_b: '{amount} to {method} has been sent. Check your account.',
     rejected_t: 'Withdrawal rejected', rejected_b: '{amount} has been returned to your balance.{note}',
   },
   zh: {
+    update_t: 'APRO BC {version} 更新已发布 🚀', update_b: '打开 APRO BC 安装最新版本。',
     data_t: '新数据已加入！', data_b: '活动中已加入新号码。打开 APRO BC 点击 START。',
     campaign_t: '新活动开始了！', campaign_b: '有新消息需要发送。打开 APRO BC 点击 START 开始赚取奖励。',
     paid_t: '提现已到账 ✅', paid_b: '{amount} 已发送到 {method}，请查看你的账户。',
     rejected_t: '提现被拒绝', rejected_b: '{amount} 已退回余额。{note}',
   },
   hi: {
+    update_t: 'APRO BC {version} अपडेट उपलब्ध 🚀', update_b: 'APRO BC खोलें और नया संस्करण इंस्टॉल करें।',
     data_t: 'नया डेटा आया!', data_b: 'कैंपेन में नए नंबर जोड़े गए हैं। APRO BC खोलें और START दबाएँ।',
     campaign_t: 'नया कैंपेन शुरू!', campaign_b: 'भेजने के लिए नए मैसेज हैं। APRO BC खोलें और कमाई शुरू करने के लिए START दबाएँ।',
     paid_t: 'निकासी का भुगतान हुआ ✅', paid_b: '{amount} {method} पर भेज दिए गए। अपना अकाउंट जाँचें।',
     rejected_t: 'निकासी अस्वीकृत', rejected_b: '{amount} बैलेंस में लौटा दिए गए।{note}',
   },
   ur: {
+    update_t: 'APRO BC {version} اپڈیٹ دستیاب 🚀', update_b: 'APRO BC کھولیں اور نیا ورژن انسٹال کریں۔',
     data_t: 'نیا ڈیٹا آ گیا!', data_b: 'کیمپین میں نئے نمبر شامل کیے گئے ہیں۔ APRO BC کھولیں اور START دبائیں۔',
     campaign_t: 'نئی کیمپین شروع!', campaign_b: 'بھیجنے کے لیے نئے میسج ہیں۔ APRO BC کھولیں اور کمائی شروع کرنے کے لیے START دبائیں۔',
     paid_t: 'نکاسی ادا ہو گئی ✅', paid_b: '{amount} {method} پر بھیج دیے گئے۔ اپنا اکاؤنٹ چیک کریں۔',
@@ -60,7 +65,7 @@ export async function eventsFor(userId, since, lang, pushOn = false) {
   for (const w of wds) events.push(wdEvent(w, lang));
   // Notifikasi dari admin (manual / terjadwal) dan pemicu otomatis (kampanye baru, data baru, jadwal harian).
   const { rows: push } = await pool.query(
-    `select id, title, body, source from push_notifications
+    `select id, title, body, source, schedule_key from push_notifications
      where send_at > $2 and send_at <= $3 and (user_id is null or user_id = $1) ${pushOn ? 'and pushed_at is null' : ''}
      order by send_at limit 5`, [userId, t, now],
   );
@@ -83,6 +88,10 @@ export function wdEvent(w, lang) {
 /** Teks notifikasi dari admin / pemicu otomatis. */
 export function pushEvent(n, lang) {
   const L = langOf(lang);
+  // Update APK: judul menyimpan nama versi, isi = catatan rilis dari admin (kosong = teks bawaan).
+  if (n.source === 'update') {
+    return { id: `n${n.id}`, type: 'update', title: fill(L.update_t, { version: n.title || '' }), body: n.body || L.update_b, code: n.schedule_key?.split(':')[1] };
+  }
   const def = n.source === 'campaign' ? [L.campaign_t, L.campaign_b] : n.source === 'data' ? [L.data_t, L.data_b] : ['APRO BC', ''];
   return { id: `n${n.id}`, type: n.source, title: n.title || def[0], body: n.body || def[1] };
 }
@@ -129,4 +138,13 @@ export async function runSchedules(nowMs = Date.now()) {
     if (await queuePush({ title: j.title, body: j.body, source: 'schedule', scheduleKey: `${j.id}:${day}` })) sent++;
   }
   return sent;
+}
+
+/** Pemicu otomatis: APK versi baru diunggah admin -> push ke semua blaster (sekali per build). */
+export async function onAppRelease(release) {
+  const s = await getSettings();
+  if (!s.notif_update || !release) return;
+  await queuePush({
+    title: release.version_name, body: release.notes || null, source: 'update', scheduleKey: `apk:${release.version_code}`,
+  });
 }

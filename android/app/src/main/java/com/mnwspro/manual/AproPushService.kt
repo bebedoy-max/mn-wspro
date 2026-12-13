@@ -25,6 +25,11 @@ class AproPushService : FirebaseMessagingService() {
         val d = message.data
         val title = d["title"] ?: message.notification?.title ?: return
         val body = d["body"] ?: message.notification?.body ?: ""
+        // Notifikasi update dari push: pengecekan update berkala tidak perlu memberi tahu versi ini lagi.
+        if (d["type"] == "update") d["code"]?.toIntOrNull()?.let { code ->
+            val prefs = Prefs(applicationContext)
+            if (code > prefs.notifiedVersion) prefs.notifiedVersion = code
+        }
         Events.show(applicationContext, d["id"] ?: "p${System.currentTimeMillis()}", title, body)
     }
 }

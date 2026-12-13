@@ -2,12 +2,13 @@
 // (kampanye baru, data baru, penarikan diproses), jadwal harian, riwayat, dan push instan (Firebase).
 import { $, $$, api, badge, confirmBox, empty, esc, icon, modal, modalHead, num, pageHead, table, tabs, time, toast } from '../lib.js';
 
-const SOURCE = { manual: 'Manual', campaign: 'Kampanye baru', data: 'Data baru', schedule: 'Jadwal harian' };
+const SOURCE = { manual: 'Manual', campaign: 'Kampanye baru', data: 'Data baru', schedule: 'Jadwal harian', update: 'Update APK' };
 const wibNow = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 16);
 const AUTO = [
   ['campaign', 'Kampanye baru dijalankan', 'Saat admin menekan Jalankan pada kampanye.', true],
   ['data', 'Data / nomor baru masuk', 'Saat nomor ditambahkan ke kampanye berjalan (maks 1× per 10 menit).', true],
   ['wd', 'Penarikan diproses', 'Ke blaster yang bersangkutan saat penarikannya dibayar / ditolak, lengkap dengan jumlahnya.', false],
+  ['update', 'Update APK baru', 'Saat APK versi baru diunggah di Pengaturan → APK: judul berisi nomor versi, isi = catatan rilis (Apa yang baru).', false],
 ];
 
 export default async function notifications(el) {
@@ -190,7 +191,7 @@ export default async function notifications(el) {
         `<button type="button" data-hf="${k}" class="${hf === k ? 'active' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="panel-body">${items.length ? table(['Waktu', 'Judul & pesan', 'Penerima', 'Sumber', 'Status', ''], items.map((n) => `<tr>
         <td class="m-t">${time(n.send_at)}</td>
-        <td class="m-d"><b>${esc(n.title || '(teks bawaan)')}</b><span class="sub">${esc(n.body || 'Sesuai bahasa aplikasi blaster')}</span></td>
+        <td class="m-d"><b>${esc(n.source === 'update' ? `Update APRO BC ${n.title || ''}` : n.title || '(teks bawaan)')}</b><span class="sub">${esc(n.body || 'Sesuai bahasa aplikasi blaster')}</span></td>
         <td class="m-s">${n.username ? esc(n.username) : 'Semua blaster'}</td>
         <td class="m-hide">${SOURCE[n.source] || n.source}${n.created_by_name ? `<span class="sub">oleh ${esc(n.created_by_name)}</span>` : ''}</td>
         <td class="m-c">${n.scheduled ? badge('pending', 'Terjadwal') : n.pushed_at ? badge('delivered', 'Terkirim · push') : badge('delivered', 'Terkirim')}</td>

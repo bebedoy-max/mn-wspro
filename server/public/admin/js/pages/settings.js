@@ -291,6 +291,7 @@ export default async function settings(el) {
       desc: r ? `Versi aktif <b>${esc(r.version_name)}</b> (build ${r.version_code}) · ${mb(r.size)} · diunggah ${time(r.created_at)} ${r.force_update ? badge('failed', 'Wajib') : ''}` : 'Belum ada APK yang diunggah.',
       body: `<label>File APK <input type="file" id="apkFile" accept=".apk,application/vnd.android.package-archive"></label>
         <label>Apa yang baru (opsional, satu poin per baris)<textarea id="apkNotes" rows="3" maxlength="2000">${esc(r?.notes || '')}</textarea></label>
+        <p class="hint">Saat APK baru diunggah, notifikasi "Update APRO BC (versi)" berisi catatan ini langsung dikirim ke semua blaster (bisa dimatikan di Notifikasi → Otomatis).</p>
         <label class="check"><input type="checkbox" id="apkForce"${r?.force_update ? ' checked' : ''}> Update wajib (blaster tidak bisa START sebelum update)</label>
         <div class="row-btns top"><button type="button" id="apkUpload">${icon('download')} Unggah APK</button>
         ${r ? '<button type="button" class="ghost" id="apkMeta">Simpan catatan & status wajib</button>' : ''}</div>

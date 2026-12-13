@@ -88,6 +88,7 @@ export const DEFAULTS = {
   notif_data_title: '',
   notif_data_body: '',
   notif_wd: true,
+  notif_update: true, // APK versi baru diunggah -> notifikasi berisi versi & catatan rilis
   notif_schedules: [], // [{ id, time: 'HH:MM' (WIB), title, body, enabled }]
   telegram_bot_token: '',
   payout_channel_enabled: false, // posting bukti penarikan ke channel
@@ -163,6 +164,7 @@ export function normalizeSettings(raw) {
     notif_data_title: text(s.notif_data_title, 80),
     notif_data_body: text(s.notif_data_body, 300),
     notif_wd: bool(s.notif_wd, true),
+    notif_update: bool(s.notif_update, true),
     notif_schedules: (Array.isArray(s.notif_schedules) ? s.notif_schedules : []).slice(0, 10)
       .map((x, i) => ({
         id: typeof x?.id === 'string' && /^[a-z0-9]{4,16}$/.test(x.id) ? x.id : `s${i}${Date.now().toString(36)}`,

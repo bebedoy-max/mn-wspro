@@ -73,7 +73,7 @@ async function sendOne(sa, bearer, token, ev) {
       // Seperti WSPro: blok notification ditampilkan Android sendiri walau aplikasi tertutup / dimatikan sistem,
       // memakai kanal & suara "Aprooo" aplikasi. Saat aplikasi terbuka, data dipakai aplikasi untuk menampilkannya.
       notification: { title: String(ev.title || 'APRO BC'), body: String(ev.body || '') },
-      data: { id: String(ev.id), type: String(ev.type || ''), title: String(ev.title || ''), body: String(ev.body || '') },
+      data: { id: String(ev.id), type: String(ev.type || ''), title: String(ev.title || ''), body: String(ev.body || ''), ...(ev.code ? { code: String(ev.code) } : {}) },
       android: {
         priority: 'HIGH', ttl: '86400s',
         notification: { channel_id: 'apro_events_v1', sound: 'aprooo', tag: String(ev.id), notification_priority: 'PRIORITY_HIGH', default_vibrate_timings: true },

@@ -10,7 +10,7 @@ import {
 import { normalizeOwnPhone, parseTargets, renderMessage, unknownPlaceholders } from '../message.js';
 import { decodeImage } from '../media.js';
 import { roundCandidate, roundStatsSql } from '../tasks.js';
-import { onCampaignStarted, onDataAdded, queuePush } from '../events.js';
+import { onAppRelease, onCampaignStarted, onDataAdded, queuePush } from '../events.js';
 import { getSettings, normalizeSettings, saveSettings } from '../settings.js';
 import { botUsername, callTelegram, postPayout } from '../telegram.js';
 import { reportsRouter } from './reports.js';
@@ -839,7 +839,10 @@ adminRouter.get('/app-release', requireSuperAdmin, wrap(async (_req, res) => {
 }));
 
 adminRouter.put('/app-release', requireSuperAdmin, wrap(async (req, res) => {
-  res.json({ release: await uploadRelease(req.user.id, req.body ?? {}) });
+  const release = await uploadRelease(req.user.id, req.body ?? {});
+  // Notifikasi update ke semua blaster (versi + catatan rilis). Gagal antre tidak menggagalkan unggah.
+  await onAppRelease(release).catch((e) => console.error('[push update]', e.message));
+  res.json({ release });
 }));
 
 adminRouter.patch('/app-release', requireSuperAdmin, wrap(async (req, res) => {
