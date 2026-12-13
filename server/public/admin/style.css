@@ -282,11 +282,19 @@ dialog.modal::backdrop { background: rgb(2 12 11 / .62); backdrop-filter: blur(2
 form.modal-body .modal-foot { margin: 16px -20px -16px; }
 .modal-foot.spread { justify-content: space-between; }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin-top: 10px; }
-#toasts { position: fixed; right: 16px; bottom: 16px; z-index: 100; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
-.toast { padding: 11px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); color: var(--text); box-shadow: 0 12px 30px -10px var(--shade); font-size: 13px; transition: opacity .4s, transform .4s; }
-.toast.tone-ok { border-left: 4px solid var(--ok); }
-.toast.tone-bad { border-left: 4px solid var(--bad); }
-.toast.out { opacity: 0; transform: translateY(8px); }
+#toasts { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; pointer-events: none; }
+.toast { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(420px, calc(100vw - 32px)); padding: 16px 22px 16px 16px; border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 14%, var(--card)), var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 55%, var(--line));
+  color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.4;
+  box-shadow: 0 24px 60px -12px rgb(0 0 0 / .6); animation: toast-in .22s cubic-bezier(.2, .9, .3, 1.3); transition: opacity .25s, transform .25s; }
+#toasts:has(.toast:not(.out)) { background: rgb(0 0 0 / .32); }
+#toasts { transition: background .25s; }
+.toast-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; font-size: 16px; font-weight: 800; }
+.toast.tone-ok .toast-ic { background: var(--brand); color: var(--brand-ink); box-shadow: 0 0 0 5px color-mix(in srgb, var(--brand) 20%, transparent); }
+.toast.tone-bad { background: linear-gradient(135deg, color-mix(in srgb, var(--bad) 16%, var(--card)), var(--card)); border-color: color-mix(in srgb, var(--bad) 60%, var(--line)); }
+.toast.tone-bad .toast-ic { background: var(--bad); color: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, var(--bad) 22%, transparent); }
+.toast.out { opacity: 0; transform: scale(.94); }
+@keyframes toast-in { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: none; } }
 
 /* ---------- Responsif ---------- */
 /* Menu atas menyesuaikan ruang (diatur app.js lewat data-fit): 1 = sembunyikan Live, 2 = nama admin,
@@ -311,7 +319,6 @@ form.modal-body .modal-foot { margin: 16px -20px -16px; }
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-3 > .panel { grid-column: 1 / -1; }
   .page-head h1 { font-size: 23px; }
-  #toasts { bottom: 84px; }
 }
 @media (max-width: 640px) {
   /* Tabel menjadi daftar kartu agar tidak perlu digeser ke samping. */
@@ -435,7 +442,6 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
     background: var(--brand); color: var(--brand-ink); box-shadow: 0 8px 18px -6px rgb(0 0 0 / .5); pointer-events: none; }
   .am-nav-bubble .ic { width: 21px; height: 21px; }
   .am-nav-label { position: absolute; bottom: 6px; left: clamp(34px, var(--am-x), calc(100% - 34px)); transform: translateX(-50%); font-size: 10px; font-weight: 700; white-space: nowrap; color: var(--text); pointer-events: none; }
-  #toasts { bottom: 96px; }
 
   /* Pop up menjadi lembar bawah */
   dialog.modal, dialog.modal.wide, dialog.modal.xwide { width: 100%; max-width: 100%; margin: auto 0 0; max-height: calc(100dvh - 44px); border-width: 1px 0 0; border-radius: 28px 28px 0 0;

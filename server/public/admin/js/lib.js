@@ -251,13 +251,19 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
 // ---------- Toast & salin ----------
 export function toast(msg, tone = 'ok') {
+  // Pop up info di tengah layar (admin, aplikasi HP & PC) agar pasti terlihat; ketuk untuk menutup.
   let box = $('#toasts');
   if (!box) { box = Object.assign(document.createElement('div'), { id: 'toasts' }); document.body.appendChild(box); }
+  while (box.children.length >= 3) box.firstElementChild.remove();
   const el = Object.assign(document.createElement('div'), { className: `toast tone-${tone}` });
-  el.textContent = msg;
+  el.setAttribute('role', tone === 'bad' ? 'alert' : 'status');
+  const ic = Object.assign(document.createElement('span'), { className: 'toast-ic', textContent: tone === 'bad' ? '!' : '✓' });
+  const tx = Object.assign(document.createElement('span'), { className: 'toast-tx', textContent: String(msg ?? '') });
+  el.append(ic, tx);
   box.appendChild(el);
-  setTimeout(() => el.classList.add('out'), 3200);
-  setTimeout(() => el.remove(), 3700);
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+  el.addEventListener('click', close);
+  setTimeout(close, tone === 'bad' ? 4200 : 2800);
 }
 
 export async function copy(text, label = 'Disalin') {
