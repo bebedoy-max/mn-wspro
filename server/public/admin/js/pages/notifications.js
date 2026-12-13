@@ -1,194 +1,252 @@
-// Pusat notifikasi bersuara ke aplikasi blaster (APK 1.10+): kirim manual / terjadwal,
-// pemicu otomatis (kampanye baru, data baru, penarikan diproses) dan jadwal harian.
-import { $, $$, api, badge, confirmBox, empty, esc, icon, pageHead, panel, table, time, toast } from '../lib.js';
+// Pusat notifikasi bersuara "Aprooo" ke aplikasi blaster: kirim manual / terjadwal, pemicu otomatis
+// (kampanye baru, data baru, penarikan diproses), jadwal harian, riwayat, dan push instan (Firebase).
+import { $, $$, api, badge, confirmBox, empty, esc, icon, modal, modalHead, num, pageHead, table, tabs, time, toast } from '../lib.js';
 
 const SOURCE = { manual: 'Manual', campaign: 'Kampanye baru', data: 'Data baru', schedule: 'Jadwal harian' };
 const wibNow = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 16);
+const AUTO = [
+  ['campaign', 'Kampanye baru dijalankan', 'Saat admin menekan Jalankan pada kampanye.', true],
+  ['data', 'Data / nomor baru masuk', 'Saat nomor ditambahkan ke kampanye berjalan (maks 1× per 10 menit).', true],
+  ['wd', 'Penarikan diproses', 'Ke blaster yang bersangkutan saat penarikannya dibayar / ditolak, lengkap dengan jumlahnya.', false],
+];
 
 export default async function notifications(el) {
   let settings = null;
-  el.innerHTML = pageHead('Notifikasi', 'Notifikasi bersuara "Aprooo" ke HP blaster. Dengan push instan (Firebase) langsung sampai dalam hitungan detik walau aplikasi tertutup (APK 1.12.0+); tanpa itu ±30 detik saat aplikasi terbuka, maks ±15 menit saat tertutup.')
-    + `<div id="nFcm"></div><div class="grid-2 notif-grid"><div id="nSend"></div><div id="nAuto"></div></div><div id="nSched"></div><div id="nHist"></div>`;
+  let fcm = null;
+  let hist = { items: [], recipients: 0 };
+  let rows = [];
+  let tab = 'send';
+  let hf = 'all';
 
-  // ---------- Push instan (Firebase Cloud Messaging) ----------
-  async function loadFcm() {
-    const c = await api('GET', '/admin/push-config').catch(() => null);
-    if (!c) { $('#nFcm').innerHTML = ''; return; }
-    $('#nFcm').innerHTML = panel({
-      title: 'Push instan (Firebase)',
-      desc: 'Notifikasi langsung muncul di HP blaster dalam hitungan detik, walau aplikasi APRO BC tertutup (seperti WSPro).',
-      actions: c.configured ? badge('success', 'Aktif') : badge('failed', 'Belum diatur'),
-      body: `<div class="kv"><span>Project Firebase</span><b>${esc(c.project_id || '–')}</b></div>
-        <div class="kv"><span>HP terdaftar</span><b>${c.tokens} HP · ${c.users} blaster</b></div>
-        ${c.source === 'env' ? '<p class="hint">Kunci dari variabel server FCM_SERVICE_ACCOUNT.</p>' : `
-        <form id="fcmForm" class="form-col" style="margin-top:10px">
-          <label>Kunci service account Firebase (JSON)<textarea name="sa" rows="3" placeholder='${c.configured ? 'Tersimpan. Tempel kunci baru untuk mengganti.' : 'Tempel isi file JSON service account dari Firebase Console'}'></textarea></label>
-          <label class="file-pick">${icon('file')} Atau pilih file .json<input type="file" accept=".json,application/json" hidden></label>
-          <p class="error" data-err></p>
-          <div class="row-btns"><button type="submit">${icon('check')} Simpan kunci</button>
-            ${c.configured ? '<button type="button" class="ghost" data-clear>Hapus kunci</button>' : ''}</div>
-        </form>`}
-        ${c.configured ? `<form id="fcmTest" class="form-2" style="margin-top:12px;align-items:end">
-          <label>Kirim uji ke (kosongkan = semua blaster)<input name="username" placeholder="username blaster" autocomplete="off"></label>
-          <button type="submit" class="ghost">${icon('send')} Kirim uji</button></form>` : ''}` });
-    const f = $('#fcmForm');
-    if (f) {
-      $('input[type=file]', f).addEventListener('change', async (e) => { const file = e.target.files?.[0]; if (file) f.sa.value = await file.text(); });
-      f.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!f.sa.value.trim()) { $('[data-err]', f).textContent = 'Tempel kunci service account dulu'; return; }
-        try { await api('PUT', '/admin/push-config', { service_account: f.sa.value }); toast('Kunci Firebase tersimpan'); loadFcm(); }
-        catch (ex) { $('[data-err]', f).textContent = ex.message; }
-      });
-      $('[data-clear]', f)?.addEventListener('click', async () => {
-        if (!(await confirmBox('Hapus kunci Firebase?', 'Notifikasi kembali memakai cek berkala (tidak instan).'))) return;
-        await api('PUT', '/admin/push-config', { service_account: '' }); toast('Kunci Firebase dihapus'); loadFcm();
-      });
-    }
-    $('#fcmTest')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        const r = await api('POST', '/admin/push-test', { username: e.target.username.value.trim() });
-        toast(r.sent ? `Terkirim ke ${r.sent} HP${r.failed ? ` · ${r.failed} gagal` : ''}` : 'Belum ada HP terdaftar (pasang APK 1.12.0+ lalu login)', r.sent ? 'ok' : 'bad');
-      } catch (ex) { toast(ex.message, 'bad'); }
-    });
+  el.innerHTML = pageHead('Notifikasi', 'Notifikasi bersuara "Aprooo" ke HP blaster.', '<div id="nFcmBtn"></div>')
+    + '<div id="nStats" class="nt-stats"></div><div id="nTabs" class="nt-tabs"></div><div id="nBody"></div>';
+
+  // ---------- Ringkasan ----------
+  const scheduledCount = () => hist.items.filter((n) => n.scheduled).length;
+  function renderTop() {
+    const on = !!fcm?.configured;
+    $('#nFcmBtn').innerHTML = fcm ? `<button type="button" class="nt-fcm ${on ? 'on' : ''}" id="fcmOpen">
+      <span class="dot"></span>${on ? 'Push instan aktif' : 'Aktifkan push instan'}${icon('settings')}</button>` : '';
+    const card = (ic, label, value, sub, tone = '') => `<div class="nt-stat ${tone}"><span class="ic-box">${icon(ic)}</span>
+      <div><small>${label}</small><b>${value}</b><span>${sub}</span></div></div>`;
+    $('#nStats').innerHTML = [
+      card('bell', 'Pengiriman', on ? 'Instan' : 'Berkala', on ? '≤ 5 detik, walau aplikasi tertutup' : '±30 dtk aplikasi terbuka · ±15 mnt tertutup', on ? 'good' : 'warn'),
+      card('phone', 'HP terdaftar push', fcm ? `${num(fcm.tokens)} HP` : '–', fcm ? `${num(fcm.users)} blaster · APK 1.12.1+` : 'Khusus super admin'),
+      card('users', 'Blaster aktif', num(hist.recipients), 'Penerima "Semua blaster"'),
+      card('clock', 'Terjadwal', num(scheduledCount()), `${rows.filter((r) => r.enabled).length} jadwal harian aktif`),
+    ].join('');
+    $('#nTabs').innerHTML = tabs([['send', 'Kirim'], ['auto', 'Otomatis'], ['sched', 'Jadwal harian', rows.length], ['hist', 'Riwayat', hist.items.length]], tab);
   }
-  loadFcm();
-
-  // ---------- Kirim manual ----------
-  $('#nSend').innerHTML = panel({
-    title: 'Kirim notifikasi', desc: 'Ke semua blaster atau satu blaster, sekarang atau terjadwal.',
-    body: `<form id="sendForm" class="form-col">
-      <label>Judul<input name="title" maxlength="80" required placeholder="Contoh: Bonus malam ini 🔥"></label>
-      <label>Pesan<textarea name="body" rows="3" maxlength="300" required placeholder="Contoh: Reward naik jadi Rp1.500/pesan sampai jam 23.00. Ayo START!"></textarea></label>
-      <div class="form-2">
-        <label>Penerima<select name="target"><option value="all">Semua blaster</option><option value="one">Satu blaster</option></select></label>
-        <label class="hidden" data-user>Username blaster<input name="username" autocomplete="off"></label>
-      </div>
-      <div class="form-2">
-        <label>Waktu kirim<select name="when"><option value="now">Sekarang</option><option value="later">Jadwalkan</option></select></label>
-        <label class="hidden" data-at>Tanggal & jam (WIB)<input name="send_at" type="datetime-local" min="${wibNow()}"></label>
-      </div>
-      <div class="notif-preview"><span class="np-icon">${icon('bell')}</span><div><b data-pt>Judul notifikasi</b><span data-pb>Isi pesan tampil di sini</span></div><small>APRO BC · sekarang</small></div>
-      <p class="error" data-err></p>
-      <button type="submit">${icon('send')} Kirim</button>
-    </form>` });
-  const f = $('#sendForm');
-  const sync = () => {
-    $('[data-user]', f).classList.toggle('hidden', f.target.value !== 'one');
-    $('[data-at]', f).classList.toggle('hidden', f.when.value !== 'later');
-    $('[data-pt]', f).textContent = f.title.value || 'Judul notifikasi';
-    $('[data-pb]', f).textContent = f.body.value || 'Isi pesan tampil di sini';
-  };
-  f.addEventListener('input', sync);
-  f.addEventListener('change', sync);
-  f.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    $('[data-err]', f).textContent = '';
-    const body = { title: f.title.value, body: f.body.value };
-    if (f.target.value === 'one') {
-      if (!f.username.value.trim()) { $('[data-err]', f).textContent = 'Isi username blaster'; return; }
-      body.username = f.username.value.trim();
-    }
-    if (f.when.value === 'later') {
-      if (!f.send_at.value) { $('[data-err]', f).textContent = 'Pilih tanggal & jam kirim'; return; }
-      body.send_at = `${f.send_at.value}:00+07:00`;
-    }
-    try {
-      await api('POST', '/admin/push', body);
-      toast(body.send_at ? 'Notifikasi dijadwalkan' : 'Notifikasi dikirim');
-      f.reset(); sync(); loadHistory();
-    } catch (ex) { $('[data-err]', f).textContent = ex.message; }
+  el.addEventListener('click', (e) => {
+    const t = e.target.closest('#nTabs [data-tab]');
+    if (t) { tab = t.dataset.tab; renderTop(); renderBody(); return; }
+    if (e.target.closest('#fcmOpen')) fcmDialog();
   });
 
-  // ---------- Otomatis ----------
-  const autoRow = (key, label, desc, custom) => `<div class="auto-row">
-      <label class="check"><input type="checkbox" name="notif_${key}"> <b>${label}</b></label><p class="hint">${desc}</p>
-      ${custom ? `<div class="auto-custom"><input name="notif_${key}_title" maxlength="80" placeholder="Judul (kosong = teks bawaan sesuai bahasa)">
-        <input name="notif_${key}_body" maxlength="300" placeholder="Pesan (kosong = teks bawaan sesuai bahasa)"></div>` : ''}</div>`;
-  function renderAuto() {
-    $('#nAuto').innerHTML = panel({
-      title: 'Notifikasi otomatis', desc: 'Dikirim sendiri oleh sistem saat kejadian terjadi.',
-      body: `<form id="autoForm">
-        ${autoRow('campaign', 'Kampanye baru dijalankan', 'Saat admin menekan Jalankan pada kampanye.', true)}
-        ${autoRow('data', 'Data / nomor baru masuk', 'Saat nomor ditambahkan ke kampanye yang sedang berjalan (maks 1x per 10 menit).', true)}
-        ${autoRow('wd', 'Penarikan diproses', 'Ke blaster yang bersangkutan saat penarikannya dibayar atau ditolak (teks otomatis berisi jumlah).', false)}
-        <p class="ok" data-ok></p><p class="error" data-err></p>
-        <button type="submit">${icon('check')} Simpan</button></form>` });
-    const a = $('#autoForm');
-    for (const k of ['campaign', 'data', 'wd']) a[`notif_${k}`].checked = !!settings[`notif_${k}`];
-    for (const k of ['campaign_title', 'campaign_body', 'data_title', 'data_body']) a[`notif_${k}`].value = settings[`notif_${k}`] || '';
-    a.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const body = {};
-      for (const k of ['campaign', 'data', 'wd']) body[`notif_${k}`] = a[`notif_${k}`].checked;
-      for (const k of ['campaign_title', 'campaign_body', 'data_title', 'data_body']) body[`notif_${k}`] = a[`notif_${k}`].value;
-      try { settings = (await api('PUT', '/admin/settings', body)).settings; toast('Notifikasi otomatis tersimpan'); } catch (ex) { $('[data-err]', a).textContent = ex.message; }
-    });
+  // ---------- Isi per tab ----------
+  function renderBody() {
+    if (tab === 'send') renderSend();
+    else if (tab === 'auto') renderAuto();
+    else if (tab === 'sched') renderSched();
+    else renderHist();
   }
 
-  // ---------- Jadwal harian ----------
-  let rows = [];
+  // Kirim manual
+  function renderSend() {
+    $('#nBody').innerHTML = `<section class="panel"><div class="panel-body nt-send">
+      <form id="sendForm" class="form-col">
+        <label><span class="lbl-row">Judul <small data-c="title">0/80</small></span><input name="title" maxlength="80" required placeholder="Contoh: Bonus malam ini 🔥"></label>
+        <label><span class="lbl-row">Pesan <small data-c="body">0/300</small></span><textarea name="body" rows="4" maxlength="300" required placeholder="Contoh: Reward naik jadi Rp1.500/pesan sampai jam 23.00. Ayo START!"></textarea></label>
+        <div class="nt-opt"><span>Penerima</span><div class="rf-seg" data-seg="target">
+          <button type="button" data-v="all" class="active">Semua blaster</button><button type="button" data-v="one">Satu blaster</button></div></div>
+        <label class="hidden" data-user>Username blaster<input name="username" autocomplete="off" placeholder="username"></label>
+        <div class="nt-opt"><span>Waktu</span><div class="rf-seg" data-seg="when">
+          <button type="button" data-v="now" class="active">Sekarang</button><button type="button" data-v="later">Jadwalkan</button></div></div>
+        <label class="hidden" data-at>Tanggal & jam (WIB)<input name="send_at" type="datetime-local" min="${wibNow()}"></label>
+        <p class="error" data-err></p>
+        <button type="submit" class="nt-submit">${icon('send')} <span data-sl>Kirim sekarang</span></button>
+      </form>
+      <div class="nt-phone"><div class="nt-screen">
+        <div class="nt-clock">${new Date(Date.now() + 7 * 3600_000).toISOString().slice(11, 16)}</div>
+        <div class="nt-card"><div class="nt-app"><span class="np-icon">${icon('bell')}</span>APRO BC · <span data-pw>sekarang</span></div>
+          <b data-pt>Judul notifikasi</b><p data-pb>Isi pesan tampil di sini</p></div>
+        <p class="nt-meta" data-pm></p></div></div>
+    </div></section>`;
+    const f = $('#sendForm');
+    const st = { target: 'all', when: 'now' };
+    const sync = () => {
+      $('[data-user]', f).classList.toggle('hidden', st.target !== 'one');
+      $('[data-at]', f).classList.toggle('hidden', st.when !== 'later');
+      $('[data-c="title"]', f).textContent = `${f.title.value.length}/80`;
+      $('[data-c="body"]', f).textContent = `${f.body.value.length}/300`;
+      $('[data-pt]').textContent = f.title.value || 'Judul notifikasi';
+      $('[data-pb]').textContent = f.body.value || 'Isi pesan tampil di sini';
+      const at = st.when === 'later' && f.send_at.value ? f.send_at.value.replace('T', ' ') : '';
+      $('[data-pw]').textContent = at ? at.slice(11) : 'sekarang';
+      $('[data-sl]', f).textContent = st.when === 'later' ? 'Jadwalkan' : 'Kirim sekarang';
+      const who = st.target === 'one' ? (f.username.value.trim() ? `@${f.username.value.trim()}` : '1 blaster') : `${num(hist.recipients)} blaster`;
+      $('[data-pm]').textContent = `Ke ${who} · ${at ? `${at} WIB` : fcm?.configured ? 'sampai ≤ 5 detik' : 'sampai ±30 dtk – 15 mnt'}`;
+    };
+    f.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-seg] [data-v]');
+      if (!b) return;
+      const seg = b.parentElement;
+      st[seg.dataset.seg] = b.dataset.v;
+      $$('[data-v]', seg).forEach((x) => x.classList.toggle('active', x === b));
+      sync();
+    });
+    f.addEventListener('input', sync);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('[data-err]', f).textContent = '';
+      const body = { title: f.title.value, body: f.body.value };
+      if (st.target === 'one') {
+        if (!f.username.value.trim()) { $('[data-err]', f).textContent = 'Isi username blaster'; return; }
+        body.username = f.username.value.trim();
+      }
+      if (st.when === 'later') {
+        if (!f.send_at.value) { $('[data-err]', f).textContent = 'Pilih tanggal & jam kirim'; return; }
+        body.send_at = `${f.send_at.value}:00+07:00`;
+      }
+      try {
+        await api('POST', '/admin/push', body);
+        toast(body.send_at ? 'Notifikasi dijadwalkan' : 'Notifikasi dikirim');
+        f.reset(); sync();
+        await loadHistory(); renderTop();
+      } catch (ex) { $('[data-err]', f).textContent = ex.message; }
+    });
+    sync();
+  }
+
+  // Otomatis: tersimpan langsung saat sakelar diubah / teks selesai diketik
+  function renderAuto() {
+    $('#nBody').innerHTML = `<section class="panel"><div class="panel-body nt-auto">${AUTO.map(([k, label, desc, custom]) => `
+      <div class="nt-auto-row">
+        <div class="nt-auto-head"><div><b>${label}</b><span>${desc}</span></div>
+          <label class="switch"><input type="checkbox" data-k="notif_${k}" ${settings[`notif_${k}`] ? 'checked' : ''}><i></i></label></div>
+        ${custom ? `<details ${settings[`notif_${k}_title`] || settings[`notif_${k}_body`] ? 'open' : ''}><summary>Teks sendiri <small>(kosong = teks bawaan sesuai bahasa blaster)</small></summary>
+          <div class="form-2"><input data-k="notif_${k}_title" maxlength="80" placeholder="Judul" value="${esc(settings[`notif_${k}_title`] || '')}">
+          <input data-k="notif_${k}_body" maxlength="300" placeholder="Pesan" value="${esc(settings[`notif_${k}_body`] || '')}"></div></details>` : ''}
+      </div>`).join('')}</div></section>`;
+    const save = async (input) => {
+      const v = input.type === 'checkbox' ? input.checked : input.value;
+      try { settings = (await api('PUT', '/admin/settings', { [input.dataset.k]: v })).settings; toast('Tersimpan'); }
+      catch (ex) { toast(ex.message, 'bad'); }
+    };
+    $$('#nBody [data-k]').forEach((i) => i.addEventListener('change', () => save(i)));
+  }
+
+  // Jadwal harian
   function renderSched() {
-    $('#nSched').innerHTML = panel({
-      title: 'Jadwal harian', desc: 'Dikirim otomatis setiap hari pada jam yang ditentukan (WIB), maks 10 jadwal. Contoh: pengingat pagi untuk mulai blast.',
-      actions: `<button class="ghost sm" id="schAdd" ${rows.length >= 10 ? 'disabled' : ''}>${icon('plus')} Tambah jadwal</button>`,
-      body: `<div class="sched-list">${rows.length ? rows.map((r, i) => `<div class="sched-row" data-i="${i}">
+    $('#nBody').innerHTML = `<section class="panel"><div class="panel-head"><div><h2>Jadwal harian</h2>
+      <p>Dikirim otomatis setiap hari pada jam yang ditentukan (WIB), maks 10 jadwal.</p></div>
+      <div class="panel-actions"><button class="ghost sm" id="schAdd" ${rows.length >= 10 ? 'disabled' : ''}>${icon('plus')} Tambah</button></div></div>
+      <div class="panel-body"><div class="sched-list">${rows.length ? rows.map((r, i) => `<div class="sched-row ${r.enabled ? '' : 'off'}" data-i="${i}">
           <input type="time" data-f="time" value="${esc(r.time)}">
           <input data-f="title" maxlength="80" placeholder="Judul" value="${esc(r.title)}">
           <input data-f="body" maxlength="300" placeholder="Pesan" value="${esc(r.body)}">
-          <label class="check"><input type="checkbox" data-f="enabled" ${r.enabled ? 'checked' : ''}> Aktif</label>
+          <label class="switch" title="Aktif"><input type="checkbox" data-f="enabled" ${r.enabled ? 'checked' : ''}><i></i></label>
           <button class="icon-btn" data-del title="Hapus">${icon('x')}</button></div>`).join('')
-        : '<p class="muted">Belum ada jadwal.</p>'}</div>
-        <p class="error" data-err></p><button id="schSave" ${rows.length ? '' : 'class="ghost"'}>${icon('check')} Simpan jadwal</button>` });
+        : empty('Belum ada jadwal', 'Contoh: pengingat jam 08:00 untuk mulai blast.')}</div>
+        <p class="error" data-err></p>${rows.length ? `<button id="schSave">${icon('check')} Simpan jadwal</button>` : ''}</div></section>`;
   }
-  $('#nSched').addEventListener('input', (e) => {
-    const row = e.target.closest('[data-i]');
+  $('#nBody').addEventListener('input', (e) => {
+    const row = e.target.closest('.sched-row');
     if (!row || !e.target.dataset.f) return;
     const r = rows[Number(row.dataset.i)];
     r[e.target.dataset.f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (e.target.type === 'checkbox') row.classList.toggle('off', !e.target.checked);
   });
-  $('#nSched').addEventListener('click', async (e) => {
-    if (e.target.closest('#schAdd')) { rows.push({ time: '09:00', title: '', body: '', enabled: true }); renderSched(); return; }
-    const del = e.target.closest('[data-del]');
-    if (del) { rows.splice(Number(del.closest('[data-i]').dataset.i), 1); renderSched(); return; }
+  $('#nBody').addEventListener('click', async (e) => {
+    if (e.target.closest('#schAdd')) { rows.push({ time: '09:00', title: '', body: '', enabled: true }); renderSched(); renderTop(); return; }
+    const del = e.target.closest('.sched-row [data-del]');
+    if (del) { rows.splice(Number(del.closest('[data-i]').dataset.i), 1); renderSched(); renderTop(); return; }
     if (e.target.closest('#schSave')) {
-      if (rows.some((r) => !r.title.trim() || !r.body.trim())) { $('#nSched [data-err]').textContent = 'Isi judul dan pesan setiap jadwal'; return; }
+      if (rows.some((r) => !r.title.trim() || !r.body.trim())) { $('#nBody [data-err]').textContent = 'Isi judul dan pesan setiap jadwal'; return; }
       try {
         settings = (await api('PUT', '/admin/settings', { notif_schedules: rows })).settings;
         rows = settings.notif_schedules.map((r) => ({ ...r }));
-        renderSched();
+        renderSched(); renderTop();
         toast('Jadwal tersimpan');
-      } catch (ex) { $('#nSched [data-err]').textContent = ex.message; }
+      } catch (ex) { $('#nBody [data-err]').textContent = ex.message; }
+      return;
+    }
+    const hb = e.target.closest('[data-hf]');
+    if (hb) { hf = hb.dataset.hf; renderHist(); return; }
+    const c = e.target.closest('[data-cancel]');
+    if (c) {
+      if (!(await confirmBox('Batalkan notifikasi terjadwal?', 'Notifikasi ini tidak akan dikirim.', 'Batalkan', 'danger'))) return;
+      try { await api('DELETE', `/admin/push/${c.dataset.cancel}`); toast('Dibatalkan'); await loadHistory(); renderTop(); renderHist(); }
+      catch (ex) { toast(ex.message, 'bad'); }
     }
   });
 
-  // ---------- Riwayat ----------
-  async function loadHistory() {
-    const d = await api('GET', '/admin/push');
-    $('#nHist').innerHTML = panel({
-      title: 'Riwayat notifikasi', desc: `${d.recipients} blaster aktif · 60 terakhir`,
-      body: d.items.length ? table(['Waktu', 'Judul & pesan', 'Penerima', 'Sumber', 'Status', ''], d.items.map((n) => `<tr>
+  // Riwayat
+  async function loadHistory() { hist = await api('GET', '/admin/push'); }
+  function renderHist() {
+    const items = hist.items.filter((n) => hf === 'all' || (hf === 'sched' ? n.scheduled : !n.scheduled));
+    $('#nBody').innerHTML = `<section class="panel"><div class="panel-head"><div><h2>Riwayat notifikasi</h2><p>60 terakhir · manual & otomatis</p></div>
+      <div class="panel-actions"><div class="rf-seg">${[['all', 'Semua'], ['sched', 'Terjadwal'], ['sent', 'Terkirim']].map(([k, l]) =>
+        `<button type="button" data-hf="${k}" class="${hf === k ? 'active' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="panel-body">${items.length ? table(['Waktu', 'Judul & pesan', 'Penerima', 'Sumber', 'Status', ''], items.map((n) => `<tr>
         <td class="m-t">${time(n.send_at)}</td>
         <td class="m-d"><b>${esc(n.title || '(teks bawaan)')}</b><span class="sub">${esc(n.body || 'Sesuai bahasa aplikasi blaster')}</span></td>
         <td class="m-s">${n.username ? esc(n.username) : 'Semua blaster'}</td>
         <td class="m-hide">${SOURCE[n.source] || n.source}${n.created_by_name ? `<span class="sub">oleh ${esc(n.created_by_name)}</span>` : ''}</td>
-        <td class="m-c">${n.scheduled ? badge('pending', 'Terjadwal') : badge('delivered', 'Terkirim')}</td>
+        <td class="m-c">${n.scheduled ? badge('pending', 'Terjadwal') : n.pushed_at ? badge('delivered', 'Terkirim · push') : badge('delivered', 'Terkirim')}</td>
         <td class="right">${n.scheduled ? `<button class="ghost sm" data-cancel="${n.id}">Batalkan</button>` : ''}</td></tr>`), 'Belum ada notifikasi', 'm-rows m-push')
-        : empty('Belum ada notifikasi', 'Notifikasi yang dikirim manual maupun otomatis tampil di sini.'),
+        : empty('Belum ada notifikasi', 'Notifikasi yang dikirim manual maupun otomatis tampil di sini.')}</div></section>`;
+  }
+
+  // ---------- Push instan (Firebase) ----------
+  function fcmDialog() {
+    const c = fcm;
+    const d = modal(`${modalHead('Push instan (Firebase)', 'Notifikasi langsung muncul di HP blaster dalam hitungan detik, walau aplikasi tertutup.')}
+      <div class="modal-body">
+        <div class="nt-fcm-status ${c.configured ? 'on' : ''}">${c.configured ? icon('check') : icon('alert')}
+          <div><b>${c.configured ? 'Aktif' : 'Belum diatur'}</b><span>${c.configured ? `Project ${esc(c.project_id)} · ${num(c.tokens)} HP terdaftar` : 'Pasang kunci service account dari Firebase Console.'}</span></div></div>
+        ${c.source === 'env' ? '<p class="hint">Kunci diambil dari variabel server FCM_SERVICE_ACCOUNT.</p>' : `
+        <form id="fcmForm" class="form-col">
+          <label class="nt-drop">${icon('file')}<b>${c.configured ? 'Ganti kunci' : 'Pilih file kunci .json'}</b>
+            <span>Firebase → Project settings → Service accounts → Generate new private key</span>
+            <input type="file" accept=".json,application/json" hidden></label>
+          <details><summary>atau tempel isi JSON</summary><textarea name="sa" rows="4" placeholder='{"type": "service_account", ...}'></textarea></details>
+          <p class="error" data-err></p>
+          <div class="row-btns"><button type="submit">${icon('check')} Simpan kunci</button>
+            ${c.configured ? '<button type="button" class="ghost danger" data-clear>Hapus kunci</button>' : ''}</div>
+        </form>`}
+        ${c.configured ? `<form id="fcmTest" class="nt-test"><input name="username" placeholder="username blaster (kosong = semua)" autocomplete="off">
+          <button type="submit" class="ghost">${icon('send')} Kirim uji</button></form>` : ''}
+      </div>`);
+    const f = $('#fcmForm', d);
+    const saveKey = async (raw) => {
+      try { await api('PUT', '/admin/push-config', { service_account: raw }); toast('Kunci Firebase tersimpan'); d.close(); await loadFcm(); renderTop(); }
+      catch (ex) { $('[data-err]', f).textContent = ex.message; }
+    };
+    if (f) {
+      $('input[type=file]', f).addEventListener('change', async (e) => { const file = e.target.files?.[0]; if (file) saveKey(await file.text()); });
+      f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!f.sa.value.trim()) { $('[data-err]', f).textContent = 'Pilih file kunci atau tempel isinya dulu'; return; }
+        saveKey(f.sa.value);
+      });
+      $('[data-clear]', f)?.addEventListener('click', async () => {
+        if (!(await confirmBox('Hapus kunci Firebase?', 'Notifikasi kembali memakai cek berkala (tidak instan).', 'Hapus', 'danger'))) return;
+        await api('PUT', '/admin/push-config', { service_account: '' }); toast('Kunci Firebase dihapus'); d.close(); await loadFcm(); renderTop();
+      });
+    }
+    $('#fcmTest', d)?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api('POST', '/admin/push-test', { username: e.target.username.value.trim() });
+        toast(r.sent ? `Terkirim ke ${r.sent} HP${r.failed ? ` · ${r.failed} gagal` : ''}` : 'Belum ada HP terdaftar (pasang APK 1.12.1+ lalu login)', r.sent ? 'ok' : 'bad');
+      } catch (ex) { toast(ex.message, 'bad'); }
     });
   }
-  $('#nHist').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-cancel]');
-    if (!b) return;
-    if (!(await confirmBox('Batalkan notifikasi terjadwal?', 'Notifikasi ini tidak akan dikirim.', 'Batalkan', 'danger'))) return;
-    try { await api('DELETE', `/admin/push/${b.dataset.cancel}`); toast('Dibatalkan'); loadHistory(); } catch (ex) { toast(ex.message, 'bad'); }
-  });
+  async function loadFcm() { fcm = await api('GET', '/admin/push-config').catch(() => null); }
 
-  settings = (await api('GET', '/admin/settings')).settings;
+  [settings] = await Promise.all([api('GET', '/admin/settings').then((r) => r.settings), loadHistory(), loadFcm()]);
   rows = (settings.notif_schedules || []).map((r) => ({ ...r }));
-  renderAuto();
-  renderSched();
-  await loadHistory();
-  void $$;
+  renderTop();
+  renderBody();
 }

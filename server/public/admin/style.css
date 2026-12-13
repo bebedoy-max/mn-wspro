@@ -785,4 +785,68 @@ td.hbar i { display: block; height: 8px; border-radius: 4px; background: var(--b
 .period-bar[hidden] { display: none; }
 .file-pick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--brand); font-size: 13px; font-weight: 600; }
 .file-pick .ic { width: 16px; height: 16px; }
-#nFcm { margin-bottom: 16px; }
+
+/* ---------- Halaman Notifikasi ---------- */
+.nt-fcm { display: inline-flex; align-items: center; gap: 8px; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font-weight: 600; }
+.nt-fcm .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 0 4px color-mix(in srgb, var(--bad) 22%, transparent); }
+.nt-fcm.on .dot { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 22%, transparent); }
+.nt-fcm .ic { width: 15px; height: 15px; color: var(--muted); }
+.nt-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.nt-stat { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line-soft); min-width: 0; }
+.nt-stat .ic-box { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 15%, transparent); color: var(--brand); }
+.nt-stat.good .ic-box { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.nt-stat.warn .ic-box { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.nt-stat .ic-box .ic { width: 19px; height: 19px; }
+.nt-stat div { display: flex; flex-direction: column; min-width: 0; }
+.nt-stat small { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.nt-stat b { font-size: 19px; line-height: 1.25; }
+.nt-stat span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-tabs { margin-bottom: 12px; }
+.nt-send { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+.lbl-row { display: flex; justify-content: space-between; align-items: baseline; }
+.lbl-row small { font-size: 11px; color: var(--muted); font-weight: 500; }
+.nt-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); font-weight: 600; }
+.nt-opt .rf-seg button { padding: 7px 14px; }
+.nt-submit { width: 100%; justify-content: center; padding: 12px; }
+.nt-phone { position: sticky; top: 90px; padding: 10px; border-radius: 34px; background: #050d0c; border: 1px solid var(--line); box-shadow: 0 30px 60px -30px rgb(0 0 0 / .7); }
+.nt-screen { min-height: 330px; padding: 22px 14px; border-radius: 26px; background: radial-gradient(120% 80% at 50% 0%, #17504a, #081a18 70%); display: flex; flex-direction: column; gap: 14px; }
+.nt-clock { text-align: center; font-size: 46px; font-weight: 300; color: #e8fffb; letter-spacing: .02em; }
+.nt-card { padding: 12px 14px; border-radius: 18px; background: rgb(244 246 245 / .94); color: #1d2b29; box-shadow: 0 10px 30px -12px rgb(0 0 0 / .6); }
+.nt-app { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #6b7a77; margin-bottom: 6px; }
+.nt-app .np-icon { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: #0f4c47; color: #f2b33d; }
+.nt-app .np-icon .ic { width: 11px; height: 11px; }
+.nt-card b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.nt-card p { margin: 2px 0 0; font-size: 13px; color: #43524f; overflow-wrap: anywhere; white-space: pre-line; }
+.nt-meta { margin: auto 0 0; text-align: center; font-size: 11.5px; color: #8fc9bf; }
+.nt-auto { display: grid; gap: 0; padding-top: 4px; padding-bottom: 4px; }
+.nt-auto-row { padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
+.nt-auto-row:last-child { border-bottom: 0; }
+.nt-auto-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.nt-auto-head b { display: block; font-size: 14.5px; }
+.nt-auto-head span { font-size: 12.5px; color: var(--muted); }
+.nt-auto details { margin-top: 10px; }
+.nt-auto summary, .modal details summary { cursor: pointer; font-size: 12.5px; color: var(--brand); font-weight: 600; }
+.nt-auto summary small { color: var(--muted); font-weight: 400; }
+.nt-auto details .form-2 { margin-top: 8px; }
+.sched-row { padding: 8px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line-soft); }
+.sched-row.off { opacity: .55; }
+.nt-fcm-status { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; margin-bottom: 14px; background: color-mix(in srgb, var(--bad) 12%, transparent); border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent); }
+.nt-fcm-status.on { background: color-mix(in srgb, var(--ok) 12%, transparent); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.nt-fcm-status > .ic { width: 22px; height: 22px; flex: none; color: var(--bad); }
+.nt-fcm-status.on > .ic { color: var(--ok); }
+.nt-fcm-status b { display: block; }
+.nt-fcm-status span { font-size: 12.5px; color: var(--muted); }
+.nt-drop { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 18px; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--brand) 55%, var(--line)); cursor: pointer; }
+.nt-drop:hover { background: color-mix(in srgb, var(--brand) 7%, transparent); }
+.nt-drop .ic { width: 24px; height: 24px; color: var(--brand); }
+.nt-drop span { font-size: 12px; color: var(--muted); font-weight: 400; }
+.modal details textarea { margin-top: 8px; width: 100%; }
+.nt-test { display: flex; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line-soft); }
+.nt-test input { flex: 1; min-width: 0; }
+@media (max-width: 1100px) { .nt-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .nt-send { grid-template-columns: minmax(0, 1fr); } .nt-phone { position: static; max-width: 320px; margin: 0 auto; } }
+@media (max-width: 520px) { .nt-stats { gap: 8px; } .nt-stat { padding: 10px; gap: 8px; } .nt-stat .ic-box { width: 32px; height: 32px; } .nt-stat b { font-size: 16px; } }
+@media (max-width: 640px) {
+  .nt-tabs .tabs { display: flex; flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .nt-tabs .tabs button { flex: 1 0 auto; padding: 6px 10px; }
+}
