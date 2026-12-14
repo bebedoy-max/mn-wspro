@@ -269,6 +269,15 @@ monitorRouter.get('/users/:id', perm('page.users'), wrap(async (req, res) => {
        (select r.sender_phone from seed_receipts r where r.target_id = t.id limit 1) as received_from
      from targets t left join seed_numbers sn on sn.id = t.seed_id
      where t.seed_id is not null and t.claimed_by = $1 order by t.claimed_at desc limit 30`, [id]);
+  // Ringkasan semua riwayat cek nomor pantau (daftar di atas hanya 30 terakhir).
+  const { rows: [seedSummary] } = await pool.query(
+    `select count(*)::int as total,
+       count(*) filter (where t.seed_verdict = 'ok')::int as ok,
+       count(*) filter (where t.seed_verdict in ('missing','fake_read','fake_invalid','fake_sent','revoked'))::int as fraud,
+       count(*) filter (where t.seed_verdict is null)::int as waiting,
+       count(*) filter (where t.seed_verdict = 'skipped')::int as skipped,
+       count(*) filter (where t.seed_verdict in ('unverified','read_mismatch','offline','cleared'))::int as unverified
+     from targets t where t.seed_id is not null and t.claimed_by = $1`, [id]);
   const { rows: frauds } = await pool.query(
     `select f.kind, f.detail, f.created_at, f.resolved_at, r.username as resolved_by_name
      from fraud_events f left join users r on r.id = f.resolved_by where f.user_id = $1 order by f.created_at desc limit 30`, [id]);
@@ -312,7 +321,7 @@ monitorRouter.get('/users/:id', perm('page.users'), wrap(async (req, res) => {
   );
   res.json({ user: rows[0], stats: stats.rows[0], sends: sends.rows, withdrawals: wds.rows, payout_account: account[0] ?? null, payout_accounts: account, balance, referral: ref[0],
     telegram: tg[0] ?? null, bio_enrolled_at: bio[0]?.created_at ?? null, fraud: fr[0], device, attest,
-    wa_shared_with: waShared.map((r) => r.username), senders, seed_checks: seedChecks, frauds });
+    wa_shared_with: waShared.map((r) => r.username), senders, seed_checks: seedChecks, seed_summary: seedSummary, frauds });
 }));
 
 // ---------- Penarikan ----------
