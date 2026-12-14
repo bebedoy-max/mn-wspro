@@ -287,6 +287,18 @@ monitorRouter.get('/users/:id', perm('page.users'), wrap(async (req, res) => {
      where u.id = $1 order by o.username`, [id],
   );
   const { rows: bio } = await pool.query('select created_at from bio_keys where user_id = $1', [id]);
+  // APK asli (Key Attestation): lolos / gagal + alasan, kunci terdaftar & chip (TEE / StrongBox).
+  const { rows: at } = await pool.query(
+    `select u.attest_ok_at, u.attest_error, u.attest_error_at,
+       (select count(*) from device_keys k where k.user_id = u.id and k.revoked_at is null)::int as keys,
+       (select max(k.security_level) from device_keys k where k.user_id = u.id and k.revoked_at is null) as level
+     from users u where u.id = $1`, [id],
+  );
+  const a = at[0] || {};
+  const attest = {
+    state: a.keys > 0 && a.attest_ok_at && (!a.attest_error_at || a.attest_ok_at >= a.attest_error_at) ? 'ok' : a.attest_error ? 'fail' : 'old',
+    ok_at: a.attest_ok_at, error: a.attest_error, error_at: a.attest_error_at, strongbox: Number(a.level) === 2,
+  };
   const { rows: dv } = await pool.query('select device, device_at from users where id = $1', [id]);
   const device = dv[0]?.device ? { ...dv[0].device, at: dv[0].device_at, wa_official: waOfficial(dv[0].device, await getSettings()) } : null;
   const { rows: fr } = await pool.query(
@@ -299,7 +311,7 @@ monitorRouter.get('/users/:id', perm('page.users'), wrap(async (req, res) => {
      from users u left join users up on up.id = u.referred_by where u.id = $1`, [id],
   );
   res.json({ user: rows[0], stats: stats.rows[0], sends: sends.rows, withdrawals: wds.rows, payout_account: account[0] ?? null, payout_accounts: account, balance, referral: ref[0],
-    telegram: tg[0] ?? null, bio_enrolled_at: bio[0]?.created_at ?? null, fraud: fr[0], device,
+    telegram: tg[0] ?? null, bio_enrolled_at: bio[0]?.created_at ?? null, fraud: fr[0], device, attest,
     wa_shared_with: waShared.map((r) => r.username), senders, seed_checks: seedChecks, frauds });
 }));
 

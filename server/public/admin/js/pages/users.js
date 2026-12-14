@@ -171,6 +171,11 @@ export async function openUser(id, onChange) {
           ${d.device ? `<div class="kv"><span>WhatsApp dipakai</span><b>${esc(d.device.wa_pkg === 'com.whatsapp.w4b' ? 'Business' : d.device.wa_pkg === 'com.whatsapp' ? 'WhatsApp' : d.device.wa_pkg || '-')} ${esc(d.device.wa_ver || '')} ${d.device.wa_official === true ? badge('delivered', 'Resmi') : d.device.wa_official === false ? badge('failed', 'MODIFIKASI') : badge('unconfirmed', 'Tidak diketahui')}</b></div>
           <div class="kv"><span>HP · APK</span><b>${esc(d.device.model || '-')} · Android SDK ${esc(d.device.sdk || '-')} · build ${esc(d.device.app_build || '-')} <span class="muted small mono">${esc((d.device.app_sig || '').slice(0, 8))}</span></b></div>
           <div class="kv"><span>Aksesibilitas lain</span><b>${d.device.acc?.length ? `${badge('unconfirmed', 'Ada')} <span class="sub mono">${esc(d.device.acc.join(', '))}</span>` : '<span class="muted">Tidak ada</span>'}</b></div>` : `<div class="kv"><span>Perangkat</span><b><span class="muted">Belum ada data (APK lama)</span></b></div>`}
+          ${d.attest ? `<div class="kv"><span>APK asli</span><b>${d.attest.state === 'ok'
+            ? `${badge('delivered', 'Lolos')} <span class="muted small">${d.attest.strongbox ? 'StrongBox' : 'Chip TEE'} · ${ago(d.attest.ok_at)}</span>`
+            : d.attest.state === 'fail'
+              ? `${badge('failed', 'Gagal')}<span class="sub bad">${esc(d.attest.error || '')}</span>`
+              : `${badge('unconfirmed', 'Belum update')} <span class="muted small">belum pakai APK 1.13.0+</span>`}</b></div>` : ''}
           <div class="kv"><span>Sidik jari</span><b>${d.bio_enrolled_at ? `${badge('delivered', 'Aktif')} <span class="muted small">${date(d.bio_enrolled_at)}</span>` : '<span class="muted">Belum aktif</span>'}</b></div>` : ''}
           <div class="kv"><span>Tanpa centang</span><b>${num(s.unconfirmed)}</b></div>
           <div class="kv"><span>Gagal / tidak terdaftar</span><b>${num(s.failed)} / ${num(s.invalid)}</b></div>

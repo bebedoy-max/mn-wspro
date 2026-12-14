@@ -2065,6 +2065,9 @@ test('APK asli (Key Attestation): kunci dari chip HP, permintaan tugas bertanda 
   const sum = (await call('GET', '/api/admin/attest', null, T)).body;
   assert.equal(sum.required, true);
   assert.deepEqual(sum.digests, [digest]);
+  // Info blaster: status APK asli.
+  const det = (await call('GET', `/api/admin/users/${u.user.id}`, null, T)).body;
+  assert.equal(det.attest.state, 'ok');
   assert.ok(sum.counts.ok >= 1);
   await call('PUT', '/api/admin/settings', { attest_required: false, app_cert_sha256: [] }, T);
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
