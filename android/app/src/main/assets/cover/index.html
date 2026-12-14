@@ -248,26 +248,30 @@ function rwAnim() {
   ], { duration: DROP, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).onfinish = () => p.remove();
   setTimeout(() => {
     const glow0 = '0 0 10px rgb(242 179 61 / .5)';
+    const BRIGHT = '0 0 6px #fff, 0 0 22px #f2b33d, 0 0 40px #f2b33d';
     el.animate([
-      { transform: 'scale(1)', textShadow: glow0 },
-      { transform: 'scale(1.3)', textShadow: '0 0 6px #fff, 0 0 22px #f2b33d, 0 0 40px #f2b33d', offset: 0.4 },
-      { transform: 'scale(1)', textShadow: glow0 },
-    ], { duration: GROW, easing: 'cubic-bezier(.4,0,.2,1)' }).onfinish = () => {
-      // Penutup: lampu kasino berkedip lembut (putih–pink–emas), memudar kembali ke emas biasa.
+      { transform: 'scale(1)' }, { transform: 'scale(1.3)', offset: 0.4 }, { transform: 'scale(1)' },
+    ], { duration: GROW, easing: 'cubic-bezier(.4,0,.2,1)' });
+    const shine = el.animate([{ textShadow: glow0 }, { textShadow: BRIGHT }],
+      { duration: GROW * 0.4, easing: 'ease-out', fill: 'forwards' });
+    // Penutup: lampu kasino menyahut saat angka mulai mengecil (tumpang tindih dengan zoom),
+    // berkedip lembut putih–pink–emas lalu memudar kembali ke emas biasa.
+    setTimeout(() => {
       const W = '#fff', G = '#f2b33d';
       const wGlow = '0 0 6px #fff, 0 0 16px #ff5c80, 0 0 28px #ff5c80';
       const gGlow = '0 0 6px #fff3c4, 0 0 16px #f2b33d, 0 0 28px #f2b33d';
       el.animate([
-        { color: G, textShadow: glow0 },
+        { color: G, textShadow: BRIGHT },
         { color: W, textShadow: wGlow, offset: 0.17 },
         { color: G, textShadow: gGlow, offset: 0.34 },
         { color: W, textShadow: wGlow, offset: 0.51 },
         { color: G, textShadow: gGlow, offset: 0.68 },
         { color: '#fff3c4', textShadow: '0 0 4px #fff3c4, 0 0 12px #f2b33d', offset: 0.84 },
         { color: G, textShadow: glow0 },
-      ], { duration: 1500, easing: 'ease-in-out' }).onfinish = () => { rwBusy = false; rwAnim(); };
+      ], { duration: 1600, easing: 'ease-in-out' }).onfinish = () => { rwBusy = false; rwAnim(); };
+      shine.cancel();
       rwStars(el, 9);
-    };
+    }, GROW * 0.5);
     const t0 = performance.now();
     const step = (now) => {
       const t = Math.min(1, (now - t0) / (GROW - 200));
