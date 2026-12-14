@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -63,6 +64,10 @@ class MainActivity : AppCompatActivity() {
                     if (url.startsWith(appUrl) || url == appUrl.trimEnd('/')) return false
                     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                     return true
+                }
+
+                override fun onPageFinished(view: WebView, url: String?) {
+                    view.evaluateJavascript(TRACK_INPUT_JS, null)
                 }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -144,6 +149,23 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    /**
+     * Kembali dari Recent Apps / aplikasi lain: kolom isian yang tadi sedang diketik (mis. nomor verifikasi WA)
+     * difokuskan lagi, kursor di akhir teks, dan keyboard dimunculkan kembali tanpa perlu mengetuk kolomnya.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || !::web.isInitialized) return
+        web.postDelayed({
+            web.evaluateJavascript(RESTORE_INPUT_JS) { r ->
+                if (r == "true") {
+                    web.requestFocus()
+                    (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(web, InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
+        }, 250)
+    }
+
     private fun offlinePage() = """
         <html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
         <body style="margin:0;background:#0a2623;color:#e8fffb;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center">
@@ -182,6 +204,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Mencatat kolom isian yang sedang diketik. Tetap tercatat saat jendela aplikasi kehilangan fokus (Recent Apps). */
+        private const val TRACK_INPUT_JS = """(function(){if(window.__aproKbTrack)return;window.__aproKbTrack=1;
+document.addEventListener('focusin',function(e){var t=e.target;if(t&&(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|file|range|color|hidden)$/.test(t.type)))&&!t.readOnly&&!t.disabled)window.__aproKb=t;else window.__aproKb=null;},true);
+document.addEventListener('focusout',function(e){setTimeout(function(){if(document.hasFocus()&&document.activeElement!==window.__aproKb)window.__aproKb=null;},0);},true);})()"""
+
+        private const val RESTORE_INPUT_JS = """(function(){var t=window.__aproKb;if(!t||!t.isConnected||t.disabled||!t.offsetParent)return false;
+t.focus({preventScroll:true});try{var n=t.value.length;t.setSelectionRange(n,n);}catch(e){}return document.activeElement===t;})()"""
+
         private const val REQ_CONTACTS = 11
 
         fun isAccessibilityEnabled(ctx: Context): Boolean {
