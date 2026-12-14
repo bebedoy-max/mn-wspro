@@ -2009,7 +2009,7 @@ test('APK asli (Key Attestation): kunci dari chip HP, permintaan tugas bertanda 
     const s = sig || crypto.sign('sha256', Buffer.from(`${ts}\n${method}\n/api${p}\n${h}`), key).toString('base64');
     const res = await fetch(base + '/api' + p, {
       method, body: text || undefined,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${u.token}`, 'x-att-key': id, 'x-att-ts': String(ts), 'x-att-sig': s, ...headers },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${u.token}`, 'x-att-key': id, 'x-att-ts': String(ts), 'x-att-sig': s, 'x-app-build': '999999', ...headers },
     });
     return { status: res.status, body: await res.json(), sig: s };
   };
@@ -2044,6 +2044,15 @@ test('APK asli (Key Attestation): kunci dari chip HP, permintaan tugas bertanda 
   const other = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey;
   assert.equal((await signed('POST', `/tasks/${tid}/report`, { status: 'sent' }, { key: other })).status, 403);
   assert.match((await signed('POST', `/tasks/${tid}/report`, { status: 'sent' }, { ts: Date.now() - 3600_000 })).body.error, /Jam HP/);
+  // APK asli tapi bukan versi terbaru: ditolak, diminta update.
+  await pool.query(`insert into app_releases (version_code, version_name, package_name, size, sha256, data) values (1000000, '9.9.9', 'com.mnwspro.manual', 1, 'x', '\\x00')`);
+  at.clearCache();
+  const lama = await signed('POST', `/tasks/${tid}/report`, { status: 'sent' });
+  assert.equal(lama.status, 403);
+  assert.equal(lama.body.code, 'update');
+  assert.match(lama.body.error, /9\.9\.9/);
+  await pool.query(`delete from app_releases where version_code = 1000000`);
+  at.clearCache();
   const rep = await signed('POST', `/tasks/${tid}/report`, { status: 'sent' });
   assert.equal(rep.status, 200, JSON.stringify(rep.body));
   assert.equal((await signed('GET', '/tasks/recheck?limit=2')).status, 200);

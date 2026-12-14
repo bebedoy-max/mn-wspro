@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { pool } from './db.js';
 import { HttpError, wrap } from './errors.js';
 import { apkSignerDigests } from './apk.js';
-import { APP_PACKAGE } from './releases.js';
+import { APP_PACKAGE, latestRelease } from './releases.js';
 import { platformOf } from './pcreleases.js';
 import { getSettings } from './settings.js';
 
@@ -183,6 +183,12 @@ export async function registerKey(userId, chainB64, model = null, devError = nul
   return { key_id: id, strongbox: kd.securityLevel === 2 };
 }
 
+let latestCache = { at: 0, r: null };
+async function cachedLatest() {
+  if (Date.now() - latestCache.at > 60_000) latestCache = { at: Date.now(), r: await latestRelease() };
+  return latestCache.r;
+}
+
 // ---------------------------------------------------------------- tanda tangan per permintaan
 const seen = new Map(); // tanda tangan yang sudah dipakai (anti kirim ulang), 15 menit
 function replayed(sig) {
@@ -246,6 +252,11 @@ export const attestGuard = wrap(async (req, _res, next) => {
     const old = err.startsWith('APK lama');
     throw new HttpError(403, old ? 'Perbarui APRO BC ke versi terbaru untuk melanjutkan blast.' : `Perangkat belum terverifikasi sebagai APK APRO BC asli: ${err}`, { code: 'attest' });
   }
+  // Wajib versi terbaru: APK asli tidak bisa diubah, jadi nomor build yang dikirimnya bisa dipercaya.
+  const latest = await cachedLatest();
+  if (latest && (Number(req.get('x-app-build')) || 0) < latest.version_code) {
+    throw new HttpError(403, `Perbarui APRO BC ke versi terbaru (${latest.version_name}) untuk melanjutkan blast.`, { code: 'update' });
+  }
   next();
 });
 
@@ -273,5 +284,5 @@ export async function attestSummary() {
 export const _test = {
   setRoots: (pems) => { rootKeys = pems.map((pem) => new crypto.X509Certificate(pem).publicKey.export({ type: 'spki', format: 'der' }).toString('hex')); },
   noStatusFetch: () => { fetchStatus = false; },
-  clearCache: () => { digestCache = { at: 0, list: [] }; keyCache.clear(); },
+  clearCache: () => { digestCache = { at: 0, list: [] }; keyCache.clear(); latestCache = { at: 0, r: null }; },
 };

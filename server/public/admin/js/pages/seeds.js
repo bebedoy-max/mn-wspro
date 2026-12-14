@@ -182,8 +182,8 @@ export default async function seeds(el, { embedded = false } = {}) {
           <div class="att-stat bad"><b>${num(c.fail)}</b><span>Gagal</span></div>
         </div>
         <small class="hint">Blaster aktif 7 hari terakhir.</small>
-        <label class="check"><input type="checkbox" id="attReq" ${a.required ? 'checked' : ''} ${a.digests.length ? '' : 'disabled'}> <b>Wajib APK asli untuk blast</b></label>
-        <small class="hint" style="margin-top:-6px">Nyalakan setelah hampir semua blaster "Lolos". Yang belum update / gagal tidak bisa mengambil tugas.</small>
+        <label class="check"><input type="checkbox" id="attReq" ${a.required ? 'checked' : ''} ${a.digests.length ? '' : 'disabled'}> <b>Wajib APK asli &amp; versi terbaru untuk blast</b></label>
+        <small class="hint" style="margin-top:-6px">Nyalakan setelah hampir semua blaster "Lolos". Blast hanya jalan dari APK resmi versi terbaru yang diunggah admin; selain itu ditolak.</small>
         <label class="check"><input type="checkbox" id="attPc" ${a.allow_pc ? 'checked' : ''}> Izinkan aplikasi PC</label>
         <small class="hint" style="margin-top:-6px">PC tidak punya chip keamanan, jadi tidak bisa dibuktikan asli. Matikan bila tidak dipakai.</small>
         <p class="hint">Tanda tangan APK resmi: ${a.digests.length ? a.digests.map(short).join(', ') : '<b class="warn">belum ada, unggah APK terbaru di Pengaturan › Aplikasi HP &amp; PC</b>'}</p>
