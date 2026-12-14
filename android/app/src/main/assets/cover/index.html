@@ -60,6 +60,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .kpi { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 16px; flex: none; }
 .kpi div { padding: 9px 6px; text-align: center; } .kpi div + div { border-left: 1px solid rgb(94 243 220 / .18); }
 .kpi b { display: block; font: 700 17px var(--mono); margin-top: 2px; }
+.kpi > div { position: relative; }
+/* Reward masuk: "+RpX" jatuh ke angka, lalu angka membesar, menyala & menghitung naik. */
+.rwplus { position: absolute; left: 50%; top: 0; font: 700 13px var(--mono); color: var(--ok); text-shadow: 0 0 8px rgb(79 224 160 / .8); white-space: nowrap; pointer-events: none; z-index: 2; }
+.glowbig { animation: glowbig 1.1s ease-out; }
+@keyframes glowbig { 25% { transform: scale(1.35); text-shadow: 0 0 6px #fff, 0 0 22px #f2b33d, 0 0 40px #f2b33d; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .glowbig { animation: none; } }
 .feed { flex: 1; margin: 12px 16px 6px; overflow: hidden; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .feed > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; padding: 8px 10px; border-left: 2px solid var(--cyan); background: rgb(94 243 220 / .05); flex: none; }
 .feed > div.bad { border-left-color: var(--bad); background: rgb(255 92 128 / .06); }
@@ -202,7 +208,37 @@ function render() {
   $('phase').innerHTML = html;
   $('sent').textContent = st.sent;
   $('c2').textContent = st.sent ? Math.round((st.c2 / st.sent) * 100) + '%' : '–';
-  $('rw').textContent = rp(st.rw);
+  if (rwReady && st.rw > rwShown) rwAnim();
+  else if (!rwBusy) rwSet(st.rw);
+}
+
+// Animasi reward bertambah (tidak dipakai untuk angka awal sesi / saat dibuka ulang).
+let rwShown = 0, rwBusy = false, rwReady = false;
+function rwSet(n) { rwShown = n; $('rw').textContent = rp(n); }
+function rwAnim() {
+  if (rwBusy || st.rw <= rwShown) return;
+  const from = rwShown, to = st.rw, el = $('rw');
+  if (!el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { rwSet(to); return; }
+  rwBusy = true;
+  const p = document.createElement('span');
+  p.className = 'rwplus'; p.textContent = '+' + rp(to - from); el.parentNode.appendChild(p);
+  const dy = el.offsetTop + el.offsetHeight / 2 - 8;
+  p.animate([
+    { transform: 'translate(-50%,-34px) scale(1.3)', opacity: 0 },
+    { transform: 'translate(-50%,-6px) scale(1.2)', opacity: 1, offset: 0.35 },
+    { transform: `translate(-50%,${dy}px) scale(.4)`, opacity: 0.2 },
+  ], { duration: 750, easing: 'ease-in', fill: 'forwards' }).onfinish = () => {
+    p.remove();
+    el.classList.remove('glowbig'); void el.offsetWidth; el.classList.add('glowbig');
+    const t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / 1000);
+      el.textContent = rp(from + (to - from) * (1 - Math.pow(1 - t, 3)));
+      if (t < 1) { requestAnimationFrame(step); return; }
+      rwSet(to); rwBusy = false; rwAnim();
+    };
+    requestAnimationFrame(step);
+  };
 }
 
 function renderFeed(flashId) {
@@ -234,7 +270,7 @@ window.cover = {
     st.mode = o.mode || 'blast';
     document.querySelector('.app').classList.toggle('verify', st.mode === 'verify');
     st.ph = { k: st.mode === 'verify' ? 'verify' : 'start', p: -1, ph: o.phone || '' };
-    st.rows = []; st.okFor = null; st.cd = 0; st.cdMax = 0;
+    st.rows = []; st.okFor = null; st.cd = 0; st.cdMax = 0; rwReady = false;
     disarm(); $('stop').disabled = false;
     applyText(); render(); renderFeed();
   },
@@ -243,7 +279,7 @@ window.cover = {
     st.sent = o.sent; st.c2 = o.c2; st.rw = o.rw;
     if (o.cd > st.cd || (st.cd === 0 && o.cd > 0)) st.cdMax = o.cd;
     st.cd = o.cd; if (!o.cd) st.cdMax = 0;
-    render();
+    render(); rwReady = true;
   },
   row(o) {
     const i = st.rows.findIndex((r) => r.id === o.id);
