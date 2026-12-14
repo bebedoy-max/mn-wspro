@@ -140,7 +140,7 @@ export default async function seeds(el, { embedded = false } = {}) {
   if (embedded) $('#sHow').innerHTML = panel({
     title: 'Cara kerja',
     body: `<ul class="steps">
-      <li><b>Nomor jebakan (diutamakan)</b>: nomor HP acak yang sudah dicek <b>tidak terdaftar di WhatsApp</b>. Blaster jujur pasti melapor "tidak terdaftar"; lapor terkirim / centang 2 / dibaca = <b>${KIND.fake_sent}</b>. Sebelum dicatat curang, nomornya dicek ulang saat itu juga; bila ternyata kini terdaftar, tidak dihitung curang dan nomor itu tidak dipakai lagi. Pengecekan lewat nomor pantau yang tersambung (minimal 1).</li>
+      <li><b>Nomor jebakan (diutamakan)</b>: nomor HP acak yang sudah dicek <b>tidak terdaftar di WhatsApp</b>. Blaster jujur pasti melapor "tidak terdaftar"; lapor terkirim / centang 2 / dibaca = <b>${KIND.fake_sent}</b>. Berdiri sendiri, tidak butuh syarat 20 pesan terakhir dibaca. Sebelum dicatat curang, nomornya dicek ulang saat itu juga; bila ternyata kini terdaftar, tidak dihitung curang dan nomor itu tidak dipakai lagi. Pengecekan lewat nomor pantau yang tersambung (minimal 1).</li>
       <li>Rata-rata 1 dari setiap <b>N</b> tugas diganti ke salah satu nomor pantau yang sedang tersambung (dipilih acak). Nama kampanye, teks &amp; gambar sama dengan kampanye yang berjalan, jadi blaster tidak bisa membedakan.</li>
       <li>Server menerima pesan yang masuk ke nomor pantau <b>tanpa pernah menandai dibaca</b>, jadi pesan ke nomor pantau tidak mungkin centang biru.</li>
       <li>Setelah batas waktu: lapor centang 2 tapi pesan tidak masuk = <b>${KIND.missing}</b>; lapor dibaca = <b>${KIND.fake_read}</b>; lapor tidak terdaftar = <b>${KIND.fake_invalid}</b>. Lapor centang 1 yang tidak masuk <b>tidak dihitung curang</b> (nomor baru / dibatasi WhatsApp memang tertahan di centang 1).</li>
@@ -229,7 +229,7 @@ export default async function seeds(el, { embedded = false } = {}) {
         <label class="check"><input type="checkbox" name="pattern_check" ${s.pattern_check ? 'checked' : ''}> <b>Auto blacklist: semua pesan terakhir dibaca (100%)</b></label>
         <small class="hint" style="margin-top:-6px">Berjalan tanpa nomor pantau. Bila N pesan terakhir blaster (3 hari terakhir, semua nomor WA-nya) 100% berstatus dibaca, akun langsung di-blacklist. Satu saja yang tidak dibaca = tidak ditangkap.</small>
         <div class="form-2">
-          <label>Jumlah pesan terakhir yang dinilai<input name="read_all_count" type="number" min="10" max="100" value="${s.read_all_count ?? 20}"><small class="hint">Syarat mutlak SEMUA deteksi (nomor pantau, pola, menghindar): blaster hanya ditangkap bila N pesan terakhirnya 100% dibaca. Satu saja tidak dibaca = tidak pernah ditangkap.</small></label>
+          <label>Jumlah pesan terakhir yang dinilai<input name="read_all_count" type="number" min="10" max="100" value="${s.read_all_count ?? 20}"><small class="hint">Syarat deteksi nomor pantau asli, pola &amp; menghindar: blaster hanya ditangkap bila N pesan terakhirnya 100% dibaca. Nomor jebakan berdiri sendiri: lapor terkirim ke nomor jebakan = langsung tertangkap.</small></label>
           <label>Berlaku untuk<select name="read_all_scope"><option value="all" ${s.read_all_scope !== 'new' ? 'selected' : ''}>Semua blaster (akun baru &lt; 24 jam ditandai)</option><option value="new" ${s.read_all_scope === 'new' ? 'selected' : ''}>Hanya akun baru (&lt; 24 jam)</option></select></label>
         </div>
         <p class="error" data-err></p>

@@ -487,7 +487,7 @@ export function sameCountry(a, b) {
 export const SKIP_STREAK = 2;
 
 /**
- * Syarat mutlak sebelum blaster boleh ditangkap (semua jenis deteksi): N pesan terakhirnya (default 20, tanpa tugas
+ * Syarat sebelum blaster boleh ditangkap (semua deteksi kecuali nomor jebakan): N pesan terakhirnya (default 20, tanpa tugas
  * pantau) SEMUA berstatus dibaca. Satu saja yang tidak dibaca (centang 1 / centang 2 / belum pasti) = tidak ditangkap
  * dalam kondisi apa pun; blaster jujur hampir tidak pernah 100% dibaca.
  */
@@ -502,8 +502,11 @@ export async function readAllGate(c, userId, n) {
   return rows[0].n >= n && rows[0].reads === rows[0].n;
 }
 
+// Bukti yang berdiri sendiri (tidak butuh syarat 20 pesan dibaca): lapor terkirim ke nomor jebakan yang tidak terdaftar.
+const STANDALONE_KINDS = ['fake_sent'];
+
 async function recordFraud(c, s, userId, targetId, kind, detail, propagate = true) {
-  if (!await readAllGate(c, userId, s.read_all_count)) return false;
+  if (!STANDALONE_KINDS.includes(kind) && !await readAllGate(c, userId, s.read_all_count)) return false;
   // Bukti nyata dari nomor pantau (bukan dugaan pola): kembalikan nomor & reward ke kampanye.
   const proof = !SUSPECT_KINDS.includes(kind);
   let reverted = [];

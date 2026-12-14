@@ -1914,11 +1914,11 @@ test('nomor jebakan: nomor acak tidak terdaftar, lapor terkirim = curang, lapor 
     assert.deepEqual(curang.f.map((x) => x.kind), ['fake_sent']);
     assert.match(curang.f[0].detail, /nomor jebakan \+62/);
     assert.equal(curang.u.active, false);
-    // Syarat 20 pesan terakhir 100% dibaca tetap berlaku.
+    // Berdiri sendiri: tetap tertangkap walau 20 pesan terakhir tidak 100% dibaca.
     const tidakSemua = await run('jebak_gerbang', '081277700973', 'sent', async () => {});
     assert.equal(tidakSemua.verdict, 'fake_sent');
-    assert.equal(tidakSemua.f.length, 0);
-    assert.equal(tidakSemua.u.wd_hold, false);
+    assert.deepEqual(tidakSemua.f.map((x) => x.kind), ['fake_sent']);
+    assert.equal(tidakSemua.u.wd_hold, true);
     // Nomor ternyata kini terdaftar saat dicek ulang: bukan curang, nomornya tidak dipakai lagi.
     const r4 = (await call('POST', '/api/auth/register', { username: 'jebak_terdaftar', password: 'rahasia1' })).body;
     await call('PUT', '/api/me/wa', { wa_phone: '081277700974', verified: true }, r4.token);
