@@ -1940,6 +1940,128 @@ test('nomor jebakan: nomor acak tidak terdaftar, lapor terkirim = curang, lapor 
   }
 });
 
+test('APK asli (Key Attestation): kunci dari chip HP, permintaan tugas bertanda tangan, selain itu ditolak', { skip }, async () => {
+  const crypto = await import('node:crypto');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { _test: at } = await import('../src/attest.js');
+  at.noStatusFetch();
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  // DER kecil untuk membuat sertifikat attestation tiruan (seperti buatan chip HP).
+  const len = (n) => (n < 128 ? Buffer.from([n]) : n < 256 ? Buffer.from([0x81, n]) : Buffer.from([0x82, n >> 8, n & 255]));
+  const node = (tag, body) => Buffer.concat([Buffer.from(tag), len(body.length), body]);
+  const seq = (...x) => node([0x30], Buffer.concat(x));
+  const set = (...x) => node([0x31], Buffer.concat(x));
+  const int = (n) => node([0x02], Buffer.from([n]));
+  const en = (n) => node([0x0a], Buffer.from([n]));
+  const oct = (b) => node([0x04], Buffer.from(b));
+  const bool = (v) => node([0x01], Buffer.from([v ? 0xff : 0]));
+  const ctx = (tag, inner) => node(tag < 31 ? [0xa0 | tag] : [0xbf, ...(tag >= 128 ? [0x80 | (tag >> 7), tag & 127] : [tag])], inner);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-'));
+  const ssl = (...a) => execFileSync('openssl', a, { cwd: dir, stdio: 'pipe' });
+  const mkRoot = (name) => {
+    ssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', `${name}.key`, '-out', `${name}.pem`, '-days', '30', '-subj', `/CN=${name}`);
+    return fs.readFileSync(path.join(dir, `${name}.pem`), 'utf8');
+  };
+  const goodRoot = mkRoot('root');
+  mkRoot('fake');
+  at.setRoots([goodRoot]);
+  const digest = 'ab'.repeat(32);
+  await call('PUT', '/api/admin/settings', { app_cert_sha256: [digest], attest_required: false, attest_allow_pc: false }, T);
+  at.clearCache();
+  let n = 0;
+  const mkChain = (challenge, { pkg = 'com.mnwspro.manual', dg = digest, locked = true, root = 'root', level = 1 } = {}) => {
+    n++;
+    const appId = seq(set(seq(oct(pkg), int(1))), set(oct(Buffer.from(dg, 'hex'))));
+    const rot = seq(oct(Buffer.alloc(32)), bool(locked), en(locked ? 0 : 2), oct(Buffer.alloc(32)));
+    const kd = seq(int(4), en(level), int(41), en(level), oct(challenge), oct(Buffer.alloc(0)), seq(ctx(709, oct(appId))), seq(ctx(704, rot)));
+    fs.writeFileSync(path.join(dir, `e${n}.cnf`), `1.3.6.1.4.1.11129.2.1.17=DER:${kd.toString('hex')}\n`);
+    ssl('ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', `l${n}.key`);
+    ssl('req', '-new', '-key', `l${n}.key`, '-out', `l${n}.csr`, '-subj', '/CN=Android Keystore Key');
+    ssl('x509', '-req', '-in', `l${n}.csr`, '-CA', `${root}.pem`, '-CAkey', `${root}.key`, '-CAcreateserial', '-out', `l${n}.pem`, '-days', '30', '-extfile', `e${n}.cnf`);
+    const der = (f) => new crypto.X509Certificate(fs.readFileSync(path.join(dir, f))).raw.toString('base64');
+    return { chain: [der(`l${n}.pem`), der(`${root}.pem`)], key: crypto.createPrivateKey(fs.readFileSync(path.join(dir, `l${n}.key`))) };
+  };
+  const u = (await call('POST', '/api/auth/register', { username: 'apkasli', password: 'rahasia1' })).body;
+  await call('PUT', '/api/me/wa', { wa_phone: '081277700981', verified: true }, u.token);
+  const challenge = async () => Buffer.from((await call('GET', '/api/attest/challenge', null, u.token)).body.challenge, 'base64');
+  const attest = async (opts) => {
+    const c = mkChain(await challenge(), opts);
+    return { c, r: await call('POST', '/api/attest', { chain: c.chain, model: 'Tes' }, u.token) };
+  };
+  // Ditolak: APK modifikasi, paket lain, bootloader terbuka, akar bukan Google, tanpa chip keamanan, tantangan palsu.
+  assert.match((await attest({ dg: 'cd'.repeat(32) })).r.body.error, /dimodifikasi/);
+  assert.match((await attest({ pkg: 'com.palsu' })).r.body.error, /Bukan aplikasi APRO/);
+  assert.match((await attest({ locked: false })).r.body.error, /Bootloader/);
+  assert.match((await attest({ root: 'fake' })).r.body.error, /emulator/);
+  assert.match((await attest({ level: 0 })).r.body.error, /chip keamanan/);
+  const bad = mkChain(crypto.randomBytes(40));
+  assert.match((await call('POST', '/api/attest', { chain: bad.chain }, u.token)).body.error, /Tantangan/);
+  // Lolos.
+  const { c: good, r: ok } = await attest();
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  const kid = ok.body.key_id;
+  // Permintaan bertanda tangan (seperti APK): waktu, metode, path, SHA-256 isi.
+  const signed = async (method, p, body, { key = good.key, id = kid, ts = Date.now(), sig = null, raw = null, headers = {} } = {}) => {
+    const text = body ? JSON.stringify(body) : '';
+    const h = crypto.createHash('sha256').update(raw ?? text).digest('hex');
+    const s = sig || crypto.sign('sha256', Buffer.from(`${ts}\n${method}\n/api${p}\n${h}`), key).toString('base64');
+    const res = await fetch(base + '/api' + p, {
+      method, body: text || undefined,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${u.token}`, 'x-att-key': id, 'x-att-ts': String(ts), 'x-att-sig': s, ...headers },
+    });
+    return { status: res.status, body: await res.json(), sig: s };
+  };
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await call('PUT', '/api/admin/settings', { seed_rate: 0 }, T);
+  const camp = (await call('POST', '/api/admin/campaigns', { name: 'Asli', message: 'Halo {nama} promo', targets: '081266850001,A\n081266850002,B\n081266850003,C' }, T)).body.campaign;
+  await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+  await pool.query('update users set last_claim_at = null');
+  // Belum wajib: tanpa tanda tangan tetap jalan (masa transisi), tercatat lolos bila bertanda tangan.
+  const t0 = (await call('POST', '/api/tasks/claim', null, u.token)).body.task;
+  assert.ok(t0);
+  await call('POST', `/api/tasks/${t0.id}/release`, null, u.token);
+  await call('PUT', '/api/admin/settings', { attest_required: true }, T);
+  // Wajib: tanpa tanda tangan (bot / APK lama) ditolak.
+  await pool.query('update users set last_claim_at = null');
+  const noSig = await call('POST', '/api/tasks/claim', null, u.token);
+  assert.equal(noSig.status, 403);
+  assert.equal(noSig.body.code, 'attest');
+  assert.match(noSig.body.error, /Perbarui APRO BC/);
+  // Bertanda tangan sah: diterima.
+  const cl = await signed('POST', '/tasks/claim');
+  assert.equal(cl.status, 200, JSON.stringify(cl.body));
+  const tid = cl.body.task.id;
+  // Kirim ulang tanda tangan yang sama: ditolak.
+  await pool.query('update users set last_claim_at = null');
+  assert.equal((await signed('POST', '/tasks/claim', null, { sig: cl.sig })).status, 403);
+  // Isi diubah (status lain dari yang ditandatangani): ditolak.
+  const fake = await signed('POST', `/tasks/${tid}/report`, { status: 'read' }, { raw: JSON.stringify({ status: 'invalid' }) });
+  assert.equal(fake.status, 403);
+  assert.match(fake.body.error, /tidak sah/);
+  // Kunci lain (bukan dari attestation akun ini) dan jam HP jauh: ditolak.
+  const other = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey;
+  assert.equal((await signed('POST', `/tasks/${tid}/report`, { status: 'sent' }, { key: other })).status, 403);
+  assert.match((await signed('POST', `/tasks/${tid}/report`, { status: 'sent' }, { ts: Date.now() - 3600_000 })).body.error, /Jam HP/);
+  const rep = await signed('POST', `/tasks/${tid}/report`, { status: 'sent' });
+  assert.equal(rep.status, 200, JSON.stringify(rep.body));
+  assert.equal((await signed('GET', '/tasks/recheck?limit=2')).status, 200);
+  // Aplikasi PC tidak punya attestation: ditolak kecuali diizinkan admin.
+  const pc = await fetch(base + '/api/tasks/claim', { method: 'POST', headers: { authorization: `Bearer ${u.token}`, 'x-platform': 'pc' } });
+  assert.equal(pc.status, 403);
+  assert.equal((await pc.json()).code, 'attest_pc');
+  // Ringkasan admin (blaster aktif 7 hari).
+  await pool.query('update users set last_claim_at = now() where id = $1', [u.user.id]);
+  const sum = (await call('GET', '/api/admin/attest', null, T)).body;
+  assert.equal(sum.required, true);
+  assert.deepEqual(sum.digests, [digest]);
+  assert.ok(sum.counts.ok >= 1);
+  await call('PUT', '/api/admin/settings', { attest_required: false, app_cert_sha256: [] }, T);
+  await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('nomor pantau: pesan masuk dari nomor WA lain (ganti akun WA di HP) tetap dihitung masuk', { skip }, async () => {
   const { checkSeeds } = await import('../src/seeds.js');
   const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;

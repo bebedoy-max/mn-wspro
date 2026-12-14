@@ -1,5 +1,6 @@
 // Baca versionCode, versionName, dan nama paket dari file APK (ZIP -> AndroidManifest.xml biner/AXML).
 // Diadaptasi dari parser WS Pro web (src/lib/apk-version.server.ts), ditambah versionCode & package.
+import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 
 function manifestFromZip(buf) {
@@ -107,4 +108,48 @@ export function readApkInfo(apk) {
   } catch {
     return null;
   }
+}
+
+/**
+ * SHA-256 sertifikat penanda tangan APK (skema tanda tangan v2 / v3, "APK Signing Block").
+ * Sama dengan nilai yang dilaporkan Android Key Attestation (attestationApplicationId.signature_digests).
+ */
+export function apkSignerDigests(buf) {
+  const out = new Set();
+  try {
+    const min = Math.max(0, buf.length - 65_557);
+    let eocd = -1;
+    for (let i = buf.length - 22; i >= min; i--) {
+      if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return [];
+    const cd = buf.readUInt32LE(eocd + 16);
+    if (cd < 32 || buf.toString('latin1', cd - 16, cd) !== 'APK Sig Block 42') return [];
+    const size = Number(buf.readBigUInt64LE(cd - 24));
+    const start = cd - size - 8;
+    if (start < 0) return [];
+    let p = start + 8;
+    const lp = (b, at) => { const n = b.readUInt32LE(at); return [b.subarray(at + 4, at + 4 + n), at + 4 + n]; };
+    while (p + 12 <= cd - 24) {
+      const len = Number(buf.readBigUInt64LE(p));
+      const id = buf.readUInt32LE(p + 8);
+      const val = buf.subarray(p + 12, p + 8 + len);
+      p += 8 + len;
+      if (id !== 0x7109871a && id !== 0xf05368c0) continue; // v2, v3
+      const [signers] = lp(val, 0);
+      let q = 0;
+      while (q + 4 <= signers.length) {
+        const [signer, nq] = lp(signers, q);
+        q = nq;
+        const [signed] = lp(signer, 0);
+        const [, afterDigests] = lp(signed, 0);
+        const [certs] = lp(signed, afterDigests);
+        if (certs.length >= 4) {
+          const [cert] = lp(certs, 0);
+          out.add(createHash('sha256').update(cert).digest('hex'));
+        }
+      }
+    }
+  } catch { /* bukan APK bertanda tangan v2/v3 */ }
+  return [...out];
 }

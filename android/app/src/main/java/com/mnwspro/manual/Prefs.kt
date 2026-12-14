@@ -54,6 +54,14 @@ class Prefs(context: Context) {
         sp.edit().remove(KEY_TOKEN).remove(KEY_USER).apply()
     }
 
+    /** Kunci APK asli (attestation) yang sudah diterima server, dan akun pemiliknya. */
+    var attestKeyId: String
+        get() = sp.getString("attest_key", "") ?: ""
+        set(value) = sp.edit().putString("attest_key", value).apply()
+    var attestUser: String
+        get() = sp.getString("attest_user", "") ?: ""
+        set(value) = sp.edit().putString("attest_user", value).apply()
+
     companion object {
         const val WA_PACKAGE = "com.whatsapp"
         const val WA_BUSINESS = "com.whatsapp.w4b"

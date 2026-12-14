@@ -872,3 +872,10 @@ td.hbar i { display: block; height: 8px; border-radius: 4px; background: var(--b
   .tbl td.dm-cell::before { display: none; }
   .dm-res { min-width: 0; }
 }
+
+/* APK asli (attestation) */
+.att-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.att-stat { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line-soft); }
+.att-stat b { font-size: 24px; line-height: 1; }
+.att-stat span { font-size: 12px; color: var(--muted); }
+.att-stat.ok b { color: var(--ok); } .att-stat.old b { color: var(--warn); } .att-stat.bad b { color: var(--bad); }

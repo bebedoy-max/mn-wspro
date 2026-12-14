@@ -78,6 +78,9 @@ export const DEFAULTS = {
   seed_dummy: true, // nomor jebakan: nomor acak yang tidak terdaftar di WhatsApp (diutamakan daripada nomor pantau asli)
   seed_dummy_pool: 20, // jumlah nomor jebakan siap pakai yang dijaga otomatis
   block_unofficial_wa: false, // tolak klaim dari WhatsApp modifikasi (GB/FM/YO)
+  attest_required: false, // wajib APK APRO asli (Android Key Attestation) untuk ambil / lapor tugas
+  attest_allow_pc: false, // saat wajib APK asli: aplikasi PC (tanpa attestation) tetap boleh blast
+  app_cert_sha256: [], // sidik tanda tangan APK resmi tambahan (selain dari APK yang diunggah)
   wa_extra_certs: [], // tanda tangan WhatsApp tambahan yang dianggap resmi
   // Telegram
   support_telegram: '', // username akun official untuk bantuan (tanpa @)
@@ -200,6 +203,10 @@ export function normalizeSettings(raw) {
     seed_dummy: bool(s.seed_dummy, true),
     seed_dummy_pool: clamp(int(s.seed_dummy_pool, DEFAULTS.seed_dummy_pool), 5, 200),
     block_unofficial_wa: bool(s.block_unofficial_wa, false),
+    attest_required: bool(s.attest_required, false),
+    attest_allow_pc: bool(s.attest_allow_pc, false),
+    app_cert_sha256: (Array.isArray(s.app_cert_sha256) ? s.app_cert_sha256 : String(s.app_cert_sha256 || '').split(/[\s,]+/))
+      .map((x) => String(x).toLowerCase().replace(/[^0-9a-f]/g, '')).filter((x) => x.length === 64).slice(0, 10),
     wa_extra_certs: (Array.isArray(s.wa_extra_certs) ? s.wa_extra_certs : []).map((x) => String(x).toLowerCase().trim()).filter((x) => /^[0-9a-f]{64}$/.test(x)).slice(0, 20),
     referral_levels: clamp(int(s.referral_levels, 1), 0, 3),
     referral_rate_l1: clamp(int(s.referral_rate_l1, 0), 0, 1_000_000),

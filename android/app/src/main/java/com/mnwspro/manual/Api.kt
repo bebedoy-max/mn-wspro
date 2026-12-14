@@ -1,6 +1,10 @@
 package com.mnwspro.manual
 
+import android.os.Build
+import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
@@ -10,7 +14,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-class ApiException(val code: Int, message: String) : Exception(message)
+class ApiException(val code: Int, message: String, val errCode: String = "") : Exception(message)
 
 data class Task(
     val id: Long,
@@ -99,7 +103,45 @@ data class ReportResult(val status: String, val rewarded: Double)
 
 class Api(private val prefs: Prefs) {
 
-    private suspend fun request(method: String, path: String, body: JSONObject? = null): JSONObject =
+    /**
+     * Permintaan tugas (/tasks...) ditandatangani kunci APK asli (lihat [Attest]). Kunci dibuat & didaftarkan otomatis;
+     * bila server menolak (kunci hilang / akun berganti), kunci dibuat ulang sekali lalu permintaan diulang.
+     */
+    private suspend fun request(method: String, path: String, body: JSONObject? = null): JSONObject {
+        if (!path.startsWith("/tasks")) return send(method, path, body, false)
+        ensureAttest(false)
+        return try {
+            send(method, path, body, true)
+        } catch (e: ApiException) {
+            if (e.code == 403 && e.errCode == "attest" && System.currentTimeMillis() - Attest.lastForce > 10 * 60_000) {
+                Attest.lastForce = System.currentTimeMillis()
+                if (ensureAttest(true)) send(method, path, body, true) else throw e
+            } else throw e
+        }
+    }
+
+    /** Daftarkan kunci APK asli ke server (sekali per akun per HP). Gagal = dicoba lagi paling cepat 10 menit kemudian. */
+    private suspend fun ensureAttest(force: Boolean): Boolean = Attest.lock.withLock {
+        if (!force && Attest.ready(prefs)) return@withLock true
+        if (prefs.token == null || System.currentTimeMillis() - Attest.lastFail < 10 * 60_000) return@withLock false
+        try {
+            val ch = Base64.decode(send("GET", "/attest/challenge", null, false).getString("challenge"), Base64.NO_WRAP)
+            val chain = withContext(Dispatchers.IO) { Attest.generate(ch) }
+            val r = send("POST", "/attest", JSONObject().put("chain", JSONArray(chain)).put("model", "${Build.MANUFACTURER} ${Build.MODEL}"), false)
+            prefs.attestKeyId = r.getString("key_id")
+            prefs.attestUser = prefs.username ?: ""
+            true
+        } catch (e: Exception) {
+            Attest.lastFail = System.currentTimeMillis()
+            // HP tidak bisa membuat kunci attestation: alasan dikirim agar admin tahu (bukan "APK lama").
+            if (e !is ApiException) runCatching {
+                send("POST", "/attest", JSONObject().put("chain", JSONArray()).put("error", (e.message ?: e.javaClass.simpleName).take(150)), false)
+            }
+            false
+        }
+    }
+
+    private suspend fun send(method: String, path: String, body: JSONObject?, signed: Boolean): JSONObject =
         withContext(Dispatchers.IO) {
             val conn = try {
                 URL(prefs.serverUrl + "/api" + path).openConnection() as HttpURLConnection
@@ -115,11 +157,17 @@ class Api(private val prefs: Prefs) {
                 conn.setRequestProperty("User-Agent", "ManualWSPro/${BuildConfig.VERSION_NAME}")
                 prefs.token?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
                 Device.headers(prefs).forEach { (k, v) -> conn.setRequestProperty(k, v) }
-                if (body != null) {
+                val bytes = body?.toString()?.toByteArray(Charsets.UTF_8)
+                if (signed) Attest.headers(prefs, method, "/api$path", bytes).forEach { (k, v) -> conn.setRequestProperty(k, v) }
+                if (bytes != null) {
                     conn.doOutput = true
-                    conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    conn.outputStream.use { it.write(bytes) }
                 }
                 val code = conn.responseCode
+                conn.getHeaderFieldDate("Date", 0L).takeIf { it > 0 }?.let { d ->
+                    val off = d - System.currentTimeMillis()
+                    Attest.clockOffset = if (kotlin.math.abs(off) > 60_000) off else 0L
+                }
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 val json = try {
@@ -128,7 +176,7 @@ class Api(private val prefs: Prefs) {
                     JSONObject()
                 }
                 if (code !in 200..299) {
-                    throw ApiException(code, json.optString("error").ifBlank { "Server error ($code)" })
+                    throw ApiException(code, json.optString("error").ifBlank { "Server error ($code)" }, json.optString("code"))
                 }
                 json
             } catch (e: IOException) {

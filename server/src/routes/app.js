@@ -3,6 +3,7 @@ import { assertDeviceAllowed, trackDevice, waOfficial } from '../device.js';
 import { normalizeOwnPhone, normalizePhone } from '../message.js';
 import { linkStatus, startLink, withdrawJoinCheck } from '../telegram.js';
 import { Router } from 'express';
+import { attestGuard, makeChallenge, registerKey } from '../attest.js';
 import { pool } from '../db.js';
 import { HttpError, wrap } from '../errors.js';
 import {
@@ -88,6 +89,15 @@ const assertWaFree = async (userId) => {
   }
 };
 const TG_REQUIRED_MSG = 'Hubungkan akun Telegram dulu (wajib untuk akun baru). Buka aplikasi APRO BC lalu tekan "Hubungkan Telegram".';
+// APK APRO asli: kunci attestation (lihat src/attest.js). Tantangan -> APK membuat kunci di chip HP -> rantai sertifikat.
+appRouter.get('/attest/challenge', wrap(async (req, res) => {
+  res.json({ challenge: makeChallenge(req.user.id).toString('base64') });
+}));
+appRouter.post('/attest', wrap(async (req, res) => {
+  res.json({ ok: true, ...(await registerKey(req.user.id, req.body?.chain, req.body?.model, req.body?.error)) });
+}));
+appRouter.use('/tasks', attestGuard);
+
 appRouter.use(['/tasks', '/withdrawals'], wrap(async (req, _res, next) => {
   if (req.method !== 'GET' && await tgPending(req.user.id)) throw new HttpError(403, TG_REQUIRED_MSG);
   next();

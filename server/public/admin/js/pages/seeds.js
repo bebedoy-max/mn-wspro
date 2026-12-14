@@ -134,7 +134,7 @@ export default async function seeds(el, { embedded = false } = {}) {
   // cara kerja, kecurangan, perangkat.
   el.innerHTML = embedded
     ? `<p class="hint" style="margin:0 0 14px">${intro} Daftar & penautan nomor ada di menu <a href="#/seeds">Nomor Pantau</a>.</p>`
-      + '<div class="grid-2"><div id="sSet"></div><div id="sHow"></div></div><div id="sDev"></div>'
+      + '<div class="grid-2"><div id="sSet"></div><div id="sHow"></div></div><div id="sAtt"></div><div id="sDev"></div>'
     : pageHead('Nomor Pantau', intro) + '<div id="sWarn"></div><div id="sDummy"></div><div id="sSeeds"></div><div id="sFraud"></div>';
 
   if (embedded) $('#sHow').innerHTML = panel({
@@ -159,7 +159,44 @@ export default async function seeds(el, { embedded = false } = {}) {
       return;
     }
     if (!$('#seedForm')) renderSettings(r.settings);
+    loadAttest();
     loadDevices();
+  }
+
+  // APK APRO asli (Key Attestation): hanya APK resmi di HP asli yang boleh mengambil & melapor tugas.
+  async function loadAttest() {
+    const a = await api('GET', '/admin/attest');
+    const c = a.counts;
+    const STATE = { fail: ['failed', 'Gagal'], old: ['unconfirmed', 'Belum update'] };
+    const rows = a.items.map((x) => `<tr><td><a href="#" data-auid="${x.id}"><b>${esc(x.username)}</b></a></td>
+      <td>${badge(...STATE[x.state])}</td>
+      <td><small>${esc(x.state === 'old' ? 'Belum pakai APK 1.13.0+' : x.attest_error || '')}</small></td>
+      <td><small class="muted">${x.attest_error_at ? ago(x.attest_error_at) : x.last_claim_at ? `blast ${ago(x.last_claim_at)}` : ''}</small></td></tr>`);
+    const short = (d) => `<span class="mono">${esc(d.slice(0, 16))}…</span>`;
+    $('#sAtt').innerHTML = panel({
+      title: 'APK asli (anti bot)',
+      desc: 'Chip keamanan HP membuktikan permintaan datang dari APK APRO resmi. Bot, APK modifikasi, emulator & HP root ditolak.',
+      body: `<div class="att-stats">
+          <div class="att-stat ok"><b>${num(c.ok)}</b><span>Lolos</span></div>
+          <div class="att-stat old"><b>${num(c.old)}</b><span>Belum update</span></div>
+          <div class="att-stat bad"><b>${num(c.fail)}</b><span>Gagal</span></div>
+        </div>
+        <small class="hint">Blaster aktif 7 hari terakhir.</small>
+        <label class="check"><input type="checkbox" id="attReq" ${a.required ? 'checked' : ''} ${a.digests.length ? '' : 'disabled'}> <b>Wajib APK asli untuk blast</b></label>
+        <small class="hint" style="margin-top:-6px">Nyalakan setelah hampir semua blaster "Lolos". Yang belum update / gagal tidak bisa mengambil tugas.</small>
+        <label class="check"><input type="checkbox" id="attPc" ${a.allow_pc ? 'checked' : ''}> Izinkan aplikasi PC</label>
+        <small class="hint" style="margin-top:-6px">PC tidak punya chip keamanan, jadi tidak bisa dibuktikan asli. Matikan bila tidak dipakai.</small>
+        <p class="hint">Tanda tangan APK resmi: ${a.digests.length ? a.digests.map(short).join(', ') : '<b class="warn">belum ada, unggah APK terbaru di Pengaturan › Aplikasi HP &amp; PC</b>'}</p>
+        ${rows.length ? `<h4>Belum lolos</h4>${table(['Blaster', 'Status', 'Alasan', ''], rows, '')}` : ''}`,
+    });
+    $$('#sAtt [data-auid]').forEach((x) => x.addEventListener('click', (e) => { e.preventDefault(); openUser(Number(x.dataset.auid), loadAttest); }));
+    $('#attReq').addEventListener('change', async (e) => {
+      if (e.target.checked && (c.old || c.fail) && !await confirmBox('Wajibkan APK asli?', `${num(c.old + c.fail)} blaster aktif belum lolos dan tidak akan bisa blast sampai memperbarui APK (atau HP-nya memenuhi syarat).`, 'Wajibkan')) { e.target.checked = false; return; }
+      try { await api('PUT', '/admin/settings', { attest_required: e.target.checked }); toast(e.target.checked ? 'APK asli diwajibkan' : 'Tidak diwajibkan'); } catch (ex) { toast(ex.message, 'bad'); e.target.checked = !e.target.checked; }
+    });
+    $('#attPc').addEventListener('change', async (e) => {
+      try { await api('PUT', '/admin/settings', { attest_allow_pc: e.target.checked }); toast('Disimpan'); } catch (ex) { toast(ex.message, 'bad'); e.target.checked = !e.target.checked; }
+    });
   }
 
   async function loadDevices() {

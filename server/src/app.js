@@ -22,7 +22,8 @@ export function createApp() {
   app.use('/api/admin/app-release', express.json({ limit: '120mb' }));
   // Unggah installer PC: isi file mentah (bukan base64), maks 250 MB.
   app.put('/api/admin/pc-release', express.raw({ type: () => true, limit: '260mb' }));
-  app.use(express.json({ limit: '20mb' }));
+  // Isi mentah disimpan untuk memeriksa tanda tangan APK asli (src/attest.js).
+  app.use(express.json({ limit: '20mb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   // Gambar kampanye, publik berdasarkan hash isi (sha256) agar bisa diunduh aplikasi & <img> admin.

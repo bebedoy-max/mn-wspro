@@ -19,6 +19,7 @@ import { listProviders, saveProviders } from '../payout.js';
 import { latestRelease, uploadRelease } from '../releases.js';
 import { latestPcRelease, updatePcReleaseMeta, uploadPcRelease } from '../pcreleases.js';
 import { isOnchain, LABEL, normalizeTxid, verifyTransfer } from '../usdt.js';
+import { attestSummary } from '../attest.js';
 import { addDummies, createSeed, listDummies, maintainDummies, revertUserTasks, listFraud, listReceipts, listSeeds, resolveFraud, seedStatus, updateSeed } from '../seeds.js';
 import { pairingInfo, startPairing, unlinkSeed } from '../seedwa.js';
 import { perm, PERMISSIONS, PERMISSION_GROUPS, PERMISSION_PRESETS, LEGACY_PERMS, sanitizePerms, can } from '../permissions.js';
@@ -936,6 +937,9 @@ adminRouter.delete('/seeds/:id', perm('seeds.manage'), wrap(async (req, res) => 
   await unlinkSeed(id);
   await pool.query(`update seed_numbers set deleted_at = now(), active = false where id = $1`, [id]);
   res.json({ ok: true });
+}));
+adminRouter.get('/attest', requireSuperAdmin, wrap(async (_req, res) => {
+  res.json(await attestSummary());
 }));
 adminRouter.get('/devices', requireSuperAdmin, wrap(async (_req, res) => {
   res.json(await deviceSummary());
