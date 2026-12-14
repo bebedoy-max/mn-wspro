@@ -75,6 +75,8 @@ export const DEFAULTS = {
   fraud_revert_days: 7, // pesan N hari terakhir yang dikembalikan
   seed_trust_after: 2, // akun + nomor WA yang sudah N kali terbukti pesannya masuk tidak dikirimi nomor pantau lagi; 0 = mati
   seed_trust_days: 7, // kepercayaan berlaku N hari, lalu dicek ulang; 0 = selamanya
+  seed_dummy: true, // nomor jebakan: nomor acak yang tidak terdaftar di WhatsApp (diutamakan daripada nomor pantau asli)
+  seed_dummy_pool: 20, // jumlah nomor jebakan siap pakai yang dijaga otomatis
   block_unofficial_wa: false, // tolak klaim dari WhatsApp modifikasi (GB/FM/YO)
   wa_extra_certs: [], // tanda tangan WhatsApp tambahan yang dianggap resmi
   // Telegram
@@ -195,6 +197,8 @@ export function normalizeSettings(raw) {
     fraud_revert_days: clamp(int(s.fraud_revert_days, DEFAULTS.fraud_revert_days), 1, 90),
     seed_trust_after: clamp(int(s.seed_trust_after, DEFAULTS.seed_trust_after), 0, 50),
     seed_trust_days: clamp(int(s.seed_trust_days, DEFAULTS.seed_trust_days), 0, 365),
+    seed_dummy: bool(s.seed_dummy, true),
+    seed_dummy_pool: clamp(int(s.seed_dummy_pool, DEFAULTS.seed_dummy_pool), 5, 200),
     block_unofficial_wa: bool(s.block_unofficial_wa, false),
     wa_extra_certs: (Array.isArray(s.wa_extra_certs) ? s.wa_extra_certs : []).map((x) => String(x).toLowerCase().trim()).filter((x) => /^[0-9a-f]{64}$/.test(x)).slice(0, 20),
     referral_levels: clamp(int(s.referral_levels, 1), 0, 3),

@@ -3,7 +3,7 @@ import { releaseExpiredClaims, requeueRounds } from './tasks.js';
 import { runSchedules } from './events.js';
 import { dispatchPush } from './fcm.js';
 import { startTelegramPolling } from './telegram.js';
-import { checkPatterns, checkSeeds } from './seeds.js';
+import { checkPatterns, checkSeeds, maintainDummies } from './seeds.js';
 import { startSeedMonitor } from './seedwa.js';
 
 const port = Number(process.env.PORT || 3000);
@@ -37,3 +37,8 @@ setInterval(() => {
     .catch((e) => console.error('[deteksi pola] gagal:', e.message));
 }, 600_000).unref();
 setTimeout(() => { checkPatterns().catch(() => {}); }, 30_000).unref();
+// Nomor jebakan: jaga stok nomor acak yang terbukti tidak terdaftar di WhatsApp (dicek lewat nomor pantau tersambung).
+const dummies = () => maintainDummies().then((r) => { if (r.added || r.taken) console.log(`nomor jebakan: +${r.added}, ${r.taken} ternyata terdaftar`); })
+  .catch((e) => console.error('[nomor jebakan] gagal:', e.message));
+setInterval(dummies, 600_000).unref();
+setTimeout(dummies, 45_000).unref();

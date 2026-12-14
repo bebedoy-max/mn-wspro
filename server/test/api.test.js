@@ -1555,7 +1555,7 @@ test('menu Nomor Pantau: admin biasa boleh mengelola nomor & melihat kecurangan;
   const adm = (await call('POST', '/api/auth/login', { username: 'adm1', password: 'rahasia1' })).body.token;
   const r = await call('GET', '/api/admin/seeds', null, adm);
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.body.settings), ['seed_enabled', 'seed_rate']);
+  assert.deepEqual(Object.keys(r.body.settings), ['seed_enabled', 'seed_rate', 'seed_dummy', 'seed_dummy_pool']);
   assert.equal((await call('GET', '/api/admin/fraud', null, adm)).status, 200);
   assert.equal((await call('POST', '/api/admin/fraud/user/1/resolve', { release: true }, adm)).status, 403);
   assert.equal((await call('GET', '/api/admin/devices', null, adm)).status, 403);
@@ -1857,6 +1857,87 @@ test('syarat mutlak tangkap: 20 pesan terakhir harus 100% dibaca', { skip }, asy
   await pool.query('update seed_numbers set active = false where id = $1', [sid]);
   await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, seed_action: 'hold' }, T);
+});
+
+test('nomor jebakan: nomor acak tidak terdaftar, lapor terkirim = curang, lapor tidak terdaftar = jujur', { skip }, async () => {
+  const { checkSeeds, maintainDummies, genDummyPhone } = await import('../src/seeds.js');
+  const { _test: wa } = await import('../src/seedwa.js');
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
+  await pool.query(`update seed_numbers set active = false`);
+  assert.match(genDummyPhone(), /^628\d{9,10}$/);
+  // Tanpa nomor pantau tersambung: tidak bisa dicek, tidak ada nomor jebakan.
+  wa.setRegistered(null);
+  assert.equal((await maintainDummies()).checker, false);
+  const registered = new Set();
+  wa.setRegistered(async (list) => new Map(list.map((p) => [p, registered.has(p)])));
+  try {
+    await call('PUT', '/api/admin/settings', { seed_enabled: true, seed_dummy: true, seed_dummy_pool: 5, seed_rate: 1, seed_trust_after: 0, seed_action: 'block', seed_fail_threshold: 1, fraud_revert: false }, T);
+    const fill = (await call('POST', '/api/admin/seeds/dummies/fill', null, T)).body;
+    assert.equal(fill.added, 5);
+    const list = (await call('GET', '/api/admin/seeds', null, T)).body;
+    assert.equal(list.dummies.filter((x) => x.ready).length, 5);
+    assert.ok(!list.items.some((x) => list.dummies.some((d) => d.id === x.id)), 'nomor jebakan tidak tampil di daftar nomor pantau');
+    // Nomor tambahan admin: dicek dulu; yang ternyata terdaftar tidak dipakai.
+    registered.add('6281299977001');
+    const add = (await call('POST', '/api/admin/seeds/dummies', { phones: '081299977001\n081299977002' }, T)).body;
+    assert.equal(add.added, 2);
+    const st = (await pool.query(`select phone, status, active from seed_numbers where phone in ('6281299977001', '6281299977002') order by phone`)).rows;
+    assert.deepEqual(st.map((x) => [x.status, x.active]), [['dummy_taken', false], ['dummy_ok', true]]);
+    await pool.query(`update seed_numbers set active = false where phone = '6281299977002'`);
+    const dummyPhones = new Set((await pool.query(`select phone from seed_numbers where kind = 'dummy' and active`)).rows.map((x) => x.phone));
+
+    const camp = (await call('POST', '/api/admin/campaigns', { name: 'Jebakan', message: 'Halo {nama} promo spesial hari ini', targets: '081266860001,A\n081266860002,B' }, T)).body.campaign;
+    await call('POST', `/api/admin/campaigns/${camp.id}/status`, { status: 'running' }, T);
+    const run = async (name, wa_phone, report, fill = bacaSemua) => {
+      const r = (await call('POST', '/api/auth/register', { username: name, password: 'rahasia1' })).body;
+      await call('PUT', '/api/me/wa', { wa_phone, verified: true }, r.token);
+      await fill(r.user.id);
+      await pool.query('update users set last_claim_at = null');
+      const t = (await call('POST', '/api/tasks/claim', null, r.token)).body.task;
+      assert.ok(dummyPhones.has(t.phone), 'tugas ke nomor jebakan');
+      assert.equal(t.campaign_name, 'Jebakan');
+      assert.equal((await call('POST', `/api/tasks/${t.id}/report`, { status: report, reason: report === 'invalid' ? 'Nomor telepon tidak terdaftar di WhatsApp.' : undefined }, r.token)).body.rewarded, 0);
+      await pool.query(`update targets set claimed_at = now() - interval '5 minutes' where id = $1`, [t.id]);
+      await checkSeeds();
+      return { r, t, verdict: (await pool.query('select seed_verdict from targets where id = $1', [t.id])).rows[0].seed_verdict,
+        u: (await pool.query('select active, wd_hold from users where id = $1', [r.user.id])).rows[0],
+        f: (await pool.query('select kind, detail from fraud_events where user_id = $1', [r.user.id])).rows };
+    };
+    // Jujur: WhatsApp menolak nomor tidak terdaftar.
+    const jujur = await run('jebak_jujur', '081277700971', 'invalid');
+    assert.equal(jujur.verdict, 'ok');
+    assert.equal(jujur.f.length, 0);
+    // Curang: lapor centang 2 ke nomor yang tidak terdaftar.
+    const curang = await run('jebak_curang', '081277700972', 'delivered');
+    assert.equal(curang.verdict, 'fake_sent');
+    assert.deepEqual(curang.f.map((x) => x.kind), ['fake_sent']);
+    assert.match(curang.f[0].detail, /nomor jebakan \+62/);
+    assert.equal(curang.u.active, false);
+    // Syarat 20 pesan terakhir 100% dibaca tetap berlaku.
+    const tidakSemua = await run('jebak_gerbang', '081277700973', 'sent', async () => {});
+    assert.equal(tidakSemua.verdict, 'fake_sent');
+    assert.equal(tidakSemua.f.length, 0);
+    assert.equal(tidakSemua.u.wd_hold, false);
+    // Nomor ternyata kini terdaftar saat dicek ulang: bukan curang, nomornya tidak dipakai lagi.
+    const r4 = (await call('POST', '/api/auth/register', { username: 'jebak_terdaftar', password: 'rahasia1' })).body;
+    await call('PUT', '/api/me/wa', { wa_phone: '081277700974', verified: true }, r4.token);
+    await bacaSemua(r4.user.id);
+    await pool.query('update users set last_claim_at = null');
+    const t4 = (await call('POST', '/api/tasks/claim', null, r4.token)).body.task;
+    registered.add(t4.phone);
+    await call('POST', `/api/tasks/${t4.id}/report`, { status: 'read' }, r4.token);
+    await pool.query(`update targets set claimed_at = now() - interval '5 minutes' where id = $1`, [t4.id]);
+    await checkSeeds();
+    assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t4.id])).rows[0].seed_verdict, 'unverified');
+    assert.equal((await pool.query('select count(*)::int as n from fraud_events where user_id = $1', [r4.user.id])).rows[0].n, 0);
+    assert.deepEqual((await pool.query('select status, active from seed_numbers where phone = $1', [t4.phone])).rows[0], { status: 'dummy_taken', active: false });
+    await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
+  } finally {
+    wa.setRegistered(null);
+    await pool.query(`update seed_numbers set active = false where kind = 'dummy'`);
+    await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2, seed_action: 'hold' }, T);
+  }
 });
 
 test('nomor pantau: pesan masuk dari nomor WA lain (ganti akun WA di HP) tetap dihitung masuk', { skip }, async () => {

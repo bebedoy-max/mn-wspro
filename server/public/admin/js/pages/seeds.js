@@ -7,6 +7,7 @@ const KIND = {
   missing: 'Pesan tidak masuk',
   fake_read: 'Centang biru palsu',
   fake_invalid: '"Tidak terdaftar" palsu',
+  fake_sent: 'Terkirim ke nomor jebakan',
   pattern_read: 'Pola centang biru tidak wajar', missing_intl: 'Centang 2 dari nomor luar negeri (dugaan)',
   read_all: 'Semua pesan dibaca (100%)',
   seed_skip: 'Menghindari nomor pantau',
@@ -134,11 +135,12 @@ export default async function seeds(el, { embedded = false } = {}) {
   el.innerHTML = embedded
     ? `<p class="hint" style="margin:0 0 14px">${intro} Daftar & penautan nomor ada di menu <a href="#/seeds">Nomor Pantau</a>.</p>`
       + '<div class="grid-2"><div id="sSet"></div><div id="sHow"></div></div><div id="sDev"></div>'
-    : pageHead('Nomor Pantau', intro) + '<div id="sWarn"></div><div id="sSeeds"></div><div id="sFraud"></div>';
+    : pageHead('Nomor Pantau', intro) + '<div id="sWarn"></div><div id="sDummy"></div><div id="sSeeds"></div><div id="sFraud"></div>';
 
   if (embedded) $('#sHow').innerHTML = panel({
     title: 'Cara kerja',
     body: `<ul class="steps">
+      <li><b>Nomor jebakan (diutamakan)</b>: nomor HP acak yang sudah dicek <b>tidak terdaftar di WhatsApp</b>. Blaster jujur pasti melapor "tidak terdaftar"; lapor terkirim / centang 2 / dibaca = <b>${KIND.fake_sent}</b>. Sebelum dicatat curang, nomornya dicek ulang saat itu juga; bila ternyata kini terdaftar, tidak dihitung curang dan nomor itu tidak dipakai lagi. Pengecekan lewat nomor pantau yang tersambung (minimal 1).</li>
       <li>Rata-rata 1 dari setiap <b>N</b> tugas diganti ke salah satu nomor pantau yang sedang tersambung (dipilih acak). Nama kampanye, teks &amp; gambar sama dengan kampanye yang berjalan, jadi blaster tidak bisa membedakan.</li>
       <li>Server menerima pesan yang masuk ke nomor pantau <b>tanpa pernah menandai dibaca</b>, jadi pesan ke nomor pantau tidak mungkin centang biru.</li>
       <li>Setelah batas waktu: lapor centang 2 tapi pesan tidak masuk = <b>${KIND.missing}</b>; lapor dibaca = <b>${KIND.fake_read}</b>; lapor tidak terdaftar = <b>${KIND.fake_invalid}</b>. Lapor centang 1 yang tidak masuk <b>tidak dihitung curang</b> (nomor baru / dibatasi WhatsApp memang tertahan di centang 1).</li>
@@ -151,6 +153,7 @@ export default async function seeds(el, { embedded = false } = {}) {
     const r = await api('GET', '/admin/seeds');
     if (!embedded) {
       renderWarn(r.items, r.settings);
+      renderDummies(r.dummies || [], r.settings);
       renderSeeds(r.items);
       loadFraud();
       return;
@@ -193,6 +196,7 @@ export default async function seeds(el, { embedded = false } = {}) {
     if (!items.length) msgs.push('Belum ada nomor pantau. Tambahkan minimal 2-3 nomor.');
     else if (!live) msgs.push('Tidak ada nomor pantau yang tersambung: pemeriksaan otomatis sedang tidak berjalan.');
     else if (live < 2) msgs.push('Hanya 1 nomor pantau tersambung. Tambah nomor agar tetap berjalan bila satu nomor terputus / dibatasi.');
+    if (s.seed_dummy && !live) msgs.push('Nomor jebakan butuh minimal 1 nomor pantau tersambung untuk mengecek nomor tidak terdaftar di WhatsApp.');
     if (!s.seed_enabled) msgs.push('Nomor pantau dinonaktifkan: blaster tidak dikirimi tugas pantau.');
     else if (!s.seed_rate) msgs.push('Frekuensi pancingan = 0 (mati).');
     $('#sWarn').innerHTML = msgs.map((m) => `<div class="alert warn">${icon('alert')}<span>${esc(m)}</span></div>`).join('');
@@ -204,6 +208,9 @@ export default async function seeds(el, { embedded = false } = {}) {
       body: `<form id="seedForm" class="form-col">
         <label class="check"><input type="checkbox" name="seed_enabled" ${s.seed_enabled ? 'checked' : ''}> <b>Aktifkan nomor pantau</b></label>
         <small class="hint" style="margin-top:-6px">Matikan bila sistem sudah dirasa aman: blaster tidak dikirimi tugas ke nomor pantau lagi. Tugas pantau yang sudah terkirim tetap dinilai. Tugas pantau tidak mendapat reward.</small>
+        <label class="check"><input type="checkbox" name="seed_dummy" ${s.seed_dummy ? 'checked' : ''}> <b>Pakai nomor jebakan (nomor tidak terdaftar)</b></label>
+        <small class="hint" style="margin-top:-6px">Diutamakan daripada nomor pantau asli: tidak ada pesan masuk ke nomor admin, jadi nomor pantau tidak rawan dibatasi WhatsApp. Nomor pantau asli tetap dipakai bila stok nomor jebakan habis.</small>
+        <label>Stok nomor jebakan siap pakai<input name="seed_dummy_pool" type="number" min="5" max="200" value="${s.seed_dummy_pool ?? 20}"><small class="hint">Dibuat &amp; dicek otomatis tiap 10 menit. Tiap nomor dipakai maks. 5 akun / 14 hari lalu diganti, dan tidak pernah dikirim 2x ke akun yang sama.</small></label>
         <div class="form-2">
           <label>Frekuensi: 1 tiap N tugas<input name="seed_rate" type="number" min="0" max="1000" value="${s.seed_rate}"><small class="hint">0 = mati. Acak, tapi pasti dikirimi paling lambat tiap N tugas (selama ada nomor pantau yang belum dikirimi akun itu dalam 24 jam). Tugas pantau yang 2x berturut-turut dilepas / gagal = tercatat "Menghindari nomor pantau".</small></label>
           <label>Batas waktu pesan masuk (menit)<input name="seed_window_minutes" type="number" min="5" max="240" value="${s.seed_window_minutes}"><small class="hint">Disarankan 30. Terlalu pendek: pesan yang tertunda (sinyal / pending) dianggap tidak masuk.</small></label>
@@ -237,10 +244,58 @@ export default async function seeds(el, { embedded = false } = {}) {
       body.read_all_count = Number(f.read_all_count.value);
       body.read_all_scope = f.read_all_scope.value;
       body.seed_enabled = f.seed_enabled.checked;
+      body.seed_dummy = f.seed_dummy.checked;
+      body.seed_dummy_pool = Number(f.seed_dummy_pool.value);
       body.fraud_revert = f.fraud_revert.checked;
       $('[data-err]', f).textContent = '';
       try { await api('PUT', '/admin/settings', body); toast('Pengaturan disimpan'); } catch (ex) { $('[data-err]', f).textContent = ex.message; }
     });
+  }
+
+  const DSTATUS = { dummy_ok: ['running', 'Siap'], dummy_new: ['draft', 'Menunggu dicek'], dummy_taken: ['failed', 'Ternyata terdaftar'] };
+  function renderDummies(items, s) {
+    const ready = items.filter((x) => x.ready).length;
+    const rows = items.map((x) => {
+      const [tone, label] = !x.active && x.status === 'dummy_ok' ? ['paused', 'Diganti'] : x.active && x.status === 'dummy_ok' && !x.ready ? ['draft', 'Dicek ulang'] : (DSTATUS[x.status] || ['draft', x.status]);
+      return `<tr>
+      <td><b class="mono">+${esc(x.phone)}</b><br><small class="muted">${x.label === 'manual' ? 'Tambahan admin' : 'Otomatis'}</small></td>
+      <td>${badge(tone, label)}<br><small class="muted">${x.checked_at ? `dicek ${ago(x.checked_at)}` : ''}</small></td>
+      <td>${num(x.tasks)}</td><td><span class="ok">${num(x.ok)}</span></td>
+      <td>${Number(x.fraud) ? `<b class="bad">${num(x.fraud)}</b>` : '0'}</td>
+      <td class="row-actions">${can('seeds.manage') ? `<button class="ghost sm danger" data-dum-del="${x.id}">Hapus</button>` : ''}</td></tr>`;
+    });
+    $('#sDummy').innerHTML = panel({
+      title: 'Nomor jebakan',
+      desc: `${s.seed_dummy === false ? 'Sedang dimatikan (Pengaturan › Nomor pantau). ' : ''}${num(ready)} siap dari target ${num(s.seed_dummy_pool ?? 20)} · nomor acak yang tidak terdaftar di WhatsApp. Lapor terkirim ke nomor ini = curang.`,
+      actions: can('seeds.manage') ? `<button class="ghost" id="dumFill">${icon('refresh')} Isi sekarang</button> <button id="dumAdd">${icon('plus')} Tambah manual</button>` : '',
+      body: table(['Nomor', 'Status', 'Tugas', 'Jujur', 'Curang', ''], rows, 'Belum ada nomor jebakan. Klik "Isi sekarang" (butuh 1 nomor pantau tersambung).'),
+    });
+    const fillMsg = (r) => (r.checker === false ? toast('Tidak bisa mengecek: tidak ada nomor pantau yang tersambung', 'bad')
+      : toast(`Nomor jebakan: +${r.added} baru${r.taken ? `, ${r.taken} ternyata terdaftar (dibuang)` : ''}`));
+    $('#dumFill')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try { fillMsg(await api('POST', '/admin/seeds/dummies/fill')); load(); } catch (ex) { toast(ex.message, 'bad'); } finally { e.target.disabled = false; }
+    });
+    $('#dumAdd')?.addEventListener('click', () => {
+      const d = modal(`${modalHead('Tambah nomor jebakan', 'Nomor yang Anda yakini tidak terdaftar di WhatsApp. Tetap dicek dulu sebelum dipakai.')}
+        <form class="modal-body" id="dumForm">
+          <label>Nomor (satu per baris)<textarea name="phones" rows="5" placeholder="081234561234"></textarea></label>
+          <p class="error" data-err></p>
+          <div class="modal-foot"><button type="button" class="ghost" data-close>Batal</button><button type="submit">Tambah</button></div>
+        </form>`);
+      const f = $('#dumForm', d);
+      f.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        try {
+          const r = await api('POST', '/admin/seeds/dummies', { phones: f.phones.value });
+          d.close(); toast(`${num(r.added)} nomor ditambahkan${r.checker === false ? ' (dicek saat nomor pantau tersambung)' : ''}`); load();
+        } catch (ex) { $('[data-err]', d).textContent = ex.message; }
+      });
+    });
+    $$('[data-dum-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!await confirmBox('Hapus nomor jebakan?', 'Nomor tidak dipakai lagi. Riwayat tugasnya tetap tersimpan.', 'Hapus', 'danger')) return;
+      try { await api('DELETE', `/admin/seeds/${b.dataset.dumDel}`); load(); } catch (ex) { toast(ex.message, 'bad'); }
+    }));
   }
 
   let seedItems = [];

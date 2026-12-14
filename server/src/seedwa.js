@@ -362,5 +362,33 @@ export async function unlinkSeed(id) {
 
 export const isLive = (id) => !!sessions.get(Number(id))?.sock?.user;
 
+let registeredOverride = null;
+/**
+ * Cek nomor terdaftar di WhatsApp lewat salah satu nomor pantau yang tersambung (dipakai untuk nomor jebakan).
+ * Mengembalikan Map nomor -> terdaftar (true/false), atau null bila tidak bisa dicek (tidak ada sesi / gagal).
+ * Nomor pantau itu sendiri ikut dicek sebagai kontrol: bila tidak terbaca terdaftar, hasilnya tidak dipercaya.
+ */
+export async function waRegistered(phones) {
+  const list = [...new Set((phones || []).map((p) => digits(p)).filter(Boolean))];
+  if (!list.length) return new Map();
+  if (registeredOverride) return registeredOverride(list);
+  const live = [...sessions.values()].filter((x) => x.sock?.user && x.registered && !x.qr);
+  if (!live.length) return null;
+  const sock = live[Math.floor(Math.random() * live.length)].sock;
+  const self = jidUser(sock.user.id);
+  try {
+    const res = await Promise.race([
+      sock.onWhatsApp(...[...list, self].map((p) => `${p}@s.whatsapp.net`)),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 15_000)),
+    ]);
+    if (!Array.isArray(res)) return null;
+    const found = new Set(res.filter((r) => r?.exists).map((r) => jidUser(r.jid)));
+    if (!found.has(self)) return null; // kontrol gagal: jawaban WhatsApp tidak bisa dipercaya
+    return new Map(list.map((p) => [p, found.has(p)]));
+  } catch {
+    return null;
+  }
+}
+
 // Untuk tes: simulasi pesan masuk tanpa WhatsApp.
-export const _test = { onMessages, onUpdates, messageBody };
+export const _test = { onMessages, onUpdates, messageBody, setRegistered: (fn) => { registeredOverride = fn; } };

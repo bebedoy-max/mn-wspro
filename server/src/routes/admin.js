@@ -19,7 +19,7 @@ import { listProviders, saveProviders } from '../payout.js';
 import { latestRelease, uploadRelease } from '../releases.js';
 import { latestPcRelease, updatePcReleaseMeta, uploadPcRelease } from '../pcreleases.js';
 import { isOnchain, LABEL, normalizeTxid, verifyTransfer } from '../usdt.js';
-import { createSeed, revertUserTasks, listFraud, listReceipts, listSeeds, resolveFraud, seedStatus, updateSeed } from '../seeds.js';
+import { addDummies, createSeed, listDummies, maintainDummies, revertUserTasks, listFraud, listReceipts, listSeeds, resolveFraud, seedStatus, updateSeed } from '../seeds.js';
 import { pairingInfo, startPairing, unlinkSeed } from '../seedwa.js';
 import { perm, PERMISSIONS, PERMISSION_GROUPS, PERMISSION_PRESETS, LEGACY_PERMS, sanitizePerms, can } from '../permissions.js';
 
@@ -879,10 +879,24 @@ const pickSeedSettings = (s) => ({
   seed_enabled: s.seed_enabled, seed_rate: s.seed_rate, seed_window_minutes: s.seed_window_minutes, seed_action: s.seed_action,
   seed_fail_threshold: s.seed_fail_threshold, pattern_check: s.pattern_check, read_all_count: s.read_all_count, read_all_scope: s.read_all_scope, reward_hold_hours: s.reward_hold_hours,
   seed_trust_after: s.seed_trust_after, seed_trust_days: s.seed_trust_days, fraud_revert: s.fraud_revert, fraud_revert_days: s.fraud_revert_days,
+  seed_dummy: s.seed_dummy, seed_dummy_pool: s.seed_dummy_pool,
 });
 adminRouter.get('/seeds', perm('page.seeds'), wrap(async (req, res) => {
   const s = await getSettings();
-  res.json({ items: await listSeeds(), settings: req.user.role === 'superadmin' ? pickSeedSettings(s) : { seed_enabled: s.seed_enabled, seed_rate: s.seed_rate } });
+  res.json({
+    items: await listSeeds(), dummies: await listDummies(),
+    settings: req.user.role === 'superadmin' ? pickSeedSettings(s) : { seed_enabled: s.seed_enabled, seed_rate: s.seed_rate, seed_dummy: s.seed_dummy, seed_dummy_pool: s.seed_dummy_pool },
+  });
+}));
+/** Nomor jebakan tambahan dari admin (dicek dulu tidak terdaftar sebelum dipakai). */
+adminRouter.post('/seeds/dummies', perm('seeds.manage'), wrap(async (req, res) => {
+  const added = await addDummies(req.body?.phones);
+  const m = await maintainDummies();
+  res.status(201).json({ ...m, added });
+}));
+/** Isi / cek stok nomor jebakan sekarang (tanpa menunggu putaran 10 menit). */
+adminRouter.post('/seeds/dummies/fill', perm('seeds.manage'), wrap(async (_req, res) => {
+  res.json(await maintainDummies());
 }));
 /** Tambah nomor pantau lalu langsung mulai menautkan (QR, atau kode pairing bila `phone` diisi). */
 adminRouter.post('/seeds', perm('seeds.manage'), wrap(async (req, res) => {

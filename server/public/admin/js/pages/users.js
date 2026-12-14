@@ -304,11 +304,11 @@ function pagedTable(root, key, rows, size, render, emptyText) {
 
 const VERDICT = {
   ok: ['delivered', 'Lolos'], missing: ['failed', 'Palsu: tidak masuk'], fake_read: ['failed', 'Palsu: dibaca'],
-  fake_invalid: ['failed', 'Palsu: tidak terdaftar'], unverified: ['unconfirmed', 'Centang 1 (tidak dinilai)'],
+  fake_invalid: ['failed', 'Palsu: tidak terdaftar'], fake_sent: ['failed', 'Palsu: terkirim ke nomor jebakan'], unverified: ['unconfirmed', 'Centang 1 (tidak dinilai)'],
   skipped: ['unconfirmed', 'Dilepas / gagal'], read_mismatch: ['unconfirmed', 'Masuk, lapor biru (bukan curang)'], cleared: ['muted', 'Dibatalkan admin'], revoked: ['failed', 'Ditarik / diedit setelah terkirim'], offline: ['muted', 'Nomor pantau mati'],
 };
 const FRAUD_KIND = {
-  missing: 'Centang 2 palsu', fake_read: 'Centang biru palsu', fake_invalid: 'Tidak terdaftar palsu',
+  missing: 'Centang 2 palsu', fake_read: 'Centang biru palsu', fake_invalid: 'Tidak terdaftar palsu', fake_sent: 'Terkirim ke nomor jebakan',
   pattern_read: 'Pola centang biru tidak wajar', missing_intl: 'Centang 2 dari nomor luar negeri (dugaan)', read_all: 'Semua pesan dibaca (100%)', seed_skip: 'Menghindari nomor pantau', revoked: 'Pesan ditarik / diedit',
 };
 function verdictBadge(v) {
