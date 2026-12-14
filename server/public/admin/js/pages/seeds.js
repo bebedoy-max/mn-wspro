@@ -153,7 +153,7 @@ export default async function seeds(el, { embedded = false } = {}) {
     const r = await api('GET', '/admin/seeds');
     if (!embedded) {
       renderWarn(r.items, r.settings);
-      renderDummies(r.dummies || [], r.settings);
+      renderDummies(r.dummy_summary || {}, r.settings);
       renderSeeds(r.items);
       loadFraud();
       return;
@@ -299,8 +299,9 @@ export default async function seeds(el, { embedded = false } = {}) {
       <div class="dm-chips">${parts.map(([k, label, tip, n]) => `<span class="dm-chip dm-${k}" title="${esc(tip)}"><i></i>${label} <b>${num(n)}</b></span>`).join('')}</div></div>`;
   }
   const DSTATUS = { dummy_ok: ['running', 'Siap'], dummy_new: ['draft', 'Menunggu dicek'], dummy_taken: ['failed', 'Ternyata terdaftar'] };
-  function renderDummies(items, s) {
-    const ready = items.filter((x) => x.ready).length;
+  // Daftar nomor jebakan (dibuka dari ringkasan).
+  async function dummyList() {
+    const { items } = await api('GET', '/admin/seeds/dummies');
     const rows = items.map((x) => {
       const [tone, label] = !x.active && x.status === 'dummy_ok' ? ['paused', 'Diganti'] : x.active && x.status === 'dummy_ok' && !x.ready ? ['draft', 'Dicek ulang'] : (DSTATUS[x.status] || ['draft', x.status]);
       return `<tr>
@@ -310,12 +311,30 @@ export default async function seeds(el, { embedded = false } = {}) {
       <td class="dm-cell">${dummyResult(x)}</td>
       <td class="row-actions">${can('seeds.manage') ? `<button class="ghost sm danger" data-dum-del="${x.id}">Hapus</button>` : ''}</td></tr>`;
     });
+    const d = modal(`${modalHead('Daftar nomor jebakan', `${num(items.length)} nomor terbaru · yang siap dipakai di atas`)}
+      <div class="modal-body">${table(['Nomor', 'Status', 'Hasil', ''], rows, 'Belum ada nomor jebakan')}</div>`, { wide: true });
+    $$('[data-dum-del]', d).forEach((b) => b.addEventListener('click', async () => {
+      if (!await confirmBox('Hapus nomor jebakan?', 'Nomor tidak dipakai lagi. Riwayat tugasnya tetap tersimpan.', 'Hapus', 'danger')) return;
+      try { await api('DELETE', `/admin/seeds/${b.dataset.dumDel}`); b.closest('tr').remove(); load(); } catch (ex) { toast(ex.message, 'bad'); }
+    }));
+  }
+
+  function renderDummies(sum, s) {
+    const x = { ...sum, tasks: Number(sum?.tasks) || 0 };
     $('#sDummy').innerHTML = panel({
       title: 'Nomor jebakan',
-      desc: `${s.seed_dummy === false ? 'Sedang dimatikan (Pengaturan › Nomor pantau). ' : ''}${num(ready)} siap dari target ${num(s.seed_dummy_pool ?? 20)} · nomor acak yang tidak terdaftar di WhatsApp. Lapor terkirim ke nomor ini = curang.`,
+      desc: `${s.seed_dummy === false ? 'Sedang dimatikan (Pengaturan › Nomor pantau). ' : ''}Nomor acak yang tidak terdaftar di WhatsApp. Lapor terkirim ke nomor ini = curang.`,
       actions: can('seeds.manage') ? `<button class="ghost" id="dumFill">${icon('refresh')} Isi sekarang</button> <button id="dumAdd">${icon('plus')} Tambah manual</button>` : '',
-      body: table(['Nomor', 'Status', 'Hasil', ''], rows, 'Belum ada nomor jebakan. Klik "Isi sekarang" (butuh 1 nomor pantau tersambung).'),
+      body: `<div class="att-stats dm-stats">
+          <div class="att-stat"><b>${num(x.ready || 0)}<small>/${num(s.seed_dummy_pool ?? 20)}</small></b><span>Nomor siap</span></div>
+          <div class="att-stat"><b>${num(x.tasks)}</b><span>Tugas</span></div>
+          <div class="att-stat ok"><b>${num(x.ok || 0)}</b><span>Jujur</span></div>
+          <div class="att-stat bad"><b>${num(x.fraud || 0)}</b><span>Curang</span></div>
+        </div>
+        ${x.tasks ? `<div class="dm-sum">${dummyResult(x)}</div>` : ''}
+        <button type="button" class="ghost dm-open" id="dumList">${icon('list')} Lihat ${num(x.numbers || 0)} nomor</button>`,
     });
+    $('#dumList').addEventListener('click', () => dummyList().catch((ex) => toast(ex.message, 'bad')));
     const fillMsg = (r) => (r.checker === false ? toast('Tidak bisa mengecek: tidak ada nomor pantau yang tersambung', 'bad')
       : toast(`Nomor jebakan: +${r.added} baru${r.taken ? `, ${r.taken} ternyata terdaftar (dibuang)` : ''}`));
     $('#dumFill')?.addEventListener('click', async (e) => {
@@ -338,10 +357,6 @@ export default async function seeds(el, { embedded = false } = {}) {
         } catch (ex) { $('[data-err]', d).textContent = ex.message; }
       });
     });
-    $$('[data-dum-del]').forEach((b) => b.addEventListener('click', async () => {
-      if (!await confirmBox('Hapus nomor jebakan?', 'Nomor tidak dipakai lagi. Riwayat tugasnya tetap tersimpan.', 'Hapus', 'danger')) return;
-      try { await api('DELETE', `/admin/seeds/${b.dataset.dumDel}`); load(); } catch (ex) { toast(ex.message, 'bad'); }
-    }));
   }
 
   let seedItems = [];

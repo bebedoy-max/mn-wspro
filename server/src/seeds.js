@@ -380,6 +380,23 @@ export async function listDummies() {
   return rows;
 }
 
+/** Ringkasan semua nomor jebakan: jumlah nomor & hasil tugasnya. */
+export async function dummySummary() {
+  const { rows } = await pool.query(
+    `select
+       (select count(*)::int from seed_numbers sn where sn.kind = 'dummy' and sn.deleted_at is null) as numbers,
+       (select count(*)::int from seed_numbers sn where ${DUMMY_READY_SQL}) as ready,
+       count(t.id)::int as tasks,
+       count(*) filter (where t.seed_verdict = 'ok')::int as ok,
+       count(*) filter (where t.seed_verdict = 'fake_sent')::int as fraud,
+       count(*) filter (where t.id is not null and t.seed_verdict is null)::int as waiting,
+       count(*) filter (where t.seed_verdict = 'skipped')::int as skipped,
+       count(*) filter (where t.seed_verdict in ('unverified', 'offline', 'cleared', 'read_mismatch'))::int as unverified
+     from targets t join seed_numbers sn on sn.id = t.seed_id and sn.kind = 'dummy'`,
+  );
+  return rows[0];
+}
+
 /** Nomor jebakan tambahan dari admin (dipakai setelah dicek tidak terdaftar). */
 export async function addDummies(text) {
   const list = [...new Set(String(text ?? '').split(/[\s,;]+/).map((x) => digits(x)).filter(Boolean)

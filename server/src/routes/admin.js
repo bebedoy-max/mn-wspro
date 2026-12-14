@@ -20,7 +20,7 @@ import { latestRelease, uploadRelease } from '../releases.js';
 import { latestPcRelease, updatePcReleaseMeta, uploadPcRelease } from '../pcreleases.js';
 import { isOnchain, LABEL, normalizeTxid, verifyTransfer } from '../usdt.js';
 import { attestSummary } from '../attest.js';
-import { addDummies, createSeed, listDummies, maintainDummies, revertUserTasks, listFraud, listReceipts, listSeeds, resolveFraud, seedStatus, updateSeed } from '../seeds.js';
+import { addDummies, createSeed, dummySummary, listDummies, maintainDummies, revertUserTasks, listFraud, listReceipts, listSeeds, resolveFraud, seedStatus, updateSeed } from '../seeds.js';
 import { pairingInfo, startPairing, unlinkSeed } from '../seedwa.js';
 import { perm, PERMISSIONS, PERMISSION_GROUPS, PERMISSION_PRESETS, LEGACY_PERMS, sanitizePerms, can } from '../permissions.js';
 
@@ -885,7 +885,7 @@ const pickSeedSettings = (s) => ({
 adminRouter.get('/seeds', perm('page.seeds'), wrap(async (req, res) => {
   const s = await getSettings();
   res.json({
-    items: await listSeeds(), dummies: await listDummies(),
+    items: await listSeeds(), dummy_summary: await dummySummary(),
     settings: req.user.role === 'superadmin' ? pickSeedSettings(s) : { seed_enabled: s.seed_enabled, seed_rate: s.seed_rate, seed_dummy: s.seed_dummy, seed_dummy_pool: s.seed_dummy_pool },
   });
 }));
@@ -894,6 +894,9 @@ adminRouter.post('/seeds/dummies', perm('seeds.manage'), wrap(async (req, res) =
   const added = await addDummies(req.body?.phones);
   const m = await maintainDummies();
   res.status(201).json({ ...m, added });
+}));
+adminRouter.get('/seeds/dummies', perm('page.seeds'), wrap(async (_req, res) => {
+  res.json({ items: await listDummies() });
 }));
 /** Isi / cek stok nomor jebakan sekarang (tanpa menunggu putaran 10 menit). */
 adminRouter.post('/seeds/dummies/fill', perm('seeds.manage'), wrap(async (_req, res) => {

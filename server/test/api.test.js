@@ -1876,8 +1876,10 @@ test('nomor jebakan: nomor acak tidak terdaftar, lapor terkirim = curang, lapor 
     const fill = (await call('POST', '/api/admin/seeds/dummies/fill', null, T)).body;
     assert.equal(fill.added, 5);
     const list = (await call('GET', '/api/admin/seeds', null, T)).body;
-    assert.equal(list.dummies.filter((x) => x.ready).length, 5);
-    assert.ok(!list.items.some((x) => list.dummies.some((d) => d.id === x.id)), 'nomor jebakan tidak tampil di daftar nomor pantau');
+    assert.equal(list.dummy_summary.ready, 5);
+    const dl = (await call('GET', '/api/admin/seeds/dummies', null, T)).body.items;
+    assert.equal(dl.filter((x) => x.ready).length, 5);
+    assert.ok(!list.items.some((x) => dl.some((d) => d.id === x.id)), 'nomor jebakan tidak tampil di daftar nomor pantau');
     // Nomor tambahan admin: dicek dulu; yang ternyata terdaftar tidak dipakai.
     registered.add('6281299977001');
     const add = (await call('POST', '/api/admin/seeds/dummies', { phones: '081299977001\n081299977002' }, T)).body;
@@ -1932,6 +1934,8 @@ test('nomor jebakan: nomor acak tidak terdaftar, lapor terkirim = curang, lapor 
     assert.equal((await pool.query('select seed_verdict from targets where id = $1', [t4.id])).rows[0].seed_verdict, 'unverified');
     assert.equal((await pool.query('select count(*)::int as n from fraud_events where user_id = $1', [r4.user.id])).rows[0].n, 0);
     assert.deepEqual((await pool.query('select status, active from seed_numbers where phone = $1', [t4.phone])).rows[0], { status: 'dummy_taken', active: false });
+    const sum = (await call('GET', '/api/admin/seeds', null, T)).body.dummy_summary;
+    assert.ok(sum.tasks >= 4 && sum.ok >= 1 && sum.fraud >= 2, JSON.stringify(sum));
     await pool.query(`update campaigns set status = 'paused' where id = $1`, [camp.id]);
   } finally {
     wa.setRegistered(null);
