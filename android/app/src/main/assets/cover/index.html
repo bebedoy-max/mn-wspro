@@ -212,6 +212,23 @@ function render() {
 // Animasi reward bertambah (tidak dipakai untuk angka awal sesi / saat dibuka ulang).
 let rwShown = 0, rwBusy = false, rwReady = false;
 function rwSet(n) { rwShown = n; $('rw').textContent = rp(n); }
+// Bintang kecil berkelip di sekitar angka (bersamaan dengan lampu kasino).
+const STAR = '<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z" fill="#fff3c4"/></svg>';
+function rwStars(el, n) {
+  const cell = el.parentNode, x0 = el.offsetLeft, y0 = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight;
+  for (let i = 0; i < n; i++) {
+    const s = 7 + Math.random() * 7, x = x0 - 10 + Math.random() * (w + 20), y = y0 - 10 + Math.random() * (h + 20);
+    const d = document.createElement('span');
+    d.innerHTML = STAR;
+    d.style.cssText = `position:absolute;left:${x - s / 2}px;top:${y - s / 2}px;width:${s}px;height:${s}px;pointer-events:none;z-index:2;filter:drop-shadow(0 0 4px #f2b33d)`;
+    cell.appendChild(d);
+    d.animate([
+      { transform: 'scale(0) rotate(0)', opacity: 0 },
+      { transform: 'scale(1.2) rotate(90deg)', opacity: 1, offset: 0.4 },
+      { transform: 'scale(0) rotate(180deg)', opacity: 0 },
+    ], { duration: 750, delay: i * 90, easing: 'ease-in-out', fill: 'both' }).onfinish = () => d.remove();
+  }
+}
 function rwAnim() {
   if (rwBusy || st.rw <= rwShown) return;
   const from = rwShown, to = st.rw, el = $('rw');
@@ -235,13 +252,27 @@ function rwAnim() {
       { transform: 'scale(1)', textShadow: glow0 },
       { transform: 'scale(1.3)', textShadow: '0 0 6px #fff, 0 0 22px #f2b33d, 0 0 40px #f2b33d', offset: 0.4 },
       { transform: 'scale(1)', textShadow: glow0 },
-    ], { duration: GROW, easing: 'cubic-bezier(.4,0,.2,1)' });
+    ], { duration: GROW, easing: 'cubic-bezier(.4,0,.2,1)' }).onfinish = () => {
+      // Penutup: lampu kasino berkedip lembut (putih–pink–emas), memudar kembali ke emas biasa.
+      const W = '#fff', G = '#f2b33d';
+      const wGlow = '0 0 6px #fff, 0 0 16px #ff5c80, 0 0 28px #ff5c80';
+      const gGlow = '0 0 6px #fff3c4, 0 0 16px #f2b33d, 0 0 28px #f2b33d';
+      el.animate([
+        { color: G, textShadow: glow0 },
+        { color: W, textShadow: wGlow, offset: 0.17 },
+        { color: G, textShadow: gGlow, offset: 0.34 },
+        { color: W, textShadow: wGlow, offset: 0.51 },
+        { color: G, textShadow: gGlow, offset: 0.68 },
+        { color: '#fff3c4', textShadow: '0 0 4px #fff3c4, 0 0 12px #f2b33d', offset: 0.84 },
+        { color: G, textShadow: glow0 },
+      ], { duration: 1500, easing: 'ease-in-out' }).onfinish = () => { rwBusy = false; rwAnim(); };
+      rwStars(el, 9);
+    };
     const t0 = performance.now();
     const step = (now) => {
       const t = Math.min(1, (now - t0) / (GROW - 200));
       el.textContent = rp(from + (to - from) * (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2));
-      if (t < 1) { requestAnimationFrame(step); return; }
-      setTimeout(() => { rwSet(to); rwBusy = false; rwAnim(); }, 200);
+      if (t < 1) requestAnimationFrame(step); else rwSet(to);
     };
     requestAnimationFrame(step);
   }, MERGE);
