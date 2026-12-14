@@ -369,7 +369,11 @@ export async function listDummies() {
        (${DUMMY_READY_SQL}) as ready,
        (select count(*) from targets t where t.seed_id = sn.id) as tasks,
        (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict = 'ok') as ok,
-       (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict = 'fake_sent') as fraud
+       (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict = 'fake_sent') as fraud,
+       (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict is null) as waiting,
+       (select count(*) from targets t where t.seed_id = sn.id and t.seed_verdict = 'skipped') as skipped,
+       (select count(*) from targets t where t.seed_id = sn.id
+          and t.seed_verdict in ('unverified', 'offline', 'cleared', 'read_mismatch')) as unverified
      from seed_numbers sn where sn.kind = 'dummy' and sn.deleted_at is null
      order by (${DUMMY_READY_SQL}) desc, sn.active desc, sn.id desc limit 100`,
   );

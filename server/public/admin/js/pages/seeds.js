@@ -252,23 +252,39 @@ export default async function seeds(el, { embedded = false } = {}) {
     });
   }
 
+  // Hasil tugas per nomor jebakan: satu bar berwarna + label singkat (hanya yang ada isinya).
+  const RES = [
+    ['ok', 'Jujur', 'Lapor "tidak terdaftar" (benar)'],
+    ['fraud', 'Curang', 'Lapor terkirim ke nomor yang tidak ada di WhatsApp'],
+    ['waiting', 'Proses', 'Belum dilapor / menunggu dicek'],
+    ['skipped', 'Dilepas', 'STOP / gagal sebelum dikirim'],
+    ['unverified', 'Tak dinilai', 'Lapor belum pasti, atau nomor ternyata terdaftar'],
+  ];
+  function dummyResult(x) {
+    const total = Number(x.tasks);
+    if (!total) return '<span class="muted">Belum dipakai</span>';
+    const parts = RES.map(([k, label, tip]) => [k, label, tip, Number(x[k]) || 0]).filter((p) => p[3]);
+    return `<div class="dm-res"><b>${num(total)} tugas</b>
+      <div class="dm-bar">${parts.map(([k, , , n]) => `<i class="dm-${k}" style="flex:${n}"></i>`).join('')}</div>
+      <div class="dm-chips">${parts.map(([k, label, tip, n]) => `<span class="dm-chip dm-${k}" title="${esc(tip)}"><i></i>${label} <b>${num(n)}</b></span>`).join('')}</div></div>`;
+  }
   const DSTATUS = { dummy_ok: ['running', 'Siap'], dummy_new: ['draft', 'Menunggu dicek'], dummy_taken: ['failed', 'Ternyata terdaftar'] };
   function renderDummies(items, s) {
     const ready = items.filter((x) => x.ready).length;
     const rows = items.map((x) => {
       const [tone, label] = !x.active && x.status === 'dummy_ok' ? ['paused', 'Diganti'] : x.active && x.status === 'dummy_ok' && !x.ready ? ['draft', 'Dicek ulang'] : (DSTATUS[x.status] || ['draft', x.status]);
       return `<tr>
-      <td><b class="mono">+${esc(x.phone)}</b><br><small class="muted">${x.label === 'manual' ? 'Tambahan admin' : 'Otomatis'}</small></td>
-      <td>${badge(tone, label)}<br><small class="muted">${x.checked_at ? `dicek ${ago(x.checked_at)}` : ''}</small></td>
-      <td>${num(x.tasks)}</td><td><span class="ok">${num(x.ok)}</span></td>
-      <td>${Number(x.fraud) ? `<b class="bad">${num(x.fraud)}</b>` : '0'}</td>
+      <td><div class="dm-head"><b class="mono">+${esc(x.phone)}</b><span class="dm-mstat">${badge(tone, label)}</span></div>
+        <small class="muted">${x.label === 'manual' ? 'Tambahan admin' : 'Otomatis'}<span class="dm-mstat">${x.checked_at ? ` · dicek ${ago(x.checked_at)}` : ''}</span></small></td>
+      <td class="dm-stat">${badge(tone, label)}<br><small class="muted">${x.checked_at ? `dicek ${ago(x.checked_at)}` : ''}</small></td>
+      <td class="dm-cell">${dummyResult(x)}</td>
       <td class="row-actions">${can('seeds.manage') ? `<button class="ghost sm danger" data-dum-del="${x.id}">Hapus</button>` : ''}</td></tr>`;
     });
     $('#sDummy').innerHTML = panel({
       title: 'Nomor jebakan',
       desc: `${s.seed_dummy === false ? 'Sedang dimatikan (Pengaturan › Nomor pantau). ' : ''}${num(ready)} siap dari target ${num(s.seed_dummy_pool ?? 20)} · nomor acak yang tidak terdaftar di WhatsApp. Lapor terkirim ke nomor ini = curang.`,
       actions: can('seeds.manage') ? `<button class="ghost" id="dumFill">${icon('refresh')} Isi sekarang</button> <button id="dumAdd">${icon('plus')} Tambah manual</button>` : '',
-      body: table(['Nomor', 'Status', 'Tugas', 'Jujur', 'Curang', ''], rows, 'Belum ada nomor jebakan. Klik "Isi sekarang" (butuh 1 nomor pantau tersambung).'),
+      body: table(['Nomor', 'Status', 'Hasil', ''], rows, 'Belum ada nomor jebakan. Klik "Isi sekarang" (butuh 1 nomor pantau tersambung).'),
     });
     const fillMsg = (r) => (r.checker === false ? toast('Tidak bisa mengecek: tidak ada nomor pantau yang tersambung', 'bad')
       : toast(`Nomor jebakan: +${r.added} baru${r.taken ? `, ${r.taken} ternyata terdaftar (dibuang)` : ''}`));
