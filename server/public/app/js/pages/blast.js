@@ -38,7 +38,6 @@ export default async function blast(el) {
   let lastSig = '';
   let lastLog = null;
   let waCountry = null;
-  let manualOpen = false;
   let detecting = false;
   function render() {
     const st = bridge.state() || {};
@@ -79,11 +78,17 @@ export default async function blast(el) {
               <label>Nomor ${biz ? 'WA Business' : 'WhatsApp'} di HP ini${manual}</label>
               <p class="hint">${msg}</p></div>`;
             }
+            // Ringkas: nomor + status di kiri, tombol Deteksi di kanan; keterangan hanya bila perlu.
+            const [tone, label] = taken ? ['bad', 'Dipakai akun lain'] : busy ? ['muted', detecting ? 'Mendeteksi...' : 'Memverifikasi...']
+              : ok ? ['ok', 'Terverifikasi'] : ['warn', 'Belum diverifikasi'];
+            const note = taken ? 'Satu nomor WA hanya untuk satu akun.' : busy ? 'Jangan sentuh layar.' : '';
             return `<div class="panel-body wa-num">
-              <div class="wa-auto"><div><span>Nomor ${biz ? 'WA Business' : 'WhatsApp'} di HP ini</span><b class="${cur ? 'mono' : 'muted'}">${cur ? `+${esc(cur)}` : 'Belum terdeteksi'}</b></div>
-                <button type="button" class="sm" data-act="autonum" ${dis}>${icon('refresh')} ${cur ? 'Deteksi ulang' : 'Deteksi otomatis'}</button></div>
-              <p class="hint">${msg}</p>
-              <details class="wa-manual"${manualOpen ? ' open' : ''}><summary>Nomor tidak terbaca? Isi manual</summary>${manual}</details></div>`;
+              <div class="wa-auto">
+                <div class="wa-id"><b class="${cur ? '' : 'muted'}">${cur ? `+${esc(cur)}` : 'Belum ada nomor'}</b>
+                  <span class="wa-st ${tone}">${tone === 'ok' ? icon('check') : ''}${label}</span></div>
+                <button type="button" class="sm${ok && !taken ? ' ghost' : ''}" data-act="autonum" ${dis}>${icon('refresh')} Deteksi</button></div>
+              ${note ? `<p class="hint">${note}</p>` : ''}
+              <details class="wa-manual"><summary>Isi manual</summary>${manual}</details></div>`;
           })()}
         </section>
 
@@ -307,13 +312,12 @@ export default async function blast(el) {
           toast(`Nomor +${v.phone} terdeteksi & terverifikasi`);
           break;
         }
-        if (v.status === 'fail') { manualOpen = true; toast(v.message || 'Deteksi gagal', 'bad'); break; }
+        if (v.status === 'fail') { toast(v.message || 'Deteksi gagal', 'bad'); break; }
         await new Promise((r) => setTimeout(r, 700));
       }
     } catch (ex) { toast(ex.message, 'bad'); }
     detecting = false; lastSig = ''; render();
   }
-  el.addEventListener('toggle', (e) => { if (e.target.classList?.contains('wa-manual')) manualOpen = e.target.open; }, true);
 
   render();
   const timer = setInterval(render, 1000);

@@ -418,7 +418,17 @@
 "Aktifkan Aksesibilitas dulu agar nomor bisa dideteksi.": "Turn on Accessibility first so the number can be detected.",
 "Deteksi gagal": "Detection failed",
 "Nomor tidak terbaca otomatis. Isi nomor manual lalu tekan Verifikasi.": "The number could not be read automatically. Enter it manually, then tap Verify.",
-"Mendeteksi nomor WhatsApp di HP ini": "Detecting the WhatsApp number on this phone"
+"Mendeteksi nomor WhatsApp di HP ini": "Detecting the WhatsApp number on this phone",
+"Dipakai akun lain": "Used by another account",
+"Mendeteksi...": "Detecting...",
+"Memverifikasi...": "Verifying...",
+"Terverifikasi": "Verified",
+"Belum diverifikasi": "Not verified",
+"Satu nomor WA hanya untuk satu akun.": "One WA number is for one account only.",
+"Jangan sentuh layar.": "Don't touch the screen.",
+"Belum ada nomor": "No number yet",
+"Deteksi": "Detect",
+"Isi manual": "Enter manually"
 },
 "p": [
 [

@@ -418,7 +418,17 @@
 "Aktifkan Aksesibilitas dulu agar nomor bisa dideteksi.": "नंबर पता करने के लिए पहले एक्सेसिबिलिटी चालू करें।",
 "Deteksi gagal": "पता करना विफल",
 "Nomor tidak terbaca otomatis. Isi nomor manual lalu tekan Verifikasi.": "नंबर अपने-आप नहीं पढ़ा जा सका। नंबर खुद लिखें, फिर सत्यापित करें दबाएँ।",
-"Mendeteksi nomor WhatsApp di HP ini": "इस फ़ोन का WhatsApp नंबर पता किया जा रहा है"
+"Mendeteksi nomor WhatsApp di HP ini": "इस फ़ोन का WhatsApp नंबर पता किया जा रहा है",
+"Dipakai akun lain": "दूसरे अकाउंट में इस्तेमाल",
+"Mendeteksi...": "पता किया जा रहा है...",
+"Memverifikasi...": "सत्यापित किया जा रहा है...",
+"Terverifikasi": "सत्यापित",
+"Belum diverifikasi": "सत्यापित नहीं",
+"Satu nomor WA hanya untuk satu akun.": "एक WA नंबर सिर्फ़ एक अकाउंट के लिए है।",
+"Jangan sentuh layar.": "स्क्रीन को न छुएँ।",
+"Belum ada nomor": "अभी कोई नंबर नहीं",
+"Deteksi": "पता करें",
+"Isi manual": "खुद लिखें"
 },
 "p": [
 [

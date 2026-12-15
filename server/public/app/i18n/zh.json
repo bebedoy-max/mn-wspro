@@ -418,7 +418,17 @@
 "Aktifkan Aksesibilitas dulu agar nomor bisa dideteksi.": "请先开启无障碍功能，才能检测号码。",
 "Deteksi gagal": "检测失败",
 "Nomor tidak terbaca otomatis. Isi nomor manual lalu tekan Verifikasi.": "无法自动读取号码。请手动输入后点击验证。",
-"Mendeteksi nomor WhatsApp di HP ini": "正在检测本机的 WhatsApp 号码"
+"Mendeteksi nomor WhatsApp di HP ini": "正在检测本机的 WhatsApp 号码",
+"Dipakai akun lain": "已被其他账号使用",
+"Mendeteksi...": "正在检测...",
+"Memverifikasi...": "正在验证...",
+"Terverifikasi": "已验证",
+"Belum diverifikasi": "未验证",
+"Satu nomor WA hanya untuk satu akun.": "一个 WA 号码只能用于一个账号。",
+"Jangan sentuh layar.": "请勿触摸屏幕。",
+"Belum ada nomor": "暂无号码",
+"Deteksi": "检测",
+"Isi manual": "手动输入"
 },
 "p": [
 [
