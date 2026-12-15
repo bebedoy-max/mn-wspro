@@ -161,6 +161,13 @@ body.app { background: var(--bg); }
 .wa-num-row { display: flex; gap: 8px; margin-top: 6px; }
 .wa-num-row input { flex: 1; min-width: 0; font-size: 16px; }
 .wa-num .hint { margin: 6px 0 0; }
+.wa-auto { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wa-auto > div { display: flex; flex-direction: column; min-width: 0; }
+.wa-auto span { font-size: 12.5px; color: var(--muted); }
+.wa-auto b { font-size: 16px; overflow-wrap: anywhere; }
+.wa-auto button { flex: none; }
+.wa-manual { margin-top: 10px; }
+.wa-manual summary { font-size: 12.5px; color: var(--muted); cursor: pointer; }
 
 /* Tombol chat bantuan mengambang (kanan bawah, di atas navigasi). */
 .support-fab { position: fixed; right: 16px; bottom: calc(112px + env(safe-area-inset-bottom, 0px)); z-index: 35; width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center;

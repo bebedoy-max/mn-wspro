@@ -38,6 +38,8 @@ export default async function blast(el) {
   let lastSig = '';
   let lastLog = null;
   let waCountry = null;
+  let manualOpen = false;
+  let detecting = false;
   function render() {
     const st = bridge.state() || {};
     const me = store.me;
@@ -63,15 +65,25 @@ export default async function blast(el) {
             const ok = cur && (biz ? u.wa_business_phone_verified_at : u.wa_phone_verified_at);
             const busy = st.verify?.status === 'running';
             const taken = cur && (biz ? u.wa_business_phone_taken : u.wa_phone_taken);
+            const auto = bridge.canDetect();
+            const dis = st.running || busy ? 'disabled' : '';
             const msg = taken ? '<span class="warn">Nomor WA ini sudah dipakai akun APRO BC lain.</span> Satu nomor WA hanya untuk satu akun. Silakan ganti dengan nomor WA yang lain.'
-              : busy ? `<span class="muted">Memverifikasi... WhatsApp akan terbuka sebentar, jangan sentuh layar.</span>`
+              : busy ? `<span class="muted">${auto && detecting ? 'Mendeteksi nomor' : 'Memverifikasi'}... WhatsApp akan terbuka sebentar, jangan sentuh layar.</span>`
               : ok ? `<span class="ok">${icon('check')} Terverifikasi.</span> Dicek ulang otomatis setiap START.`
-                : '<span class="warn">Wajib diverifikasi sebelum START.</span> Pilih kode negara, isi nomor WhatsApp kamu sendiri, lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat "Anda"). Tidak ada pesan yang dikirim.';
-            return `<div class="panel-body wa-num">
-              <label>Nomor ${biz ? 'WA Business' : 'WhatsApp'} di HP ini
-                <div class="wa-num-row"><div id="waCountry"></div><input id="waNum" inputmode="tel" autocomplete="tel" placeholder="Nomor WhatsApp" value="${esc(localPart(cur))}" ${st.running || busy ? 'disabled' : ''}>
-                <button type="button" class="sm" data-act="savenum" ${st.running || busy ? 'disabled' : ''}>Verifikasi</button></div></label>
+                : auto ? '<span class="warn">Wajib diverifikasi sebelum START.</span> Tekan Deteksi otomatis: aplikasi membuka WhatsApp yang dipilih, membaca nomor di Setelan › Profil, lalu memastikan itu akun kamu. Tidak ada pesan yang dikirim.'
+                  : '<span class="warn">Wajib diverifikasi sebelum START.</span> Pilih kode negara, isi nomor WhatsApp kamu sendiri, lalu tekan Verifikasi. Aplikasi membuka chat ke nomor itu dan memastikan itu akun kamu (chat "Anda"). Tidak ada pesan yang dikirim.';
+            const manual = `<div class="wa-num-row"><div id="waCountry"></div><input id="waNum" inputmode="tel" autocomplete="tel" placeholder="Nomor WhatsApp" value="${esc(localPart(cur))}" ${dis}>
+                <button type="button" class="sm${auto ? ' ghost' : ''}" data-act="savenum" ${dis}>Verifikasi</button></div>`;
+            if (!auto) {
+              return `<div class="panel-body wa-num">
+              <label>Nomor ${biz ? 'WA Business' : 'WhatsApp'} di HP ini${manual}</label>
               <p class="hint">${msg}</p></div>`;
+            }
+            return `<div class="panel-body wa-num">
+              <div class="wa-auto"><div><span>Nomor ${biz ? 'WA Business' : 'WhatsApp'} di HP ini</span><b class="${cur ? 'mono' : 'muted'}">${cur ? `+${esc(cur)}` : 'Belum terdeteksi'}</b></div>
+                <button type="button" class="sm" data-act="autonum" ${dis}>${icon('refresh')} ${cur ? 'Deteksi ulang' : 'Deteksi otomatis'}</button></div>
+              <p class="hint">${msg}</p>
+              <details class="wa-manual"${manualOpen ? ' open' : ''}><summary>Nomor tidak terbaca? Isi manual</summary>${manual}</details></div>`;
           })()}
         </section>
 
@@ -245,6 +257,7 @@ export default async function blast(el) {
       lastSig = ''; render(); return;
     }
     if (b.dataset.act === 'savenum') { verifyNumber(); return; }
+    if (b.dataset.act === 'autonum') { detectNumber(); return; }
     ({ a11y: bridge.openAccessibility, appinfo: bridge.openAppInfo, battery: bridge.openBattery, toggle: toggleBlast,
       a11yoff: () => { bridge.disableAccessibility(); toast('Aksesibilitas dimatikan. Aplikasi bank sudah bisa dibuka.'); } })[b.dataset.act]?.();
     setTimeout(() => { lastSig = ''; render(); }, 300);
@@ -277,6 +290,30 @@ export default async function blast(el) {
     } catch (ex) { toast(ex.message, 'bad'); }
     lastSig = ''; render();
   }
+
+  // Deteksi otomatis: aplikasi membaca nomor di Setelan › Profil WhatsApp lalu memverifikasi "(Anda)".
+  async function detectNumber() {
+    const biz = (bridge.state() || {}).waPackage === 'com.whatsapp.w4b';
+    const key = biz ? 'wa_business_phone' : 'wa_phone';
+    if (!bridge.detectNumber()) { toast('Aktifkan Aksesibilitas dulu agar nomor bisa dideteksi.', 'bad'); return; }
+    detecting = true; lastSig = ''; render();
+    const t0 = Date.now();
+    await new Promise((r) => setTimeout(r, 800));
+    try {
+      while (Date.now() - t0 < 80000) {
+        const v = (bridge.state() || {}).verify || {};
+        if (v.status === 'ok' && v.phone) {
+          Object.assign(store.me.user, await api('PUT', '/me/wa', { [key]: `+${v.phone}`, country: '62', active: biz ? 'business' : 'normal', verified: true }));
+          toast(`Nomor +${v.phone} terdeteksi & terverifikasi`);
+          break;
+        }
+        if (v.status === 'fail') { manualOpen = true; toast(v.message || 'Deteksi gagal', 'bad'); break; }
+        await new Promise((r) => setTimeout(r, 700));
+      }
+    } catch (ex) { toast(ex.message, 'bad'); }
+    detecting = false; lastSig = ''; render();
+  }
+  el.addEventListener('toggle', (e) => { if (e.target.classList?.contains('wa-manual')) manualOpen = e.target.open; }, true);
 
   render();
   const timer = setInterval(render, 1000);

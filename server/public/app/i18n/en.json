@@ -408,7 +408,17 @@
 "✓ Izin kontak aktif": "✓ Contacts permission on",
 "Izin kontak aktif": "Contacts permission on",
 "Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "Contacts permission denied. Turn on Contacts in App info → Permissions.",
-"Simpan kontak sebelum blast": "Save contact before blasting"
+"Simpan kontak sebelum blast": "Save contact before blasting",
+"Tekan Deteksi otomatis: aplikasi membuka WhatsApp yang dipilih, membaca nomor di Setelan › Profil, lalu memastikan itu akun kamu. Tidak ada pesan yang dikirim.": "Tap Auto-detect: the app opens the selected WhatsApp, reads the number in Settings › Profile, then checks it is your account. No message is sent.",
+"Mendeteksi nomor... WhatsApp akan terbuka sebentar, jangan sentuh layar.": "Detecting number... WhatsApp will open briefly, don't touch the screen.",
+"Belum terdeteksi": "Not detected yet",
+"Deteksi otomatis": "Auto-detect",
+"Deteksi ulang": "Detect again",
+"Nomor tidak terbaca? Isi manual": "Number not read? Enter it manually",
+"Aktifkan Aksesibilitas dulu agar nomor bisa dideteksi.": "Turn on Accessibility first so the number can be detected.",
+"Deteksi gagal": "Detection failed",
+"Nomor tidak terbaca otomatis. Isi nomor manual lalu tekan Verifikasi.": "The number could not be read automatically. Enter it manually, then tap Verify.",
+"Mendeteksi nomor WhatsApp di HP ini": "Detecting the WhatsApp number on this phone"
 },
 "p": [
 [
@@ -806,6 +816,10 @@
 [
 "{x} (×{n})",
 "{x} (×{n})"
+],
+[
+"Nomor {p} terdeteksi & terverifikasi",
+"Number {p} detected & verified"
 ]
 ]
 }

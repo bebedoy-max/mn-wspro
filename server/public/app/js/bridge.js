@@ -38,6 +38,8 @@ export const bridge = {
   setSenderPhone: (phone) => call('setSenderPhone', String(phone || '')),
   canVerify: () => !!N && typeof N.verifyNumber === 'function',
   verifyNumber: (phone) => call('verifyNumber', String(phone || '')),
+  canDetect: () => !!N && typeof N.detectNumber === 'function',
+  detectNumber: () => call('detectNumber'),
   setAutoA11yOff: (on) => call('setAutoA11yOff', !!on),
   disableAccessibility: () => call('disableAccessibility'),
   canDisableA11y: () => !!N && typeof N.disableAccessibility === 'function',

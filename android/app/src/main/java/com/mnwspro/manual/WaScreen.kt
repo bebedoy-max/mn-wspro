@@ -284,6 +284,58 @@ class WaScreen(private val pkg: String) {
         return false
     }
 
+    // ---------------------------------------------------------------- deteksi nomor sendiri (Setelan › Profil)
+
+    /** Tombol titik tiga (menu) di bilah atas layar utama WhatsApp. */
+    fun findOverflow(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        byId(root, "menuitem_overflow").firstOrNull() ?: findFirst(root) { n ->
+            val d = n.contentDescription?.toString()?.let(::normText) ?: ""
+            (d.isNotEmpty() && OVERFLOW_WORDS.any { d == it || d.startsWith(it) }) ||
+                n.className?.toString()?.contains("OverflowMenuButton") == true
+        }
+
+    /** Item "Setelan" di menu titik tiga. */
+    fun findSettingsItem(root: AccessibilityNodeInfo): AccessibilityNodeInfo? = findFirst(root) { n ->
+        val t = n.text?.toString()?.let(::normText) ?: return@findFirst false
+        SETTINGS_WORDS.any { t == it }
+    }
+
+    /** Baris profil (foto + nama) paling atas di layar Setelan. */
+    fun findProfileRow(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        (byId(root, "profile_info").firstOrNull() ?: byId(root, "profile_info_name").firstOrNull())?.let { return it }
+        // Cadangan: baris bisa diklik paling atas yang berisi teks & cukup tinggi (bukan tombol bilah atas).
+        var best: AccessibilityNodeInfo? = null
+        var bestTop = Int.MAX_VALUE
+        val r = android.graphics.Rect()
+        walk(root) { n ->
+            if (n.isClickable && n.contentDescription.isNullOrBlank()) {
+                n.getBoundsInScreen(r)
+                if (r.height() >= 120 && r.top < bestTop && hasText(n)) { best = n; bestTop = r.top }
+            }
+            true
+        }
+        return best
+    }
+
+    private fun hasText(n: AccessibilityNodeInfo): Boolean = findFirst(n) { c ->
+        val t = c.text?.toString()?.let(::normText) ?: ""
+        t.isNotEmpty() && SETTINGS_WORDS.none { it == t }
+    } != null
+
+    /** Nomor telepon yang tampil di layar Profil (mis. "+62 812-3456-7890"), hanya angka; null bila tidak ada. */
+    fun findOwnPhone(root: AccessibilityNodeInfo): String? {
+        var out: String? = null
+        walk(root) { n ->
+            val t = n.text?.toString()?.replace(Regex("[‎‏‪-‮⁦-⁩]"), "")?.trim() ?: ""
+            if (t.startsWith("+") && PHONE_TITLE.matches(t)) {
+                val d = t.filter { it.isDigit() }
+                if (d.length in 8..15) out = d
+            }
+            out == null
+        }
+        return out
+    }
+
     private fun byId(root: AccessibilityNodeInfo, id: String): List<AccessibilityNodeInfo> =
         root.findAccessibilityNodeInfosByViewId("$pkg:id/$id") ?: emptyList()
 
@@ -336,7 +388,16 @@ class WaScreen(private val pkg: String) {
         /** Judul baris chat berupa nomor (mis. "+55 47 9101-4699"). */
         private val PHONE_TITLE = Regex("^\\+?[0-9][0-9 ()\\-\u00A0]{7,22}$")
 
-        private fun normText(s: String) = s.lowercase().replace(Regex("[*_~`]"), "").replace(Regex("\\s+"), " ").trim()
+        private val OVERFLOW_WORDS = listOf(
+            "more options", "opsi lainnya", "opsi lain", "pilihan lainnya", "lainnya", "más opciones", "mais opções",
+            "更多选项", "更多選項", "अधिक विकल्प", "مزید اختیارات", "plus d'options", "weitere optionen", "altre opzioni",
+        )
+        private val SETTINGS_WORDS = listOf(
+            "settings", "setelan", "pengaturan", "ajustes", "configuración", "configurações", "设置", "設定",
+            "सेटिंग्स", "सेटिंग", "ترتیبات", "سیٹنگز", "paramètres", "einstellungen", "impostazioni", "настройки",
+        )
+
+        private fun normText(s: String) =s.lowercase().replace(Regex("[*_~`]"), "").replace(Regex("\\s+"), " ").trim()
 
         private val CALL_IDS = listOf("menuitem_video_call", "menuitem_voice_call", "menuitem_call", "voip_call_btn", "video_call_btn", "audio_call_btn")
         // Deskripsi tombol panggilan di bilah atas (beberapa bahasa). Kata latin tunggal dicocokkan per kata.

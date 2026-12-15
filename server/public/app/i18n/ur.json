@@ -408,7 +408,17 @@
 "✓ Izin kontak aktif": "✓ رابطوں کی اجازت آن",
 "Izin kontak aktif": "رابطوں کی اجازت آن",
 "Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "رابطوں کی اجازت مسترد۔ ایپ کی معلومات → اجازتیں میں رابطے آن کریں۔",
-"Simpan kontak sebelum blast": "بلاسٹ سے پہلے رابطہ محفوظ کریں"
+"Simpan kontak sebelum blast": "بلاسٹ سے پہلے رابطہ محفوظ کریں",
+"Tekan Deteksi otomatis: aplikasi membuka WhatsApp yang dipilih, membaca nomor di Setelan › Profil, lalu memastikan itu akun kamu. Tidak ada pesan yang dikirim.": "آٹو ڈیٹیکٹ دبائیں: ایپ منتخب WhatsApp کھولے گی، ترتیبات › پروفائل میں نمبر پڑھے گی، پھر تصدیق کرے گی کہ یہ آپ کا اکاؤنٹ ہے۔ کوئی پیغام نہیں بھیجا جاتا۔",
+"Mendeteksi nomor... WhatsApp akan terbuka sebentar, jangan sentuh layar.": "نمبر معلوم کیا جا رہا ہے... WhatsApp تھوڑی دیر کے لیے کھلے گا، اسکرین کو نہ چھوئیں۔",
+"Belum terdeteksi": "ابھی معلوم نہیں ہوا",
+"Deteksi otomatis": "آٹو ڈیٹیکٹ",
+"Deteksi ulang": "دوبارہ معلوم کریں",
+"Nomor tidak terbaca? Isi manual": "نمبر نہیں پڑھا گیا؟ خود لکھیں",
+"Aktifkan Aksesibilitas dulu agar nomor bisa dideteksi.": "نمبر معلوم کرنے کے لیے پہلے رسائی (Accessibility) آن کریں۔",
+"Deteksi gagal": "معلوم کرنا ناکام",
+"Nomor tidak terbaca otomatis. Isi nomor manual lalu tekan Verifikasi.": "نمبر خودکار طور پر نہیں پڑھا جا سکا۔ نمبر خود لکھیں، پھر تصدیق کریں دبائیں۔",
+"Mendeteksi nomor WhatsApp di HP ini": "اس فون کا WhatsApp نمبر معلوم کیا جا رہا ہے"
 },
 "p": [
 [
@@ -806,6 +816,10 @@
 [
 "{x} (×{n})",
 "{x} (×{n})"
+],
+[
+"Nomor {p} terdeteksi & terverifikasi",
+"نمبر {p} معلوم اور تصدیق ہو گیا"
 ]
 ]
 }

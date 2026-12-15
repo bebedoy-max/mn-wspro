@@ -1126,6 +1126,74 @@ class BlastAccessibilityService : AccessibilityService() {
         return err
     }
 
+    /**
+     * Baca nomor akun yang login di WhatsApp [pkg]: buka WhatsApp, menu titik tiga › Setelan › baris profil,
+     * lalu ambil nomor "+.." di layar Profil. Null bila tidak terbaca (blaster isi manual).
+     */
+    private suspend fun detectSelf(pkg: String): String? {
+        val screen = WaScreen(pkg)
+        val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return null
+        startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        var settingsAt = 0L
+        var profileAt = 0L
+        var lastTap = 0L
+        val deadline = SystemClock.elapsedRealtime() + 30_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            delay(700)
+            dismissPopups(pkg, screen)
+            val root = waRoot(pkg) ?: continue
+            val now = SystemClock.elapsedRealtime()
+            if (profileAt > 0) {
+                // Nomor hanya diambil dari layar Profil (daftar chat bisa berisi nomor orang lain).
+                screen.findOwnPhone(root)?.let { return it }
+                if (now - profileAt > 6_000) break
+                continue
+            }
+            if (now - lastTap < 1_500) continue
+            if (settingsAt > 0 && now - settingsAt > 1_200) {
+                screen.findProfileRow(root)?.let { row ->
+                    if (!screen.click(row)) tapNode(row)
+                    profileAt = now; lastTap = now
+                }
+                if (profileAt == 0L && now - settingsAt > 8_000) break
+                continue
+            }
+            val item = screen.findSettingsItem(root)
+            if (item != null) {
+                if (!screen.click(item)) tapNode(item)
+                settingsAt = now; lastTap = now
+                continue
+            }
+            screen.findOverflow(root)?.let { b -> if (!screen.click(b)) tapNode(b); lastTap = now }
+        }
+        diag("detect_fail", pkg, note = "Deteksi nomor gagal (settings=${settingsAt > 0}, profile=${profileAt > 0})")
+        return null
+    }
+
+    /** Deteksi nomor otomatis dari tombol di aplikasi, lalu verifikasi "(Anda)" untuk nomor itu. */
+    fun startDetect(): Boolean {
+        if (job?.isActive == true) return false
+        job = scope.launch {
+            val pkg = prefs.waPackage
+            Engine.update { it.copy(verifyStatus = "running", verifyPhone = "", verifyMessage = "") }
+            Engine.status("Mendeteksi nomor WhatsApp di HP ini")
+            showCover("verify")
+            try {
+                val digits = try { detectSelf(pkg) } catch (e: ActivityNotFoundException) { null }
+                if (digits == null) {
+                    val msg = "Nomor tidak terbaca otomatis. Isi nomor manual lalu tekan Verifikasi."
+                    Engine.update { it.copy(verifyStatus = "fail", verifyMessage = msg) }
+                    Engine.status(msg)
+                    bringAppToFront()
+                } else {
+                    prefs.senderPhone = digits
+                    verifySelf(pkg, digits)
+                }
+            } finally { hideCover() }
+        }
+        return true
+    }
+
     /** Verifikasi dari tombol di aplikasi (saat blast tidak berjalan). */
     fun startVerify(phone: String): Boolean {
         if (job?.isActive == true) return false

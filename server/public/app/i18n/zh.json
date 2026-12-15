@@ -408,7 +408,17 @@
 "✓ Izin kontak aktif": "✓ 联系人权限已开启",
 "Izin kontak aktif": "联系人权限已开启",
 "Izin kontak ditolak. Nyalakan izin Kontak di Info aplikasi → Izin.": "联系人权限被拒绝。请在 应用信息 → 权限 中开启联系人。",
-"Simpan kontak sebelum blast": "群发前保存联系人"
+"Simpan kontak sebelum blast": "群发前保存联系人",
+"Tekan Deteksi otomatis: aplikasi membuka WhatsApp yang dipilih, membaca nomor di Setelan › Profil, lalu memastikan itu akun kamu. Tidak ada pesan yang dikirim.": "点击“自动检测”：应用会打开所选的 WhatsApp，读取 设置 › 个人资料 中的号码，并确认这是你的账号。不会发送任何消息。",
+"Mendeteksi nomor... WhatsApp akan terbuka sebentar, jangan sentuh layar.": "正在检测号码... WhatsApp 会短暂打开，请勿触摸屏幕。",
+"Belum terdeteksi": "尚未检测",
+"Deteksi otomatis": "自动检测",
+"Deteksi ulang": "重新检测",
+"Nomor tidak terbaca? Isi manual": "未读取到号码？手动输入",
+"Aktifkan Aksesibilitas dulu agar nomor bisa dideteksi.": "请先开启无障碍功能，才能检测号码。",
+"Deteksi gagal": "检测失败",
+"Nomor tidak terbaca otomatis. Isi nomor manual lalu tekan Verifikasi.": "无法自动读取号码。请手动输入后点击验证。",
+"Mendeteksi nomor WhatsApp di HP ini": "正在检测本机的 WhatsApp 号码"
 },
 "p": [
 [
@@ -806,6 +816,10 @@
 [
 "{x} (×{n})",
 "{x}（×{n}）"
+],
+[
+"Nomor {p} terdeteksi & terverifikasi",
+"号码 {p} 已检测并验证"
 ]
 ]
 }

@@ -93,6 +93,16 @@ class WebBridge(private val activity: Activity, private val prefs: Prefs) {
         return true
     }
 
+    /** Deteksi nomor otomatis (Setelan › Profil WhatsApp), lalu verifikasi; hasil lewat getState().verify. */
+    @JavascriptInterface
+    fun detectNumber(): Boolean {
+        val svc = Engine.service ?: return false
+        // Langsung "running" agar halaman tidak membaca hasil verifikasi lama.
+        Engine.update { it.copy(verifyStatus = "running", verifyPhone = "", verifyMessage = "") }
+        main.post { svc.startDetect() }
+        return true
+    }
+
     @JavascriptInterface
     fun setAutoA11yOff(on: Boolean) {
         prefs.autoA11yOff = on
