@@ -91,6 +91,7 @@ body.app { background: var(--bg); }
 .act > div span { font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
 .act .right { align-items: flex-end; text-align: right; flex: 0 0 auto; }
 .plus { color: var(--ok) !important; font-weight: 700; font-size: 12px !important; }
+.act .recheck { font-size: 11px; color: var(--muted); white-space: nowrap; }
 
 .wa-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .wa-opt { min-width: 0; white-space: normal; justify-content: flex-start; gap: 10px; background: var(--card2); color: var(--text); border: 1px solid var(--line-soft); padding: 12px; text-align: left; font-weight: 500; }

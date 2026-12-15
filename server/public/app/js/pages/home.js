@@ -62,7 +62,7 @@ export default async function home(el) {
       <div class="panel-head"><div><h2>Aktivitas terbaru</h2></div><a class="ghost sm btn" href="#/blast">WhatsApp</a></div>
       <div class="panel-body">${hist.items.length ? `<div class="act-list">${hist.items.slice(0, 8).map((h) => `<div class="act">
         <div><b class="mono">${platBadge(h.platform)}${esc(h.phone)}</b><span>${esc(h.campaign_name)} · ${h.sent_at ? ago(h.sent_at) : time(h.sent_at)}</span></div>
-        <div class="right">${badge(h.status)}${h.reward ? `<span class="plus">+${rp(h.reward)}</span>` : ''}</div></div>`).join('')}</div>`
+        <div class="right">${badge(h.status)}${h.reward ? `<span class="plus">+${rp(h.reward)}</span>` : ''}${h.recheck ? '<small class="recheck">Dicek ulang otomatis</small>' : ''}</div></div>`).join('')}</div>`
         : '<p class="muted center">Belum ada pesan terkirim. Tekan START untuk mulai blast.</p>'}</div>
     </section>`;
   void store; void $;

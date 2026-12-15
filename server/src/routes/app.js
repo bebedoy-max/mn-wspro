@@ -411,7 +411,10 @@ appRouter.post('/tasks/:id/report', wrap(async (req, res) => {
 appRouter.get('/history', wrap(async (req, res) => {
   const { rows } = await pool.query(
     `select t.id, t.phone, t.status, t.sent_at, t.fail_reason, c.name as campaign_name, t.platform,
-            r.amount as reward
+            r.amount as reward,
+            -- Tanpa centang yang masih dicek ulang otomatis (24 jam, maks 6 kali): reward bisa masih masuk.
+            (t.status = 'unconfirmed' and t.recheck_count < 6
+              and coalesce(t.sent_at, t.claimed_at) > now() - interval '24 hours') as recheck
      from targets t join campaigns c on c.id = coalesce(t.decoy_campaign_id, t.campaign_id)
      left join reward_ledger r on r.target_id = t.id and r.kind = 'message'
      where t.claimed_by = $1 and t.status <> 'claimed'

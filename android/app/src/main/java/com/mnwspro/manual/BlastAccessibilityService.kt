@@ -72,6 +72,8 @@ class BlastAccessibilityService : AccessibilityService() {
 
     /** Mode Batch: nomor batch yang belum dilaporkan (dilepas ke antrean bila STOP). */
     private val batchOpen = java.util.Collections.synchronizedSet(LinkedHashSet<Long>())
+    /** Nomor tujuan tiap tugas batch (id -> nomor), untuk membaca centang dari daftar chat saat batch terputus. */
+    private val batchPhones = java.util.concurrent.ConcurrentHashMap<Long, String>()
 
     /** Penghitung beruntun untuk berhenti otomatis (dipakai mode Normal & Batch). */
     private class Streaks { var unconfirmed = 0; var failed = 0 }
@@ -797,6 +799,8 @@ class BlastAccessibilityService : AccessibilityService() {
             is BatchClaim.Got -> c.tasks
         }
         batchOpen.addAll(tasks.map { it.id })
+        batchPhones.clear()
+        tasks.forEach { batchPhones[it.id] = it.phone }
         val releaseRest = suspend { settleBatch() }
         notify("Batch · ${tasks.size} " + tl("nomor", "numbers", "个号码", "नंबर", "نمبر"))
 
@@ -901,12 +905,57 @@ class BlastAccessibilityService : AccessibilityService() {
     private suspend fun settleBatch() {
         val open = synchronized(batchOpen) { batchOpen.toList().also { batchOpen.clear() } }
         val clicked = synchronized(batchClicked) { batchClicked.toSet().also { batchClicked.clear() } }
+        // Sudah ditekan Kirim tapi centang belum dibaca: baca sekali dari daftar chat WhatsApp sebelum berhenti,
+        // agar pesan yang ternyata sudah ✓/✓✓ langsung dapat reward (bukan "tanpa centang").
+        val sent = open.filter { it in clicked }.mapNotNull { id -> batchPhones[id]?.let { Triple(id, it, true) } }
+        val ticks = if (sent.isNotEmpty()) runCatching { listTicks(prefs.waPackage, sent) }.getOrDefault(emptyMap()) else emptyMap()
         var back = 0
+        var saved = 0
         for (id in open) {
-            if (id in clicked) runCatching { api.report(id, "unconfirmed", "Dihentikan sebelum centang terbaca") }
-            else if (runCatching { api.release(id) }.isSuccess) back++
+            if (id in clicked) {
+                val t = sent.firstOrNull { it.first == id }
+                if (t != null && applyRecheck(id, t.second, true, ticks[id])) saved++
+                else runCatching { api.report(id, "unconfirmed", "Dihentikan sebelum centang terbaca") }
+            } else if (runCatching { api.release(id) }.isSuccess) back++
         }
+        batchPhones.clear()
+        if (saved > 0) Engine.status("$saved pesan batch terbaca centangnya dari daftar chat")
         if (back > 0) Engine.status("$back nomor batch yang belum terkirim dikembalikan ke antrean")
+    }
+
+    /** Baca centang [items] dari daftar chat WhatsApp (maks 3 layar, ~10 dtk). id -> centang. */
+    private suspend fun listTicks(pkg: String, items: List<Triple<Long, String, Boolean>>): Map<Long, Tick> {
+        val screen = WaScreen(pkg)
+        val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return emptyMap()
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        Engine.status("Membaca centang ${items.size} pesan terakhir sebelum berhenti")
+        cover.phase("list", n = "${items.size}")
+        startActivity(launch)
+        val out = HashMap<Long, Tick>()
+        val pending = items.toMutableList()
+        var page = 0
+        while (page < 3 && pending.isNotEmpty()) {
+            var rows: List<Pair<String, Tick?>> = emptyList()
+            var root: AccessibilityNodeInfo? = null
+            val until = SystemClock.elapsedRealtime() + if (page == 0) 5_000 else 2_500
+            delay(if (page == 0) 900 else 700)
+            while (SystemClock.elapsedRealtime() < until) {
+                root = waRoot(pkg)
+                rows = root?.let { screen.chatListRows(it) } ?: emptyList()
+                if (rows.isNotEmpty()) break
+                delay(400)
+            }
+            if (rows.isEmpty()) break
+            for ((title, tick) in rows) {
+                if (tick == null) continue
+                val t = matchTitle(title, pending) ?: continue
+                pending.remove(t)
+                out[t.first] = tick
+            }
+            page++
+            if (pending.isEmpty() || root == null || !screen.scrollList(root)) break
+        }
+        return out
     }
 
     private sealed class SendRes {
