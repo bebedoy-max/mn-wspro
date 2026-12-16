@@ -119,7 +119,7 @@ function showAuth(msg = '', mode = null) {
   el.classList.remove('hidden');
   el.innerHTML = `<div class="login">
     <form class="login-card" id="authForm">
-      <img class="logo-wide" src="/assets/logo-wide.png" alt="APRO BC">
+      <img class="logo-wide" src="/assets/logo-wide.png?v=2" alt="APRO BC">
       <p class="muted">Blast otomatis dari WhatsApp Web resmi di PC kamu</p>
       <div class="tabs auth-tabs"><button type="button" data-mode="login" class="${mode === 'login' ? 'active' : ''}">Masuk</button>
         <button type="button" data-mode="register" class="${mode === 'register' ? 'active' : ''}">Daftar</button></div>

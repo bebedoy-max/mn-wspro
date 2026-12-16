@@ -87,7 +87,7 @@ button:disabled { opacity: .5; cursor: default; filter: none; }
 .topbar { top: 10px; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 700; font-size: 15px; white-space: nowrap; }
 .brand img { height: 40px; width: auto; display: block; }
-.logo-wide { display: block; width: 100%; max-width: 260px; height: auto; margin: -6px auto 4px; }
+.logo-wide { display: block; width: 100%; max-width: 210px; height: auto; margin: -6px auto 4px; }
 .brand:hover { text-decoration: none; }
 .seg { display: flex; gap: 4px; justify-content: center; background: rgb(0 0 0 / .18); padding: 4px; border-radius: 999px; border: 1px solid var(--line-soft); }
 .topbar > .brand { justify-self: start; }
