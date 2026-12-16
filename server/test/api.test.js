@@ -2033,6 +2033,14 @@ test('APK asli (Key Attestation): kunci dari chip HP, permintaan tugas bertanda 
   assert.equal(noSig.status, 403);
   assert.equal(noSig.body.code, 'attest');
   assert.match(noSig.body.error, /Perbarui APRO BC/);
+  // APK versi terbaru tapi HP gagal mendaftarkan kunci: alasan sebenarnya, bukan "perbarui".
+  await pool.query(`update users set attest_error = 'HP tidak punya chip keamanan (software saja)' where username = 'apkasli'`);
+  const curRes = await fetch(base + '/api/tasks/claim', { method: 'POST', headers: { authorization: `Bearer ${u.token}`, 'x-app-build': '999999' } });
+  const cur = { status: curRes.status, body: await curRes.json() };
+  assert.equal(cur.status, 403);
+  assert.doesNotMatch(cur.body.error, /Perbarui/);
+  assert.match(cur.body.error, /belum lolos pemeriksaan APK asli: HP tidak punya chip keamanan/);
+  assert.equal((await pool.query(`select attest_error from users where username = 'apkasli'`)).rows[0]?.attest_error, 'HP tidak punya chip keamanan (software saja)');
   // Bertanda tangan sah: diterima.
   const cl = await signed('POST', '/tasks/claim');
   assert.equal(cl.status, 200, JSON.stringify(cl.body));

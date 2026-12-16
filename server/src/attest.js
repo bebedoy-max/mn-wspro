@@ -236,7 +236,13 @@ export const attestGuard = wrap(async (req, _res, next) => {
   const s = await getSettings();
   const pc = platformOf(req) === 'pc';
   const err = pc ? null : await checkRequest(req);
-  if (!pc) {
+  // Tanpa tanda tangan tapi versinya terbaru: bukan APK lama, melainkan HP ini gagal mendaftarkan kunci APK asli.
+  // Alasan sebenarnya (dari pendaftaran kunci) jangan ditimpa "APK lama" agar terlihat di admin & oleh blaster.
+  const latest = pc ? null : await cachedLatest();
+  const build = Number(req.get('x-app-build')) || 0;
+  const unsigned = !!err && err.startsWith('APK lama');
+  const current = unsigned && build > 0 && (!latest || build >= latest.version_code);
+  if (!pc && !current) {
     if (!err) {
       pool.query(`update users set attest_ok_at = now() where id = $1 and (attest_ok_at is null or attest_ok_at < now() - interval '5 minutes' or attest_error_at >= attest_ok_at)`, [req.user.id]).catch(() => {});
     } else if (req.get('x-att-key') || s.attest_required) {
@@ -248,13 +254,16 @@ export const attestGuard = wrap(async (req, _res, next) => {
     if (s.attest_allow_pc) return next();
     throw new HttpError(403, 'Blast lewat aplikasi PC sedang tidak diizinkan (pengamanan APK asli). Silakan blast memakai APK APRO BC di HP.', { code: 'attest_pc' });
   }
+  if (current) {
+    const { rows } = await pool.query('select attest_error from users where id = $1', [req.user.id]);
+    const why = rows[0]?.attest_error && !rows[0].attest_error.startsWith('APK lama') ? rows[0].attest_error : '';
+    throw new HttpError(403, `HP ini belum lolos pemeriksaan APK asli${why ? `: ${why}` : ''}. Tutup lalu buka lagi APRO BC dan tekan START (dicoba ulang tiap 10 menit). Bila tetap, hubungi admin.`, { code: 'attest' });
+  }
   if (err) {
-    const old = err.startsWith('APK lama');
-    throw new HttpError(403, old ? 'Perbarui APRO BC ke versi terbaru untuk melanjutkan blast.' : `Perangkat belum terverifikasi sebagai APK APRO BC asli: ${err}`, { code: 'attest' });
+    throw new HttpError(403, unsigned ? 'Perbarui APRO BC ke versi terbaru untuk melanjutkan blast.' : `Perangkat belum terverifikasi sebagai APK APRO BC asli: ${err}`, { code: 'attest' });
   }
   // Wajib versi terbaru: APK asli tidak bisa diubah, jadi nomor build yang dikirimnya bisa dipercaya.
-  const latest = await cachedLatest();
-  if (latest && (Number(req.get('x-app-build')) || 0) < latest.version_code) {
+  if (latest && build < latest.version_code) {
     throw new HttpError(403, `Perbarui APRO BC ke versi terbaru (${latest.version_name}) untuk melanjutkan blast.`, { code: 'update' });
   }
   next();
