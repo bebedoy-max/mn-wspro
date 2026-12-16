@@ -316,12 +316,13 @@ export async function maintainDummies(s = null) {
   s = s || await getSettings();
   const out = { added: 0, rechecked: 0, taken: 0, checker: true };
   if (!s.seed_enabled || !s.seed_dummy) return out;
-  // Dipakai >= 5 akun atau umur > 14 hari: diganti nomor baru (agar tidak dikenali). Nomor tambahan admin tidak dipensiunkan.
+  // Tiap nomor jebakan dipakai 24 jam sejak pertama kali dikirimi (berapa pun akunnya), lalu diganti nomor baru agar
+  // tidak dikenali. Yang belum pernah dipakai tetap di stok sampai umur 14 hari. Nomor tambahan admin tidak dipensiunkan.
   await pool.query(
     `update seed_numbers sn set active = false
      where sn.kind = 'dummy' and sn.active and sn.deleted_at is null and coalesce(sn.label, '') = 'auto'
        and (sn.created_at < now() - interval '14 days'
-            or (select count(distinct t.claimed_by) from targets t where t.seed_id = sn.id) >= 5)`,
+            or (select min(t.claimed_at) from targets t where t.seed_id = sn.id) < now() - interval '24 hours')`,
   );
   const { rows: stale } = await pool.query(
     `select id, phone from seed_numbers where kind = 'dummy' and active and deleted_at is null
