@@ -300,21 +300,33 @@ class WaScreen(private val pkg: String) {
         SETTINGS_WORDS.any { t == it }
     }
 
+    /** Baris profil di layar Setelan menurut id-nya saja (tanda masih di layar Setelan). */
+    fun findProfileRowById(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        PROFILE_IDS.firstNotNullOfOrNull { byId(root, it).firstOrNull() }
+
     /** Baris profil (foto + nama) paling atas di layar Setelan. */
     fun findProfileRow(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        (byId(root, "profile_info").firstOrNull() ?: byId(root, "profile_info_name").firstOrNull())?.let { return it }
-        // Cadangan: baris bisa diklik paling atas yang berisi teks & cukup tinggi (bukan tombol bilah atas).
+        findProfileRowById(root)?.let { return it }
+        // Cadangan: baris bisa diklik paling atas yang berisi teks & cukup tinggi (>= 56dp, bukan tombol bilah atas).
+        // Batas dalam dp, bukan piksel: di HP layar kecil (hdpi) baris profil hanya ~100 px.
+        val minH = (56 * android.content.res.Resources.getSystem().displayMetrics.density).toInt()
         var best: AccessibilityNodeInfo? = null
         var bestTop = Int.MAX_VALUE
         val r = android.graphics.Rect()
         walk(root) { n ->
-            if (n.isClickable && n.contentDescription.isNullOrBlank()) {
+            if (n.isClickable && n.contentDescription.isNullOrBlank() && !n.isEditable) {
                 n.getBoundsInScreen(r)
-                if (r.height() >= 120 && r.top < bestTop && hasText(n)) { best = n; bestTop = r.top }
+                if (r.height() >= minH && r.top < bestTop && hasText(n)) { best = n; bestTop = r.top }
             }
             true
         }
         return best
+    }
+
+    /** Gulir layar ke bawah sekali (mis. layar Profil di HP kecil, baris nomor di bawah). */
+    fun scrollDown(root: AccessibilityNodeInfo): Boolean {
+        val n = findFirst(root) { it.isScrollable } ?: return false
+        return n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
     }
 
     private fun hasText(n: AccessibilityNodeInfo): Boolean = findFirst(n) { c ->
@@ -322,18 +334,29 @@ class WaScreen(private val pkg: String) {
         t.isNotEmpty() && SETTINGS_WORDS.none { it == t }
     } != null
 
-    /** Nomor telepon yang tampil di layar Profil (mis. "+62 812-3456-7890"), hanya angka; null bila tidak ada. */
+    /**
+     * Nomor telepon yang tampil di layar Profil (mis. "+62 812-3456-7890"), hanya angka; null bila tidak ada.
+     * Teks dibersihkan dari karakter format (arah teks, spasi sempit, tanda hubung khusus) yang dipakai WhatsApp di
+     * sebagian bahasa / HP; nomor juga dicari di deskripsi baris (mis. "Telepon, +62 812…").
+     */
     fun findOwnPhone(root: AccessibilityNodeInfo): String? {
         var out: String? = null
         walk(root) { n ->
-            val t = n.text?.toString()?.replace(Regex("[‎‏‪-‮⁦-⁩]"), "")?.trim() ?: ""
-            if (t.startsWith("+") && PHONE_TITLE.matches(t)) {
-                val d = t.filter { it.isDigit() }
-                if (d.length in 8..15) out = d
+            if (!n.isEditable) {
+                phoneIn(n.text?.toString(), whole = true)?.let { out = it }
+                if (out == null) phoneIn(n.contentDescription?.toString(), whole = false)?.let { out = it }
             }
             out == null
         }
         return out
+    }
+
+    private fun phoneIn(raw: String?, whole: Boolean): String? {
+        if (raw.isNullOrBlank()) return null
+        val t = raw.replace(FORMAT_CHARS, "").replace(SPACE_CHARS, " ").replace(DASH_CHARS, "-").replace('＋', '+').trim()
+        val m = if (whole) OWN_PHONE.matchEntire(t) else OWN_PHONE_IN.find(t)
+        val d = m?.value?.filter { it.isDigit() } ?: return null
+        return d.takeIf { it.length in 8..15 }
     }
 
     private fun byId(root: AccessibilityNodeInfo, id: String): List<AccessibilityNodeInfo> =
@@ -388,13 +411,23 @@ class WaScreen(private val pkg: String) {
         /** Judul baris chat berupa nomor (mis. "+55 47 9101-4699"). */
         private val PHONE_TITLE = Regex("^\\+?[0-9][0-9 ()\\-\u00A0]{7,22}$")
 
+        private val PROFILE_IDS = listOf("profile_info", "profile_info_name")
+        private val FORMAT_CHARS = Regex("\\p{Cf}")
+        private val SPACE_CHARS = Regex("[\\p{Zs}\\u00A0\\u202F]")
+        private val DASH_CHARS = Regex("\\p{Pd}")
+        private val OWN_PHONE = Regex("^\\+\\s?[0-9][0-9 ()\\-.]{6,24}[0-9]$")
+        private val OWN_PHONE_IN = Regex("\\+\\s?[0-9][0-9 ()\\-.]{6,24}[0-9]")
+
         private val OVERFLOW_WORDS = listOf(
             "more options", "opsi lainnya", "opsi lain", "pilihan lainnya", "lainnya", "más opciones", "mais opções",
             "更多选项", "更多選項", "अधिक विकल्प", "مزید اختیارات", "plus d'options", "weitere optionen", "altre opzioni",
+            "lebih banyak opsi", "pilihan lain", "diğer seçenekler", "thêm tùy chọn", "ตัวเลือกเพิ่มเติม", "আরও বিকল্প",
+            "المزيد من الخيارات", "другие параметры",
         )
         private val SETTINGS_WORDS = listOf(
             "settings", "setelan", "pengaturan", "ajustes", "configuración", "configurações", "设置", "設定",
             "सेटिंग्स", "सेटिंग", "ترتیبات", "سیٹنگز", "paramètres", "einstellungen", "impostazioni", "настройки",
+            "tetapan", "ayarlar", "cài đặt", "การตั้งค่า", "সেটিংস", "الإعدادات", "設置", "instellingen", "ustawienia",
         )
 
         private fun normText(s: String) =s.lowercase().replace(Regex("[*_~`]"), "").replace(Regex("\\s+"), " ").trim()

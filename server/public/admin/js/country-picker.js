@@ -40,18 +40,25 @@ export function countryPicker(host, onChange, { key = 'mnw_target_country', init
       <span class="iso">${c.iso}</span><span class="nm">${esc(c.name)}</span><span class="dl">+${c.dial}</span>${c.iso === iso ? '<span class="ck">✓</span>' : ''}</button>`).join('')
       || '<p class="muted small" style="padding:8px">Negara tidak ditemukan</p>';
   };
+  // Naikkan kartu/modal pembungkus saat daftar terbuka agar tidak tertutup kartu berikutnya. Pakai kelas, bukan
+  // :has(), karena WebView Android lama belum mendukung :has().
+  const sync = () => {
+    const open = !host.querySelector('.cpick-pop')?.classList.contains('hidden');
+    host.closest('.panel, dialog .modal-body')?.classList.toggle('cpick-open', open);
+  };
   render();
   host.addEventListener('click', (e) => {
     if (e.target.closest('.cpick-btn')) {
       const pop = host.querySelector('.cpick-pop');
       pop.classList.toggle('hidden');
       if (!pop.classList.contains('hidden')) { list(); const s = host.querySelector('.cpick-search'); s.value = ''; s.focus(); }
+      sync();
       return;
     }
     const it = e.target.closest('.cpick-item');
-    if (it) { iso = it.dataset.iso; save(key, iso); render(); onChange?.(); }
+    if (it) { iso = it.dataset.iso; save(key, iso); render(); sync(); onChange?.(); }
   });
   host.addEventListener('input', (e) => { if (e.target.classList.contains('cpick-search')) list(e.target.value); });
-  document.addEventListener('click', (e) => { if (!host.contains(e.target)) host.querySelector('.cpick-pop')?.classList.add('hidden'); });
+  document.addEventListener('click', (e) => { if (!host.contains(e.target)) { host.querySelector('.cpick-pop')?.classList.add('hidden'); sync(); } });
   return { get dial() { return countryByIso(iso).dial; }, get iso() { return iso; } };
 }

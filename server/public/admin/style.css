@@ -541,7 +541,7 @@ dialog.modal.xwide { width: min(1180px, calc(100vw - 24px)); }
   .tbl.m-sends .m-c { grid-area: c; justify-self: end; }
 }
 /* Panel yang sedang membuka pemilih negara naik ke atas panel lain (kartu kaca membuat stacking context). */
-.panel:has(.cpick-pop:not(.hidden)), dialog .modal-body:has(.cpick-pop:not(.hidden)) { position: relative; z-index: 50; }
+.panel.cpick-open, dialog .modal-body.cpick-open { position: relative; z-index: 50; }
 /* HP: tab filter muat satu layar (lebih rapat, lebar dibagi rata). */
 @media (max-width: 640px) {
   .panel-head .panel-actions:has(> .tabs) { flex: 1 1 100%; width: 100%; }

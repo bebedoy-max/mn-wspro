@@ -1182,40 +1182,61 @@ class BlastAccessibilityService : AccessibilityService() {
     private suspend fun detectSelf(pkg: String): String? {
         val screen = WaScreen(pkg)
         val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return null
-        startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        var settingsAt = 0L
-        var profileAt = 0L
-        var lastTap = 0L
-        val deadline = SystemClock.elapsedRealtime() + 30_000
-        while (SystemClock.elapsedRealtime() < deadline) {
-            delay(700)
-            dismissPopups(pkg, screen)
-            val root = waRoot(pkg) ?: continue
-            val now = SystemClock.elapsedRealtime()
-            if (profileAt > 0) {
+        var step = ""
+        // Dua percobaan: bila percobaan pertama tersesat (menu / layar lain), WhatsApp dibuka ulang dari awal.
+        for (attempt in 1..2) {
+            startActivity(Intent(launch).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            var settingsAt = 0L
+            var profileAt = 0L
+            var lastTap = 0L
+            var scrolls = 0
+            var profileTaps = 0
+            var overflowTaps = 0
+            val deadline = SystemClock.elapsedRealtime() + 25_000
+            while (SystemClock.elapsedRealtime() < deadline) {
+                delay(600)
+                dismissPopups(pkg, screen)
+                val roots = waRoots(pkg)
+                if (roots.isEmpty()) continue
+                val now = SystemClock.elapsedRealtime()
                 // Nomor hanya diambil dari layar Profil (daftar chat bisa berisi nomor orang lain).
-                screen.findOwnPhone(root)?.let { return it }
-                if (now - profileAt > 6_000) break
-                continue
-            }
-            if (now - lastTap < 1_500) continue
-            if (settingsAt > 0 && now - settingsAt > 1_200) {
-                screen.findProfileRow(root)?.let { row ->
-                    if (!screen.click(row)) tapNode(row)
-                    profileAt = now; lastTap = now
+                if (profileAt > 0) {
+                    roots.firstNotNullOfOrNull { screen.findOwnPhone(it) }?.let { return it }
+                    if (now - lastTap < 1_500) continue
+                    // Masih di layar Setelan (ketukan tidak berpindah layar): ketuk baris profil sekali lagi.
+                    val row = if (profileTaps < 2) roots.firstNotNullOfOrNull { screen.findProfileRowById(it) } else null
+                    if (row != null && now - profileAt > 2_500) {
+                        tapNode(row); profileTaps++; profileAt = now; lastTap = now; continue
+                    }
+                    // HP layar kecil: baris nomor di bawah foto besar, gulir dulu.
+                    if (row == null && scrolls < 3 && roots.any { screen.scrollDown(it) }) { scrolls++; lastTap = now; continue }
+                    if (now - profileAt > 7_000) { step = "profil tanpa nomor"; break }
+                    continue
                 }
-                if (profileAt == 0L && now - settingsAt > 8_000) break
-                continue
+                if (now - lastTap < 1_300) continue
+                if (settingsAt > 0 && now - settingsAt > 1_000) {
+                    roots.firstNotNullOfOrNull { screen.findProfileRow(it) }?.let { row ->
+                        if (!screen.click(row)) tapNode(row)
+                        profileAt = now; lastTap = now; profileTaps++
+                    }
+                    if (profileAt == 0L && now - settingsAt > 7_000) { step = "baris profil tidak ada"; break }
+                    continue
+                }
+                val item = roots.firstNotNullOfOrNull { screen.findSettingsItem(it) }
+                if (item != null) {
+                    if (!screen.click(item)) tapNode(item)
+                    settingsAt = now; lastTap = now
+                    continue
+                }
+                if (overflowTaps >= 4) { step = "menu Setelan tidak ada"; break }
+                roots.firstNotNullOfOrNull { screen.findOverflow(it) }?.let { b ->
+                    if (!screen.click(b)) tapNode(b); lastTap = now; overflowTaps++
+                }
             }
-            val item = screen.findSettingsItem(root)
-            if (item != null) {
-                if (!screen.click(item)) tapNode(item)
-                settingsAt = now; lastTap = now
-                continue
-            }
-            screen.findOverflow(root)?.let { b -> if (!screen.click(b)) tapNode(b); lastTap = now }
+            if (step.isEmpty()) step = "waktu habis (settings=${settingsAt > 0}, profile=${profileAt > 0})"
+            diag("detect_fail", pkg, note = "Deteksi nomor gagal, percobaan $attempt: $step")
+            step = ""
         }
-        diag("detect_fail", pkg, note = "Deteksi nomor gagal (settings=${settingsAt > 0}, profile=${profileAt > 0})")
         return null
     }
 
