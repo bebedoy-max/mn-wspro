@@ -167,7 +167,14 @@ export async function registerKey(userId, chainB64, model = null, devError = nul
   } catch { return fail('Sertifikat attestation tidak terbaca'); }
   if (!challengeOk(userId, kd.challenge)) return fail('Tantangan kedaluwarsa, coba lagi');
   if (kd.securityLevel < 1) return fail('HP tidak punya chip keamanan (software saja)');
-  if (!kd.packages.includes(APP_PACKAGE)) return fail('Bukan aplikasi APRO BC');
+  // Nama paket dari chip ikut dicatat: paket lain = APK dikloning / dijalankan di aplikasi kloning (Parallel Space,
+  // Dual App pihak ketiga, dll.); kosong = HP tidak menyertakan nama aplikasi di sertifikat (kekhasan perangkat).
+  if (!kd.packages.includes(APP_PACKAGE)) {
+    const where = model ? ` [${String(model).slice(0, 60)}]` : '';
+    return fail(kd.packages.length
+      ? `Bukan aplikasi APRO BC: berjalan sebagai ${kd.packages.slice(0, 3).join(', ').slice(0, 120)}${where}`
+      : `Sertifikat HP tidak memuat nama aplikasi${where}`);
+  }
   const official = await officialDigests();
   if (!official.length) return fail('Sidik APK resmi belum diketahui: admin perlu mengunggah APK terbaru');
   if (!kd.digests.some((d) => official.includes(d))) return fail('APK bukan versi resmi (sudah dimodifikasi)');
