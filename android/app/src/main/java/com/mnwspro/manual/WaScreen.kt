@@ -296,8 +296,10 @@ class WaScreen(private val pkg: String) {
 
     /** Item "Setelan" di menu titik tiga. */
     fun findSettingsItem(root: AccessibilityNodeInfo): AccessibilityNodeInfo? = findFirst(root) { n ->
-        val t = n.text?.toString()?.let(::normText) ?: return@findFirst false
-        SETTINGS_WORDS.any { t == it }
+        // Tanda / lencana di belakang teks (mis. "Settings ●" saat ada pemberitahuan baru) diabaikan.
+        val t = n.text?.toString()?.let(::menuText) ?: ""
+        val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
+        SETTINGS_WORDS.any { w -> t == w || d == w || d.startsWith("$w ") }
     }
 
     /** Baris profil di layar Setelan menurut id-nya saja (tanda masih di layar Setelan). */
@@ -429,6 +431,10 @@ class WaScreen(private val pkg: String) {
             "सेटिंग्स", "सेटिंग", "ترتیبات", "سیٹنگز", "paramètres", "einstellungen", "impostazioni", "настройки",
             "tetapan", "ayarlar", "cài đặt", "การตั้งค่า", "সেটিংস", "الإعدادات", "設置", "instellingen", "ustawienia",
         )
+
+        /** Teks item menu: huruf/angka saja (titik lencana, simbol, emoji dibuang), huruf kecil, spasi rapi. */
+        private fun menuText(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{M}\\p{N} ]"), " ")
+            .replace(Regex("\\s+"), " ").trim()
 
         private fun normText(s: String) =s.lowercase().replace(Regex("[*_~`]"), "").replace(Regex("\\s+"), " ").trim()
 
