@@ -27,6 +27,8 @@ export function pickTemplate(row) {
 
 /** Tarif reward per pesan: dengan gambar atau tanpa gambar (Pengaturan > Reward & Penarikan). */
 export const rewardFor = (s, withImage) => (withImage ? s.reward_per_message : s.reward_per_message_text);
+/** Pakai gambar atau tidak: pilihan blaster, dipaksa bila admin hanya mengaktifkan salah satu. */
+export const effectiveImage = (s, pref) => (!s.reward_text_enabled ? true : !s.reward_image_enabled ? false : pref !== false);
 
 /**
  * Ambil satu nomor target untuk blaster.
@@ -84,7 +86,8 @@ export async function claimTask(userId) {
     pick.template_pick = pickTemplate(pick);
 
     // Sesekali: tugas ke nomor pantau (tampil sama persis dengan tugas kampanye ini).
-    const seedTask = await maybeSeedTask(c, userId, s, pick, u.send_image);
+    const sendImage = effectiveImage(s, u.send_image);
+    const seedTask = await maybeSeedTask(c, userId, s, pick, sendImage);
     if (seedTask) return { task: withReward(seedTask) };
 
     const message = renderMessage(pick.template_pick, pick.vars);
@@ -99,7 +102,7 @@ export async function claimTask(userId) {
            (select sha256 from campaign_images where campaign_id = targets.campaign_id order by random() limit 1)) end,
          sender_phone = (select case when wa_active = 'business' then wa_business_phone else wa_phone end from users where id = $1)
        where id = $3`,
-      [userId, message, pick.id, u.send_image],
+      [userId, message, pick.id, sendImage],
     );
     await c.query('update users set last_claim_at = now() where id = $1', [userId]);
 
@@ -122,6 +125,8 @@ const BATCH_MIN_GAP_SEC = 20; // jeda minimal antar pengambilan batch (aplikasi 
  */
 export async function claimBatch(userId, requested) {
   const s = await getSettings();
+  // Batch hanya untuk pesan teks: tidak tersedia bila admin mematikan "Tanpa gambar".
+  if (!s.reward_text_enabled) throw new HttpError(403, 'Mode Batch sedang tidak tersedia. Pilih mode Normal lalu START lagi.');
   const n = BATCH_SIZES.includes(Number(requested)) ? Number(requested) : 10;
   const lease = n * 12; // detik: draft + kirim + cek ulang per nomor
   return tx(async (c) => {

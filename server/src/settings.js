@@ -24,6 +24,8 @@ export const DEFAULTS = {
   reward_on: 'sent',
   reward_per_message: 0, // pesan dengan gambar
   reward_per_message_text: null, // pesan tanpa gambar; null = sama dengan dengan gambar
+  reward_image_enabled: true, // pilihan "Pakai gambar" tampil & bisa dipakai blaster
+  reward_text_enabled: true, // pilihan "Tanpa gambar" (dan mode Batch) tampil & bisa dipakai blaster
   claim_timeout_sec: 300,
   max_rounds: 3, // 1 = tanpa kirim ulang
   round_grace_minutes: 30, // tunggu sebelum pesan tanpa reward masuk ronde berikutnya
@@ -130,6 +132,9 @@ export function normalizeSettings(raw) {
     reward_on: REWARD_ON.includes(s.reward_on) ? s.reward_on : DEFAULTS.reward_on,
     reward_per_message: clamp(int(s.reward_per_message, DEFAULTS.reward_per_message), 0, 1_000_000),
     reward_per_message_text: clamp(int(s.reward_per_message_text ?? s.reward_per_message, DEFAULTS.reward_per_message), 0, 1_000_000),
+    // Minimal satu pilihan aktif; bila keduanya dimatikan, "Pakai gambar" tetap aktif.
+    reward_image_enabled: bool(s.reward_image_enabled, true) || !bool(s.reward_text_enabled, true),
+    reward_text_enabled: bool(s.reward_text_enabled, true),
     claim_timeout_sec: clamp(int(s.claim_timeout_sec, DEFAULTS.claim_timeout_sec), 60, 3600),
     max_rounds: clamp(int(s.max_rounds, DEFAULTS.max_rounds), 1, 3),
     round_grace_minutes: clamp(int(s.round_grace_minutes, DEFAULTS.round_grace_minutes), 5, 1440),
@@ -243,6 +248,8 @@ export function publicSettings(s) {
     reward_on: s.reward_on,
     reward_per_message: s.reward_per_message,
     reward_per_message_text: s.reward_per_message_text,
+    reward_image_enabled: s.reward_image_enabled,
+    reward_text_enabled: s.reward_text_enabled,
     support_telegram: s.support_telegram,
     min_withdraw: s.min_withdraw,
     max_unconfirmed_streak: s.max_unconfirmed_streak,

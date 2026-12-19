@@ -66,8 +66,11 @@ export default async function settings(el) {
     } else if (state.tab === 'money') {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
         ${panel({ title: 'Reward', desc: 'Berlaku untuk semua kampanye; tidak perlu diisi lagi saat membuat kampanye.',
-          body: `<div class="form-2">${field('reward_per_message', 'Harga per pesan dengan gambar (Rp)', 'type="number" min="0" step="1"', 'Worker memilih "Pakai gambar"')}
-            ${field('reward_per_message_text', 'Harga per pesan tanpa gambar (Rp)', 'type="number" min="0" step="1"', 'Worker memilih "Tanpa gambar", atau kampanye tanpa gambar')}</div>
+          body: `<div class="form-2"><div class="opt-field"><label class="check"><input name="reward_image_enabled" type="checkbox"> Aktifkan "Pakai gambar"</label>
+            ${field('reward_per_message', 'Harga per pesan dengan gambar (Rp)', 'type="number" min="0" step="1"', 'Worker memilih "Pakai gambar"')}</div>
+            <div class="opt-field"><label class="check"><input name="reward_text_enabled" type="checkbox"> Aktifkan "Tanpa gambar"</label>
+            ${field('reward_per_message_text', 'Harga per pesan tanpa gambar (Rp)', 'type="number" min="0" step="1"', 'Worker memilih "Tanpa gambar", atau kampanye tanpa gambar. Mode Batch ikut mati bila ini dimatikan.')}</div></div>
+            <p class="hint">Pilihan yang tidak dicentang tidak tampil di aplikasi blaster; bila hanya satu yang aktif, aplikasi otomatis memakai pilihan itu. Minimal satu harus aktif.</p>
             <label>Reward diberikan saat<select name="reward_on"><option value="sent">Centang 1 (terkirim)</option>
             <option value="delivered">Centang 2 (diterima)</option><option value="read">Centang biru (dibaca)</option></select></label>
             ${field('min_withdraw', 'Minimal penarikan (Rp)', 'type="number" min="0"')}

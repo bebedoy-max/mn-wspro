@@ -62,9 +62,15 @@ export default async function blast(el) {
             <p class="hint">Batch hanya untuk pesan teks (draft WhatsApp tidak bisa menyimpan gambar). Pengiriman beruntun lebih berisiko dibatasi WhatsApp.</p>
           </div>` : `
           <div class="panel-body wa-pick">
-            ${[[true, 'Pakai Gambar', me.settings.reward_per_message], [false, 'Tanpa Gambar', me.settings.reward_per_message_text]].map(([v, label, r]) => `
+            ${(() => {
+              // Hanya pilihan yang diaktifkan admin; satu pilihan = otomatis dipakai (tidak bisa diganti).
+              const opts = [[true, 'Pakai Gambar', me.settings.reward_per_message, me.settings.reward_image_enabled !== false],
+                [false, 'Tanpa Gambar', me.settings.reward_per_message_text, me.settings.reward_text_enabled !== false]].filter((o) => o[3]);
+              if (opts.length === 1) return `<div class="wa-opt active static"><span class="radio"></span><div><b>${opts[0][1]}</b><span>${rp(opts[0][2])}/pesan</span></div></div>`;
+              return opts.map(([v, label, r]) => `
               <button type="button" class="wa-opt ${(u.send_image !== false) === v ? 'active' : ''}" data-img="${v}" ${st.running ? 'disabled' : ''}>
-                <span class="radio"></span><div><b>${label}</b><span>${rp(r)}/pesan</span></div></button>`).join('')}
+                <span class="radio"></span><div><b>${label}</b><span>${rp(r)}/pesan</span></div></button>`).join('');
+            })()}
           </div>
           <p class="hint" style="padding:0 16px 4px;margin:0">${u.send_image !== false ? 'Gambar kampanye ikut dikirim bersama pesan.' : 'Hanya teks yang dikirim, gambar kampanye dilewati.'}</p>
           <div class="panel-body speed-pick">

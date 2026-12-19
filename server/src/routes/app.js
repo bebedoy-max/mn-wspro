@@ -16,7 +16,7 @@ import { enrollBioKey, finishChallenge, requireVerified, sendOtp, startChallenge
 import { latestRelease, publicRelease } from '../releases.js';
 import { latestPcRelease, platformOf, publicPcRelease } from '../pcreleases.js';
 import {
-  BATCH_SIZES, claimBatch, claimTask, resetAutoSlow, getBalance, getTodayStats, recheckTasks, watchTasks, releaseTask, reportTask, requestWithdrawal, withdrawQuote,
+  BATCH_SIZES, claimBatch, claimTask, effectiveImage, resetAutoSlow, getBalance, getTodayStats, recheckTasks, watchTasks, releaseTask, reportTask, requestWithdrawal, withdrawQuote,
 } from '../tasks.js';
 
 export const appRouter = Router();
@@ -121,6 +121,11 @@ appRouter.get('/me', wrap(async (req, res) => {
   // Jeda kirim mengikuti kecepatan pilihan blaster (dibaca aplikasi Android dari settings).
   // Kecepatan efektif: NEKAD/Barbar bisa turun otomatis ke Aman Banget bila pesan terus centang 1.
   const sp = speedOf(effectiveSpeed(extra[0]));
+  // Pilihan gambar & mode mengikuti yang diaktifkan admin (pilihan yang dimatikan tidak tampil di aplikasi).
+  if (extra[0]) {
+    extra[0].send_image = effectiveImage(s, extra[0].send_image);
+    if (!s.reward_text_enabled) extra[0].send_mode = 'normal';
+  }
   res.json({
     telegram_required: await tgPending(req.user.id),
     user: { ...req.user, ...extra[0] }, ...balance, today, payout_account: payoutAccounts[0] ?? null, payout_accounts: payoutAccounts, max_accounts: MAX_ACCOUNTS,

@@ -2504,3 +2504,30 @@ test('update APK baru: notifikasi otomatis berisi versi & catatan rilis', { skip
   assert.equal(ev.code, '99999');
   assert.match(pushEvent({ ...rows[0], body: null }, 'en').body, /latest version/);
 });
+
+test('pilihan Pakai gambar / Tanpa gambar bisa dimatikan admin: dipaksa di /me & klaim batch ditolak', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const u = (await call('POST', '/api/auth/register', { username: 'pilihgbr', password: 'rahasia1' })).body;
+  await call('PUT', '/api/me/wa', { send_image: false, send_mode: 'batch' }, u.token);
+  // Hanya "Pakai gambar": aplikasi otomatis pakai gambar & mode Normal; batch ditolak server.
+  let r = await call('PUT', '/api/admin/settings', { reward_image_enabled: true, reward_text_enabled: false }, T);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  let me = (await call('GET', '/api/me', null, u.token)).body;
+  assert.equal(me.settings.reward_text_enabled, false);
+  assert.equal(me.user.send_image, true);
+  assert.equal(me.user.send_mode, 'normal');
+  assert.equal(me.settings.send_mode, 'normal');
+  await call('PUT', '/api/admin/settings', { attest_required: false }, T);
+  const b = await call('POST', '/api/tasks/claim-batch', { n: 10 }, u.token);
+  assert.equal(b.status, 403);
+  assert.match(b.body.error, /Batch sedang tidak tersedia/);
+  // Hanya "Tanpa gambar": pilihan blaster "pakai gambar" diabaikan.
+  await call('PUT', '/api/me/wa', { send_image: true }, u.token);
+  await call('PUT', '/api/admin/settings', { reward_image_enabled: false, reward_text_enabled: true }, T);
+  me = (await call('GET', '/api/me', null, u.token)).body;
+  assert.equal(me.user.send_image, false);
+  // Keduanya dimatikan: "Pakai gambar" tetap aktif (minimal satu).
+  r = await call('PUT', '/api/admin/settings', { reward_image_enabled: false, reward_text_enabled: false }, T);
+  assert.equal(r.body.settings?.reward_image_enabled ?? (await call('GET', '/api/me', null, u.token)).body.settings.reward_image_enabled, true);
+  await call('PUT', '/api/admin/settings', { reward_image_enabled: true, reward_text_enabled: true }, T);
+});
