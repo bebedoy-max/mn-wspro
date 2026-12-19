@@ -372,7 +372,7 @@ class BlastAccessibilityService : AccessibilityService() {
         if (me.saveContact) saveContacts(listOf(task.phone), task)
 
         try {
-            val typed = image == null && me.typingEffect
+            val typed = me.typingEffect
             if (image != null || typed) {
                 // Nomor yang belum tersimpan di kontak: WhatsApp mengabaikan nomor tujuan pada
                 // berbagi gambar dan membuka layar "Send to...". Buka chat nomor itu dulu lewat link
@@ -404,7 +404,14 @@ class BlastAccessibilityService : AccessibilityService() {
                 cover.phase("prep", task.phone, 35, id = task.id)
                 delay(Random.nextLong(600, 1200))
                 if (image != null) {
-                    openImageChat(pkg, task, image)
+                    openImageChat(pkg, task, image, withText = !typed)
+                    if (typed && !typeCaption(pkg, screen, task)) {
+                        performGlobalAction(GLOBAL_ACTION_BACK)
+                        Engine.status("${task.phone}: gagal mengetik keterangan gambar")
+                        Engine.update { it.copy(failed = it.failed + 1) }
+                        report(task, "failed", "Gagal mengetik pesan")
+                        return Outcome.FAILED
+                    }
                 } else if (!typeMessage(pkg, screen, task.message, task)) {
                     Engine.status("${task.phone}: gagal mengetik pesan")
                     Engine.update { it.copy(failed = it.failed + 1) }
@@ -762,14 +769,33 @@ class BlastAccessibilityService : AccessibilityService() {
      * Bila versi WhatsApp mengabaikan "jid", yang terbuka adalah layar pilih kontak tanpa tombol
      * Kirim, sehingga tugas berakhir gagal (tidak pernah terkirim ke orang yang salah).
      */
-    private fun openImageChat(pkg: String, task: Task, file: File) {
+    /**
+     * Efek mengetik untuk kampanye bergambar: gambar dibagikan tanpa teks, lalu keterangan (caption) diketik
+     * di layar pratinjau gambar. Mengembalikan false bila kolom keterangan tidak muncul / gagal diketik.
+     */
+    private suspend fun typeCaption(pkg: String, screen: WaScreen, task: Task): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + 15_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            delay(700)
+            if (dismissPopups(pkg, screen)) { delay(500); continue }
+            val root = waRoot(pkg) ?: continue
+            if (screen.isContactPicker(root)) continue
+            if (screen.findEntry(root) != null && screen.findSendButton(root) != null) {
+                delay(Random.nextLong(400, 900))
+                return typeMessage(pkg, screen, task.message, task)
+            }
+        }
+        return false
+    }
+
+    private fun openImageChat(pkg: String, task: Task, file: File, withText: Boolean = true) {
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
         grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = task.imageMime ?: "image/jpeg"
             setPackage(pkg)
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, task.message)
+            if (withText) putExtra(Intent.EXTRA_TEXT, task.message)
             putExtra("jid", "${task.phone}@s.whatsapp.net")
             clipData = ClipData.newRawUri("", uri)
             addFlags(

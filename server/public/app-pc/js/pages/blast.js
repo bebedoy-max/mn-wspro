@@ -59,7 +59,7 @@ export default async function blast(el) {
               <li>Aplikasi membuat <b>draft</b> pesan untuk ${Number(u.batch_size || 10)} nomor (nomor tidak terdaftar langsung ketahuan).</li>
               <li>Semua draft <b>dikirim beruntun</b>, jeda 2–3 detik per pesan sambil membaca centang.</li>
               <li><b>Istirahat</b> 45–90 detik antar batch (sekalian cek ulang centang 2), lalu batch berikutnya.</li></ol>
-            <p class="hint">Batch hanya untuk pesan teks (draft WhatsApp tidak bisa menyimpan gambar). Pengiriman beruntun lebih berisiko dibatasi WhatsApp.</p>
+            <p class="hint">${me.settings.reward_image_enabled === false ? 'Pengiriman beruntun lebih berisiko dibatasi WhatsApp.' : 'Batch hanya untuk pesan teks (draft WhatsApp tidak bisa menyimpan gambar). Pengiriman beruntun lebih berisiko dibatasi WhatsApp.'}</p>
           </div>` : `
           ${me.settings.reward_image_enabled !== false && me.settings.reward_text_enabled !== false ? `
           <div class="panel-body wa-pick">
@@ -81,11 +81,10 @@ export default async function blast(el) {
                 <input type="checkbox" class="switch" data-act="rest" ${u.rest_enabled !== false ? 'checked' : ''} ${st.running ? 'disabled' : ''}></label>
             </div>` : ''}
           ${(() => {
-            const ok = u.send_speed === 'aman_banget' && u.send_image === false;
-            if (me.settings.reward_text_enabled === false) return '';
+            const ok = u.send_speed === 'aman_banget';
             return `<div class="panel-body typing-pick ${ok ? '' : 'off'}">
               <label class="switch-row"><div><b>Efek Mengetik</b>
-                <span>${me.settings.reward_image_enabled === false ? 'Khusus Aman Banget' : 'Khusus Aman Banget dan Tanpa Gambar'}</span></div>
+                <span>Khusus Aman Banget</span></div>
                 <input type="checkbox" class="switch" data-act="typing" ${ok && u.typing_effect ? 'checked' : ''} ${!ok || st.running ? 'disabled' : ''}></label>
             </div>`;
           })()}

@@ -152,7 +152,7 @@ appRouter.get('/me', wrap(async (req, res) => {
 }));
 
 /** Efek mengetik hanya untuk kecepatan Aman Banget dan mode Tanpa gambar. */
-const typingAllowed = (u) => !!u && u.send_speed === 'aman_banget' && u.send_image === false;
+const typingAllowed = (u) => !!u && u.send_speed === 'aman_banget';
 
 // Nomor WhatsApp di HP blaster (WhatsApp biasa / Business) dan aplikasi yang sedang dipakai blast.
 appRouter.put('/me/wa', wrap(async (req, res) => {
