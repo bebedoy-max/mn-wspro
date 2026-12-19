@@ -98,7 +98,7 @@ export default async function blast(el) {
               `<button type="button" data-mode="${k}" class="${(u.send_mode || 'normal') === k ? 'active' : ''}" ${st.running ? 'disabled' : ''}>${l}</button>`).join('')}</div>` : ''}</div>
           ${(u.send_mode || 'normal') === 'batch' ? `
           <div class="panel-body batch-pick">
-            <div class="wa-opt active static"><span class="radio"></span><div><b>Tanpa Gambar</b><span>${rp(me.settings.reward_per_message_text)}/pesan</span></div></div>
+            ${me.settings.reward_image_enabled !== false ? `<div class="wa-opt active static"><span class="radio"></span><div><b>Tanpa Gambar</b><span>${rp(me.settings.reward_per_message_text)}/pesan</span></div></div>` : ''}
             <label>Jumlah per batch
               <select id="batchSel" ${st.running ? 'disabled' : ''}>${(me.settings.batch_sizes || [10, 20, 30, 40, 50]).map((n) =>
                 `<option value="${n}" ${Number(u.batch_size || 10) === n ? 'selected' : ''}>${n} nomor</option>`).join('')}</select></label>
@@ -108,18 +108,13 @@ export default async function blast(el) {
               <li><b>Istirahat</b> 45–90 detik antar batch (sekalian cek ulang centang 2), lalu batch berikutnya.</li></ol>
             <p class="hint">Batch hanya untuk pesan teks (draft WhatsApp tidak bisa menyimpan gambar). Pengiriman beruntun lebih berisiko dibatasi WhatsApp.</p>
           </div>` : `
+          ${me.settings.reward_image_enabled !== false && me.settings.reward_text_enabled !== false ? `
           <div class="panel-body wa-pick">
-            ${(() => {
-              // Hanya pilihan yang diaktifkan admin; satu pilihan = otomatis dipakai (tidak bisa diganti).
-              const opts = [[true, 'Pakai Gambar', me.settings.reward_per_message, me.settings.reward_image_enabled !== false],
-                [false, 'Tanpa Gambar', me.settings.reward_per_message_text, me.settings.reward_text_enabled !== false]].filter((o) => o[3]);
-              if (opts.length === 1) return `<div class="wa-opt active static"><span class="radio"></span><div><b>${opts[0][1]}</b><span>${rp(opts[0][2])}/pesan</span></div></div>`;
-              return opts.map(([v, label, r]) => `
+            ${[[true, 'Pakai Gambar', me.settings.reward_per_message], [false, 'Tanpa Gambar', me.settings.reward_per_message_text]].map(([v, label, r]) => `
               <button type="button" class="wa-opt ${(u.send_image !== false) === v ? 'active' : ''}" data-img="${v}" ${st.running ? 'disabled' : ''}>
-                <span class="radio"></span><div><b>${label}</b><span>${rp(r)}/pesan</span></div></button>`).join('');
-            })()}
+                <span class="radio"></span><div><b>${label}</b><span>${rp(r)}/pesan</span></div></button>`).join('')}
           </div>
-          <p class="hint" style="padding:0 16px 4px;margin:0">${u.send_image !== false ? 'Gambar kampanye ikut dikirim bersama pesan.' : 'Hanya teks yang dikirim, gambar kampanye dilewati.'}</p>
+          <p class="hint" style="padding:0 16px 4px;margin:0">${u.send_image !== false ? 'Gambar kampanye ikut dikirim bersama pesan.' : 'Hanya teks yang dikirim, gambar kampanye dilewati.'}</p>` : ''}
           <div class="panel-body speed-pick">
             <label>Kecepatan kirim
               <select id="speedSel" ${st.running ? 'disabled' : ''}>${Object.entries(me.settings.speeds || {}).map(([k, v]) =>
@@ -143,9 +138,10 @@ export default async function blast(el) {
             </div>` : ''}
           ${(() => {
             const ok = u.send_speed === 'aman_banget' && u.send_image === false;
+            if (me.settings.reward_text_enabled === false) return '';
             return `<div class="panel-body typing-pick ${ok ? '' : 'off'}">
               <label class="switch-row"><div><b>Efek Mengetik</b>
-                <span>Khusus Aman Banget dan Tanpa Gambar</span></div>
+                <span>${me.settings.reward_image_enabled === false ? 'Khusus Aman Banget' : 'Khusus Aman Banget dan Tanpa Gambar'}</span></div>
                 <input type="checkbox" class="switch" data-act="typing" ${ok && u.typing_effect ? 'checked' : ''} ${!ok || st.running ? 'disabled' : ''}></label>
             </div>`;
           })()}
