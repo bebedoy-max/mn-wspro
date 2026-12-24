@@ -44,7 +44,7 @@ export default async function settings(el) {
     renderTabs();
     const save = `<div class="save-bar"><button type="submit">${icon('check')} Simpan pengaturan</button><span class="ok" data-ok></span><span class="error" data-err></span></div>`;
     if (state.tab === 'send') {
-      $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
+      $('#sBody').innerHTML = `<form id="sForm"><div class="set-flow">
         ${panel({ title: 'Ronde kirim ulang', desc: 'Pesan yang tidak dapat reward (tanpa centang, gagal, atau belum mencapai "Reward diberikan saat") dikirim ulang lewat worker/nomor lain. Nomor tidak terdaftar di WhatsApp tidak diulang.',
           body: `<div class="form-2"><label>Maksimal ronde per pesan<select name="max_rounds"><option value="1">1 (tanpa kirim ulang)</option><option value="2">2 ronde</option><option value="3">3 ronde</option></select></label>
             ${field('round_grace_minutes', 'Tunggu sebelum ronde berikutnya (menit)', 'type="number" min="5" max="1440"', 'Memberi waktu cek ulang centang 2 sebelum dikirim ulang')}</div>` })}
