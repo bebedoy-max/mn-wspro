@@ -113,7 +113,7 @@ export default async function settings(el) {
       renderProviders();
     } else if (state.tab === 'usdt') {
       const net = (n, label) => `<label class="check"><input type="checkbox" data-arr="usdt_networks" value="${n}"> ${label}</label>`;
-      $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
+      $('#sBody').innerHTML = `<form id="sForm"><div class="set-flow">
         ${panel({ title: 'Penarikan USDT & Binance Pay', desc: 'Saldo tetap Rupiah. USDT = (jumlah - biaya penarikan) / kurs - biaya jaringan. Kurs dikunci saat blaster mengajukan.',
           body: `<label class="check"><input name="usdt_enabled" type="checkbox"> Aktifkan penarikan USDT</label>
             ${(() => {
@@ -128,7 +128,7 @@ export default async function settings(el) {
             ${net('trc20', 'USDT TRC20 (Tron)')}${net('bep20', 'USDT BEP20 (BNB Smart Chain)')}${net('erc20', 'USDT ERC20 (Ethereum)')}${net('binance', 'Binance Pay (Binance ID)')}
             <div class="form-2">${field('usdt_min', 'Minimal diterima on-chain (USDT)', 'type="number" min="0" step="0.01"')}
             ${field('usdt_min_binance', 'Minimal diterima Binance Pay (USDT)', 'type="number" min="0" step="0.01"')}</div>${save}` })}
-        <div>${panel({ title: 'Kurs Rp per USDT', desc: '<span id="rateNow">Memuat kurs...</span>',
+        ${panel({ title: 'Kurs Rp per USDT', desc: '<span id="rateNow">Memuat kurs...</span>',
           body: `<label>Sumber kurs<select name="usdt_rate_mode"><option value="manual">Manual</option><option value="auto">Otomatis (Indodax + selisih)</option></select></label>
             <div class="form-2">${field('usdt_rate_manual', 'Kurs manual (Rp)', 'type="number" min="0"')}
             ${field('usdt_rate_spread', 'Selisih di atas Indodax (%)', 'type="number" min="0" max="50" step="0.1"')}</div>` })}
@@ -136,7 +136,7 @@ export default async function settings(el) {
           body: `<div class="form-2">${field('usdt_fee_trc20', 'TRC20', 'type="number" min="0" step="0.01"')}${field('usdt_fee_bep20', 'BEP20', 'type="number" min="0" step="0.01"')}
             ${field('usdt_fee_erc20', 'ERC20', 'type="number" min="0" step="0.01"')}${field('usdt_fee_binance', 'Binance Pay', 'type="number" min="0" step="0.01"')}</div>
             <label class="check"><input name="usdt_verify_required" type="checkbox"> Wajib TxID yang lolos verifikasi on-chain saat menandai dibayar</label>
-            ${field('tronscan_api_key', 'TronScan API key (opsional)', 'autocomplete="off"', 'Mengurangi batas permintaan saat verifikasi TRC20')}` })}</div>
+            ${field('tronscan_api_key', 'TronScan API key (opsional)', 'autocomplete="off"', 'Mengurangi batas permintaan saat verifikasi TRC20')}` })}
       </div></form>`;
       api('GET', '/admin/usdt/rate').then(({ rate }) => {
         $('#rateNow').textContent = rate ? `Kurs berlaku sekarang: ${rp(rate.rate)} (${rate.source === 'manual' ? 'manual' : `Indodax ${rp(rate.market)} + selisih`})` : 'Kurs belum tersedia: isi kurs manual atau periksa koneksi ke Indodax.';
@@ -191,14 +191,14 @@ export default async function settings(el) {
         body: `<label class="check"><input type="checkbox" id="hpOn"${state.settings.hp_enabled !== false ? ' checked' : ''}> <span>${platBadge('hp')}<b>APRO BC HP</b> (aplikasi Android)</span></label>
           <label class="check"><input type="checkbox" id="pcOn"${state.settings.pc_enabled !== false ? ' checked' : ''}> <span>${platBadge('pc')}<b>APRO BC PC</b> (aplikasi Windows)</span></label>
           <div class="row-btns top"><button type="button" id="platSave">Simpan</button></div>` })}
-        <div class="grid-2"><div id="apkPanel"></div>${panel({ title: 'Cara update blaster',
+        <div class="set-flow"><div id="apkPanel"></div>${panel({ title: 'Cara update blaster',
         body: `<ol class="steps"><li>Setiap perbaikan, GitHub Actions membuat APK baru (nomor build naik otomatis).</li>
           <li>Unduh APK dari Actions, lalu unggah di sini.</li>
           <li>Blaster mendapat notifikasi <b>Update tersedia</b> (dicek tiap 30 menit, saat aplikasi dibuka, dan saat blast).</li>
           <li>Blaster tekan <b>Update sekarang</b> → APK terunduh → <b>Instal</b>. Tanpa uninstall, akun & saldo aman.</li>
           <li>Centang <b>Update wajib</b> bila versi lama harus berhenti dipakai (START dikunci).</li></ol>
-          <p class="hint">Link unduh tetap untuk blaster baru: <a href="/apk" target="_blank" rel="noopener">${location.origin}/apk</a></p>` })}</div>
-        <div class="grid-2"><div id="pcPanel"></div>${panel({ title: 'Cara update aplikasi PC',
+          <p class="hint">Link unduh tetap untuk blaster baru: <a href="/apk" target="_blank" rel="noopener">${location.origin}/apk</a></p>` })}
+        <div id="pcPanel"></div>${panel({ title: 'Cara update aplikasi PC',
         body: `<ol class="steps"><li>GitHub Actions (repo APRO PC) membuat installer <b>APRO-BC-PC-Setup-x.y.z.exe</b>.</li>
           <li>Unduh installer dari Actions, lalu unggah di sini.</li>
           <li>Aplikasi PC blaster mengunduh update otomatis di latar belakang dan memasangnya saat ditutup / tombol <b>Pasang update</b>.</li>

@@ -123,8 +123,9 @@ main { max-width: 1400px; margin: 0 auto; padding: 22px 22px 40px; }
 .grid-4 > *, .grid-3 > *, .grid-2 > *, .grid-2-1 > * { min-width: 0; }
 /* Aliran dua kolom (masonry): tinggi kolom diseimbangkan otomatis, jarak antar panel seragam. */
 .set-flow { columns: 2; column-gap: 14px; margin-bottom: 16px; }
-.set-flow > .panel { break-inside: avoid; -webkit-column-break-inside: avoid; margin: 0 0 14px; width: 100%; }
-.set-flow > .panel:last-child { margin-bottom: 0; }
+.set-flow > * { break-inside: avoid; -webkit-column-break-inside: avoid; margin: 0 0 14px; width: 100%; }
+.set-flow > *:last-child { margin-bottom: 0; }
+.set-flow > div > .panel { margin-bottom: 0; }
 
 /* ---------- Kartu statistik ---------- */
 .stat { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 16px; min-width: 0; }
