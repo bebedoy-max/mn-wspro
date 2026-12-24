@@ -330,12 +330,43 @@ class WaScreen(private val pkg: String) {
     /** Baris "Nama" di layar Profil (diketuk untuk mengubah nama). */
     fun findNameRow(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         NAME_ROW_IDS.firstNotNullOfOrNull { byId(root, it).firstOrNull { n -> n.isVisibleToUser } }?.let { return it }
-        return findFirst(root) { n ->
+        // 1) Baris berlabel "Nama" / "Edit name" (WhatsApp biasa).
+        findFirst(root) { n ->
             if (n.isEditable || !n.isVisibleToUser) return@findFirst false
             val t = n.text?.toString()?.let(::menuText) ?: ""
             val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
             NAME_WORDS.any { t == it } || EDIT_NAME_WORDS.any { d == it || d.startsWith("$it ") }
+        }?.let { return it }
+        // 2) WhatsApp Business "Edit profile": barisnya hanya menampilkan nama (mis. "Hanif Shop"), tanpa
+        // label "Nama". Ambil baris bisa diklik paling atas yang teksnya mirip nama (bukan judul bagian,
+        // username, nomor, atau jam buka).
+        val dens = android.content.res.Resources.getSystem().displayMetrics.density
+        val minH = (40 * dens).toInt()
+        val maxH = (112 * dens).toInt() // lewati blok foto profil besar di atas (biasanya > 120dp)
+        var best: AccessibilityNodeInfo? = null
+        var bestTop = Int.MAX_VALUE
+        val r = android.graphics.Rect()
+        walk(root) { n ->
+            if (n.isClickable && !n.isEditable && n.isVisibleToUser) {
+                n.getBoundsInScreen(r)
+                if (r.height() in minH..maxH && r.top < bestTop && looksLikeNameRow(n)) { best = n; bestTop = r.top }
+            }
+            true
         }
+        return best
+    }
+
+    /** Baris yang isinya satu teks mirip nama profil (bukan judul bagian, username, nomor, atau "about"). */
+    private fun looksLikeNameRow(row: AccessibilityNodeInfo): Boolean {
+        val texts = ArrayList<String>()
+        findFirst(row) { c -> c.text?.toString()?.takeIf { it.isNotBlank() }?.let { texts.add(it.trim()) }; false }
+        val main = texts.firstOrNull { it.length in 2..26 } ?: return false
+        val low = normText(main)
+        if (low.contains('@') || PHONE_TITLE.matches(main)) return false
+        if (NAME_SKIP_WORDS.any { low == it || low.startsWith("$it ") }) return false
+        // Harus mengandung huruf (nama), bukan sekadar simbol / "open 24 hours".
+        if (main.none { it.isLetter() } || low.contains("open ") || low.contains("buka ")) return false
+        return true
     }
 
     /** Kolom ketik nama (layar / lembar "Nama" setelah baris Nama diketuk). */
@@ -350,7 +381,7 @@ class WaScreen(private val pkg: String) {
             if (n.isEditable || !n.isVisibleToUser) return@findFirst false
             val t = n.text?.toString()?.let(::menuText) ?: ""
             val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
-            SAVE_WORDS.any { t == it || d == it }
+            SAVE_WORDS.any { t == it || d == it } || DONE_WORDS.any { t == it || d == it }
         }
     }
 
@@ -460,7 +491,17 @@ class WaScreen(private val pkg: String) {
         private val PHONE_TITLE = Regex("^\\+?[0-9][0-9 ()\\-\u00A0]{7,22}$")
 
         private val PROFILE_IDS = listOf("profile_info", "profile_info_name")
-        private val NAME_ROW_IDS = listOf("profile_settings_row_name", "profile_name_row", "name_row", "change_name")
+        private val NAME_ROW_IDS = listOf(
+            "profile_settings_row_name", "profile_name_row", "name_row", "change_name",
+            "business_name", "business_name_row", "business_profile_name", "edit_business_name",
+        )
+        // Teks baris yang BUKAN nama (judul bagian / baris lain di layar profil WA Business).
+        private val NAME_SKIP_WORDS = listOf(
+            "business information", "informasi bisnis", "about", "tentang", "status", "phone", "telepon", "nomor telepon",
+            "username", "reserved username", "nama pengguna", "category", "kategori", "address", "alamat", "email",
+            "description", "deskripsi", "business hours", "jam buka", "jam operasional", "other business", "bisnis lain",
+            "settings", "setelan", "pengaturan", "edit profile", "edit profil", "ubah profil",
+        )
         private val SAVE_IDS = listOf("save_button", "save_btn", "ok_btn")
         private val CROP_DONE_IDS = listOf("ok_btn", "done", "crop_done", "done_btn")
         private val NAME_WORDS = listOf(
