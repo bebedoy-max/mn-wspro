@@ -51,7 +51,7 @@ data class Me(
     val rewardOn: String,
     val minWithdraw: Double,
     val maxUnconfirmedStreak: Int,
-    /** Ketik pesan huruf demi huruf (Aman Banget + Tanpa gambar, dipilih worker). */
+    /** Ketik pesan huruf demi huruf (Aman Banget, dipilih worker). */
     val typingEffect: Boolean = false,
     /** "normal" atau "batch" (tab yang dipilih worker). */
     val sendMode: String = "normal",
@@ -66,9 +66,13 @@ data class Me(
     val restSecMax: Int = 180,
     /** Simpan nomor tujuan ke kontak HP sebelum chat dibuka (diizinkan admin + dinyalakan blaster). */
     val saveContact: Boolean = false,
+    /** Nama / foto profil WhatsApp yang dipasang sebelum blast (diatur admin); null = tidak diubah. */
+    val profile: WaProfile? = null,
     val payoutAccount: PayoutAccount?,
     val appRelease: AppRelease?,
 )
+
+data class WaProfile(val name: String, val photoSha: String?, val photoMime: String?, val version: String)
 
 data class AppEvent(val id: String, val title: String, val body: String, val type: String = "", val code: String = "")
 data class EventsResult(val now: String, val events: List<AppEvent>)
@@ -224,6 +228,14 @@ class Api(private val prefs: Prefs) {
             restSecMin = s.optInt("rest_sec_min", 60).coerceAtLeast(10),
             restSecMax = s.optInt("rest_sec_max", 180).coerceAtLeast(s.optInt("rest_sec_min", 60).coerceAtLeast(10)),
             saveContact = s.optBoolean("save_contact", false),
+            profile = s.optJSONObject("profile")?.let { p ->
+                WaProfile(
+                    name = p.optString("name").trim(),
+                    photoSha = p.optString("photo_sha").takeIf { it.matches(Regex("^[0-9a-f]{64}$")) },
+                    photoMime = p.optString("photo_mime").ifBlank { null },
+                    version = p.optString("version"),
+                )
+            },
             payoutAccount = r.optJSONObject("payout_account")?.let(::parseAccount),
             appRelease = r.optJSONObject("app_release")?.let(::parseRelease),
         )

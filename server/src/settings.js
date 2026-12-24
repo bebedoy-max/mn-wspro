@@ -39,6 +39,11 @@ export const DEFAULTS = {
   rest_enabled: true,
   // Simpan nomor tujuan ke kontak HP sebelum chat dibuka (APK HP). Blaster boleh menyalakannya bila diizinkan admin.
   save_contact_enabled: false,
+  // Ganti nama & foto profil WhatsApp blaster otomatis sebelum blast (APK HP 1.15.0+).
+  profile_enabled: false,
+  profile_name: '', // kosong = nama tidak diubah
+  profile_photo_sha: '', // kosong = foto tidak diubah (gambar di tabel app_media)
+  profile_photo_mime: '',
   rest_every_min: 5,
   rest_every_max: 10,
   rest_sec_min: 60,
@@ -146,6 +151,10 @@ export function normalizeSettings(raw) {
     max_unconfirmed_streak: clamp(int(s.max_unconfirmed_streak, DEFAULTS.max_unconfirmed_streak), 1, 100),
     rest_enabled: bool(s.rest_enabled, true),
     save_contact_enabled: bool(s.save_contact_enabled, false),
+    profile_enabled: bool(s.profile_enabled, false),
+    profile_name: text(s.profile_name, 25),
+    profile_photo_sha: /^[0-9a-f]{64}$/.test(String(s.profile_photo_sha ?? '')) ? String(s.profile_photo_sha) : '',
+    profile_photo_mime: ['image/jpeg', 'image/png', 'image/webp'].includes(s.profile_photo_mime) ? s.profile_photo_mime : 'image/jpeg',
     rest_every_min: clamp(int(s.rest_every_min, DEFAULTS.rest_every_min), 1, 500),
     rest_every_max: clamp(int(s.rest_every_max, DEFAULTS.rest_every_max), clamp(int(s.rest_every_min, DEFAULTS.rest_every_min), 1, 500), 500),
     rest_sec_min: clamp(int(s.rest_sec_min, DEFAULTS.rest_sec_min), 10, 3600),
@@ -255,6 +264,11 @@ export function publicSettings(s) {
     max_unconfirmed_streak: s.max_unconfirmed_streak,
     rest_enabled: s.rest_enabled,
     save_contact_enabled: s.save_contact_enabled,
+    // Profil WhatsApp yang dipasang sebelum blast; versi berubah bila nama / foto diganti admin.
+    profile: s.profile_enabled && (s.profile_name || s.profile_photo_sha) ? {
+      name: s.profile_name, photo_sha: s.profile_photo_sha || null, photo_mime: s.profile_photo_sha ? s.profile_photo_mime : null,
+      version: `${s.profile_photo_sha.slice(0, 12)}:${s.profile_name}`,
+    } : null,
     hp_enabled: s.hp_enabled,
     pc_enabled: s.pc_enabled,
     rest_every_min: s.rest_every_min,

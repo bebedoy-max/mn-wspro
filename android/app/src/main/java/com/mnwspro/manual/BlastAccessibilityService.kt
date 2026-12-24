@@ -162,6 +162,7 @@ class BlastAccessibilityService : AccessibilityService() {
         var me: Me? = null
         var tasksSinceRefresh = 0
         var tasksSinceVerify = 0
+        var profileChecked = false
         try {
             // Nomor WhatsApp pengirim harus benar-benar login di aplikasi WhatsApp terpilih.
             val expected = prefs.senderPhone
@@ -203,6 +204,11 @@ class BlastAccessibilityService : AccessibilityService() {
                     }
                     tasksSinceRefresh = 0
                     Updates.maybeNotify(this@BlastAccessibilityService, me?.appRelease)
+                    if (!profileChecked) {
+                        profileChecked = true
+                        me?.profile?.let { applyProfile(it) }
+                        touchedWa = false
+                    }
                 }
                 val settings = me!!
 
@@ -1207,6 +1213,19 @@ class BlastAccessibilityService : AccessibilityService() {
      */
     private suspend fun detectSelf(pkg: String): String? {
         val screen = WaScreen(pkg)
+        return onProfileScreen(pkg, "detect_fail", "Deteksi nomor gagal") { roots ->
+            roots.firstNotNullOfOrNull { screen.findOwnPhone(it) }
+        }
+    }
+
+    /**
+     * Buka WhatsApp › titik tiga › Setelan › Profil, lalu kembalikan hasil [find] begitu ada di layar Profil
+     * (null bila tidak tercapai dalam 2 percobaan; kejadiannya dikirim ke diagnosa [kind]).
+     */
+    private suspend fun <T> onProfileScreen(
+        pkg: String, kind: String, label: String, find: (List<AccessibilityNodeInfo>) -> T?,
+    ): T? {
+        val screen = WaScreen(pkg)
         val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return null
         var step = ""
         // Dua percobaan: bila percobaan pertama tersesat (menu / layar lain), WhatsApp dibuka ulang dari awal.
@@ -1227,7 +1246,7 @@ class BlastAccessibilityService : AccessibilityService() {
                 val now = SystemClock.elapsedRealtime()
                 // Nomor hanya diambil dari layar Profil (daftar chat bisa berisi nomor orang lain).
                 if (profileAt > 0) {
-                    roots.firstNotNullOfOrNull { screen.findOwnPhone(it) }?.let { return it }
+                    find(roots)?.let { return it }
                     if (now - lastTap < 1_500) continue
                     // Masih di layar Setelan (ketukan tidak berpindah layar): ketuk baris profil sekali lagi.
                     val row = if (profileTaps < 2) roots.firstNotNullOfOrNull { screen.findProfileRowById(it) } else null
@@ -1236,7 +1255,7 @@ class BlastAccessibilityService : AccessibilityService() {
                     }
                     // HP layar kecil: baris nomor di bawah foto besar, gulir dulu.
                     if (row == null && scrolls < 3 && roots.any { screen.scrollDown(it) }) { scrolls++; lastTap = now; continue }
-                    if (now - profileAt > 7_000) { step = "profil tanpa nomor"; break }
+                    if (now - profileAt > 7_000) { step = "layar profil tanpa yang dicari"; break }
                     continue
                 }
                 if (now - lastTap < 1_300) continue
@@ -1260,10 +1279,133 @@ class BlastAccessibilityService : AccessibilityService() {
                 }
             }
             if (step.isEmpty()) step = "waktu habis (settings=${settingsAt > 0}, profile=${profileAt > 0})"
-            diag("detect_fail", pkg, note = "Deteksi nomor gagal, percobaan $attempt: $step")
+            diag(kind, pkg, note = "$label, percobaan $attempt: $step")
             step = ""
         }
         return null
+    }
+
+    // ---------------------------------------------------------------- ganti profil WhatsApp (diatur admin)
+
+    /**
+     * Pasang nama / foto profil WhatsApp dari admin sekali per versi (per akun WhatsApp). Gagal tidak
+     * menghentikan blast: dicoba lagi di START berikutnya, maksimal [PROFILE_MAX_TRIES] kali per versi.
+     */
+    private suspend fun applyProfile(p: WaProfile) {
+        val pkg = prefs.waPackage
+        val key = "$pkg:${prefs.senderPhone}"
+        val state = prefs.profileApplied(key)
+        if (state == p.version) return
+        val tries = if (state.startsWith("${p.version}#")) state.substringAfterLast('#').toIntOrNull() ?: 0 else 0
+        if (tries >= PROFILE_MAX_TRIES) return
+        Engine.status("Mengganti profil WhatsApp sesuai ketentuan admin")
+        var ok = true
+        try {
+            if (p.photoSha != null) ok = setProfilePhoto(pkg, p.photoSha, p.photoMime) && ok
+            if (p.name.isNotBlank()) ok = setProfileName(pkg, p.name) && ok
+        } catch (e: ActivityNotFoundException) {
+            ok = false
+        } catch (e: ApiException) {
+            Engine.status("Gagal mengunduh foto profil: ${e.message}")
+            ok = false
+        }
+        if (ok) {
+            prefs.setProfileApplied(key, p.version)
+            Engine.status("Profil WhatsApp sudah diganti")
+            api.diag("profile_ok", "Profil WhatsApp terpasang: ${p.version}")
+        } else {
+            prefs.setProfileApplied(key, "${p.version}#${tries + 1}")
+            Engine.status("Profil WhatsApp belum bisa diganti, blast tetap lanjut")
+        }
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        delay(600)
+    }
+
+    /** Foto profil lewat "Setel sebagai" (ACTION_ATTACH_DATA) WhatsApp, lalu tekan Selesai di layar potong. */
+    private suspend fun setProfilePhoto(pkg: String, sha: String, mime: String?): Boolean {
+        val screen = WaScreen(pkg)
+        val file = api.downloadMedia(sha, mime, File(cacheDir, MEDIA_DIR))
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val type = mime ?: "image/jpeg"
+        val intent = Intent(Intent.ACTION_ATTACH_DATA).apply {
+            setDataAndType(uri, type)
+            putExtra("mimeType", type)
+            setPackage(pkg)
+            clipData = ClipData.newRawUri("", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+        if (packageManager.queryIntentActivities(intent, 0).isEmpty()) {
+            diag("profile_fail", pkg, note = "Foto profil: WhatsApp tidak menyediakan \"Setel sebagai\"")
+            return false
+        }
+        Engine.status("Memasang foto profil WhatsApp")
+        startActivity(intent)
+        var choseTarget = false
+        var doneAt = 0L
+        val deadline = SystemClock.elapsedRealtime() + 25_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            delay(800)
+            if (dismissPopups(pkg, screen)) continue
+            val roots = waRoots(pkg)
+            if (doneAt > 0) {
+                // Layar potong sudah tertutup: foto sedang / sudah diunggah WhatsApp.
+                if (roots.none { screen.findCropDone(it) != null }) { delay(2_500); return true }
+                if (SystemClock.elapsedRealtime() - doneAt < 3_000) continue
+            }
+            val done = roots.firstNotNullOfOrNull { screen.findCropDone(it) }
+            if (done != null) {
+                delay(Random.nextLong(500, 900))
+                if (!screen.click(done)) tapNode(done)
+                doneAt = SystemClock.elapsedRealtime()
+                continue
+            }
+            if (!choseTarget) {
+                roots.firstNotNullOfOrNull { screen.findProfilePhotoTarget(it) }?.let { t ->
+                    if (screen.click(t)) choseTarget = true
+                }
+            }
+        }
+        diag("profile_fail", pkg, note = "Foto profil: layar potong / tombol Selesai tidak ditemukan")
+        return false
+    }
+
+    /** Nama profil: Setelan › Profil › Nama, isi nama baru lalu Simpan. */
+    private suspend fun setProfileName(pkg: String, name: String): Boolean {
+        val screen = WaScreen(pkg)
+        Engine.status("Mengganti nama profil WhatsApp")
+        val row = try {
+            onProfileScreen(pkg, "profile_fail", "Nama profil: layar profil tidak terbuka") { roots ->
+                roots.firstNotNullOfOrNull { screen.findNameRow(it) }
+            }
+        } catch (e: ActivityNotFoundException) { null } ?: return false
+        if (!screen.click(row)) tapNode(row)
+        var saved = 0L
+        val deadline = SystemClock.elapsedRealtime() + 20_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            delay(800)
+            dismissPopups(pkg, screen)
+            val roots = waRoots(pkg)
+            val edit = roots.firstNotNullOfOrNull { screen.findNameEdit(it) }
+            if (saved > 0) {
+                if (edit == null) return true
+                if (SystemClock.elapsedRealtime() - saved < 3_000) continue
+                diag("profile_fail", pkg, note = "Nama profil: tombol Simpan tidak menutup kolom nama")
+                return false
+            }
+            edit ?: continue
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, name) }
+            WaScreen.lastClickAt = SystemClock.elapsedRealtime()
+            edit.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            if (!edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) continue
+            delay(Random.nextLong(500, 900))
+            val save = roots.firstNotNullOfOrNull { screen.findSaveButton(it) }
+            if (save == null) { diag("profile_fail", pkg, note = "Nama profil: tombol Simpan tidak ditemukan"); return false }
+            if (!screen.click(save)) tapNode(save)
+            saved = SystemClock.elapsedRealtime()
+        }
+        diag("profile_fail", pkg, note = "Nama profil: kolom nama tidak muncul")
+        return false
     }
 
     /** Deteksi nomor otomatis dari tombol di aplikasi, lalu verifikasi "(Anda)" untuk nomor itu. */
@@ -1559,6 +1701,7 @@ class BlastAccessibilityService : AccessibilityService() {
         private const val BLOCKED_PREFIX = "BLOCKED:"
         private const val SELF_PREFIX = "SELF:"
         private const val MEDIA_DIR = "media"
+        private const val PROFILE_MAX_TRIES = 3
         private const val CHANNEL = "blast"
         private const val NOTIF_ID = 7
     }

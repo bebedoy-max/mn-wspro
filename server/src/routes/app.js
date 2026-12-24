@@ -131,7 +131,7 @@ appRouter.get('/me', wrap(async (req, res) => {
     user: { ...req.user, ...extra[0] }, ...balance, today, payout_account: payoutAccounts[0] ?? null, payout_accounts: payoutAccounts, max_accounts: MAX_ACCOUNTS,
     settings: {
       ...publicSettings(s), delay_min: sp.min, delay_max: sp.max, speeds: SPEEDS,
-      // Dibaca APK: ketik pesan huruf demi huruf (hanya Aman Banget + Tanpa gambar).
+      // Dibaca APK: ketik pesan huruf demi huruf (hanya Aman Banget).
       typing_effect: extra[0]?.send_mode !== 'batch' && typingAllowed(extra[0]) && extra[0].typing_effect === true,
       // Mode Batch (dibaca APK): N nomor dibuat draft lalu dikirim beruntun.
       send_mode: extra[0]?.send_mode === 'batch' ? 'batch' : 'normal',

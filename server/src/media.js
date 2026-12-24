@@ -28,7 +28,9 @@ export function decodeImage(data, _claimedMime) {
 export const mediaHandler = wrap(async (req, res) => {
   const sha = String(req.params.sha || '');
   if (!/^[0-9a-f]{64}$/.test(sha)) throw new HttpError(404, 'Tidak ditemukan');
-  const { rows } = await pool.query('select mime, data from campaign_images where sha256 = $1 limit 1', [sha]);
+  const { rows } = await pool.query(
+    `select mime, data from campaign_images where sha256 = $1
+     union all select mime, data from app_media where sha256 = $1 limit 1`, [sha]);
   if (!rows[0]) throw new HttpError(404, 'Tidak ditemukan');
   res.set('Cache-Control', 'public, max-age=31536000, immutable').type(rows[0].mime).send(rows[0].data);
 });

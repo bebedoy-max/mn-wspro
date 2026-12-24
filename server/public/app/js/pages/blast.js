@@ -96,6 +96,7 @@ export default async function blast(el) {
           <div class="panel-head"><div><h2>Kirim pesan</h2></div>
             ${me.settings.reward_text_enabled !== false ? `<div class="tabs send-tabs">${[['normal', 'Normal'], ['batch', 'Batch']].map(([k, l]) =>
               `<button type="button" data-mode="${k}" class="${(u.send_mode || 'normal') === k ? 'active' : ''}" ${st.running ? 'disabled' : ''}>${l}</button>`).join('')}</div>` : ''}</div>
+          ${me.settings.profile ? '<p class="hint" style="padding:0 16px;margin:0 0 8px">Saat START, nama & foto profil WhatsApp kamu diganti otomatis sesuai ketentuan admin.</p>' : ''}
           ${(u.send_mode || 'normal') === 'batch' ? `
           <div class="panel-body batch-pick">
             ${me.settings.reward_image_enabled !== false ? `<div class="wa-opt active static"><span class="radio"></span><div><b>Tanpa Gambar</b><span>${rp(me.settings.reward_per_message_text)}/pesan</span></div></div>` : ''}

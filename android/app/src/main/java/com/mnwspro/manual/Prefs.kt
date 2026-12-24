@@ -50,6 +50,10 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_EVENTS, null)
         set(value) = sp.edit().putString(KEY_EVENTS, value).apply()
 
+    /** Versi profil WhatsApp (nama / foto dari admin) yang sudah terpasang, per akun WhatsApp. */
+    fun profileApplied(key: String): String = sp.getString("wa_profile_$key", "") ?: ""
+    fun setProfileApplied(key: String, value: String) = sp.edit().putString("wa_profile_$key", value).apply()
+
     fun clearSession() {
         sp.edit().remove(KEY_TOKEN).remove(KEY_USER).apply()
     }

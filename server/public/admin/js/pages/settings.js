@@ -62,7 +62,37 @@ export default async function settings(el) {
         ${panel({ title: 'Simpan kontak sebelum kirim', desc: 'Aplikasi HP menyimpan nomor tujuan ke kontak HP blaster sebelum chat dibuka, agar pesan pertama tidak dianggap nomor asing. Kontak buatan APRO dihapus otomatis setelah 24 jam; kontak pribadi blaster tidak disentuh. Berlaku APK 1.11.0+.',
           body: `<label class="check"><input name="save_contact_enabled" type="checkbox"> Izinkan blaster memakai Simpan Kontak</label>
             <p class="hint">Bila diizinkan, blaster menyalakan/mematikan sendiri lewat toggle Simpan Kontak di menu WhatsApp aplikasi. Dampaknya bisa dilihat di Laporan → Analisa Rate C2 → Simpan kontak.</p>` })}
+        ${panel({ title: 'Ganti profil WhatsApp sebelum blast', desc: 'Saat blaster menekan START, aplikasi HP mengganti nama dan/atau foto profil WhatsApp blaster sesuai pengaturan ini (sekali saja; diulang bila admin menggantinya). Berlaku APK 1.15.0+.',
+          body: `<label class="check"><input name="profile_enabled" type="checkbox"> Aktifkan ganti profil WhatsApp</label>
+            ${field('profile_name', 'Nama profil', 'maxlength="25" autocomplete="off" placeholder="mis. Toko Sinar Jaya"', 'Maks 25 karakter. Kosongkan bila nama tidak perlu diubah.')}
+            <div class="opt-field"><span>Foto profil</span><div id="pfBox"></div>
+              <div class="row-btns"><button type="button" class="ghost sm" id="pfPick">${icon('image')} Pilih foto</button><input type="file" id="pfFile" accept="image/jpeg,image/png,image/webp" hidden>
+              <button type="button" class="ghost sm" id="pfDel">${icon('x')} Hapus foto</button></div>
+              <span class="hint">JPG/PNG/WebP, maks 5 MB, sebaiknya persegi. Tanpa foto = foto tidak diubah.</span></div>
+            <p class="hint">Blaster diberi tahu di aplikasi bahwa profil WhatsApp-nya akan diganti. Bila gagal (mis. versi WhatsApp berbeda), blast tetap berjalan dan kejadiannya tercatat di diagnosa.</p>` })}
       </div>${save}</form>`;
+      const pfShow = () => {
+        const sha = state.settings.profile_photo_sha;
+        $('#pfBox').innerHTML = sha ? `<img class="thumb" src="/api/media/${esc(sha)}" alt="Foto profil">` : '<span class="hint">Belum ada foto.</span>';
+        $('#pfDel').hidden = !sha;
+      };
+      setTimeout(() => {
+        pfShow();
+        $('#pfPick').addEventListener('click', () => $('#pfFile').click());
+        $('#pfFile').addEventListener('change', async (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          try {
+            const data = await new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(file); });
+            state.settings = (await api('PUT', '/admin/settings/profile-photo', { data, mime: file.type })).settings;
+            pfShow(); toast('Foto profil tersimpan');
+          } catch (ex) { toast(ex.message, 'bad'); }
+          e.target.value = '';
+        });
+        $('#pfDel').addEventListener('click', async () => {
+          try { state.settings = (await api('DELETE', '/admin/settings/profile-photo')).settings; pfShow(); toast('Foto profil dihapus'); } catch (ex) { toast(ex.message, 'bad'); }
+        });
+      });
     } else if (state.tab === 'money') {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
         ${panel({ title: 'Reward', desc: 'Berlaku untuk semua kampanye; tidak perlu diisi lagi saat membuat kampanye.',

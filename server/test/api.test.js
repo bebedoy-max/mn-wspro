@@ -2546,3 +2546,40 @@ test('pilihan Pakai gambar / Tanpa gambar bisa dimatikan admin: dipaksa di /me &
   assert.equal(r.body.settings?.reward_image_enabled ?? (await call('GET', '/api/me', null, u.token)).body.settings.reward_image_enabled, true);
   await call('PUT', '/api/admin/settings', { reward_image_enabled: true, reward_text_enabled: true }, T);
 });
+
+test('ganti profil WhatsApp: admin unggah foto & nama, dikirim ke APK lewat /me', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const u = (await call('POST', '/api/auth/register', { username: 'profilwa', password: 'rahasia1' })).body;
+  let me = (await call('GET', '/api/me', null, u.token)).body;
+  assert.equal(me.settings.profile, null);
+  // PNG 1x1
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  let r = await call('PUT', '/api/admin/settings/profile-photo', { data: `data:image/png;base64,${png}` }, T);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const sha = r.body.settings.profile_photo_sha;
+  assert.match(sha, /^[0-9a-f]{64}$/);
+  // Belum diaktifkan: belum dikirim ke APK.
+  me = (await call('GET', '/api/me', null, u.token)).body;
+  assert.equal(me.settings.profile, null);
+  r = await call('PUT', '/api/admin/settings', { profile_enabled: true, profile_name: '  Toko   Sinar Jaya Abadi Makmur Sentosa ' }, T);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.settings.profile_name, 'Toko Sinar Jaya Abadi Mak');
+  me = (await call('GET', '/api/me', null, u.token)).body;
+  assert.equal(me.settings.profile.name, 'Toko Sinar Jaya Abadi Mak');
+  assert.equal(me.settings.profile.photo_sha, sha);
+  assert.equal(me.settings.profile.photo_mime, 'image/png');
+  const v1 = me.settings.profile.version;
+  const img = await fetch(`${base}/api/media/${sha}`);
+  assert.equal(img.status, 200);
+  assert.equal(img.headers.get('content-type'), 'image/png');
+  // Foto dihapus: versi berubah agar APK memasang ulang (nama saja).
+  r = await call('DELETE', '/api/admin/settings/profile-photo', null, T);
+  assert.equal(r.body.settings.profile_photo_sha, '');
+  me = (await call('GET', '/api/me', null, u.token)).body;
+  assert.equal(me.settings.profile.photo_sha, null);
+  assert.notEqual(me.settings.profile.version, v1);
+  // Bukan super admin / blaster tidak boleh mengunggah.
+  r = await call('PUT', '/api/admin/settings/profile-photo', { data: png }, u.token);
+  assert.ok(r.status === 401 || r.status === 403);
+  await call('PUT', '/api/admin/settings', { profile_enabled: false, profile_name: '' }, T);
+});

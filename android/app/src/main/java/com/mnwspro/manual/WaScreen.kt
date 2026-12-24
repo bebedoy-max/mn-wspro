@@ -325,6 +325,52 @@ class WaScreen(private val pkg: String) {
         return best
     }
 
+    // ---------------------------------------------------------------- ganti profil (nama & foto)
+
+    /** Baris "Nama" di layar Profil (diketuk untuk mengubah nama). */
+    fun findNameRow(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        NAME_ROW_IDS.firstNotNullOfOrNull { byId(root, it).firstOrNull { n -> n.isVisibleToUser } }?.let { return it }
+        return findFirst(root) { n ->
+            if (n.isEditable || !n.isVisibleToUser) return@findFirst false
+            val t = n.text?.toString()?.let(::menuText) ?: ""
+            val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
+            NAME_WORDS.any { t == it } || EDIT_NAME_WORDS.any { d == it || d.startsWith("$it ") }
+        }
+    }
+
+    /** Kolom ketik nama (layar / lembar "Nama" setelah baris Nama diketuk). */
+    fun findNameEdit(root: AccessibilityNodeInfo): AccessibilityNodeInfo? = findFirst(root) { n ->
+        n.isEditable && n.isVisibleToUser && !isSearchField(n)
+    }
+
+    /** Tombol Simpan pada layar / lembar ubah nama. */
+    fun findSaveButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        SAVE_IDS.firstNotNullOfOrNull { byId(root, it).firstOrNull { n -> n.isVisibleToUser && n.isEnabled } }?.let { return it }
+        return findFirst(root) { n ->
+            if (n.isEditable || !n.isVisibleToUser) return@findFirst false
+            val t = n.text?.toString()?.let(::menuText) ?: ""
+            val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
+            SAVE_WORDS.any { t == it || d == it }
+        }
+    }
+
+    /** Tombol Selesai di layar potong foto profil. */
+    fun findCropDone(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        CROP_DONE_IDS.firstNotNullOfOrNull { byId(root, it).firstOrNull { n -> n.isVisibleToUser } }?.let { return it }
+        return findFirst(root) { n ->
+            if (n.isEditable || !n.isVisibleToUser) return@findFirst false
+            val t = n.text?.toString()?.let(::menuText) ?: ""
+            val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
+            DONE_WORDS.any { t == it || d == it }
+        }
+    }
+
+    /** Pilihan "Foto profil" bila WhatsApp menanyakan gambar dipasang sebagai apa. */
+    fun findProfilePhotoTarget(root: AccessibilityNodeInfo): AccessibilityNodeInfo? = findFirst(root) { n ->
+        val t = n.text?.toString()?.let(::menuText) ?: ""
+        n.isVisibleToUser && PROFILE_PHOTO_WORDS.any { t == it }
+    }
+
     /** Gulir layar ke bawah sekali (mis. layar Profil di HP kecil, baris nomor di bawah). */
     fun scrollDown(root: AccessibilityNodeInfo): Boolean {
         val n = findFirst(root) { it.isScrollable } ?: return false
@@ -414,6 +460,25 @@ class WaScreen(private val pkg: String) {
         private val PHONE_TITLE = Regex("^\\+?[0-9][0-9 ()\\-\u00A0]{7,22}$")
 
         private val PROFILE_IDS = listOf("profile_info", "profile_info_name")
+        private val NAME_ROW_IDS = listOf("profile_settings_row_name", "profile_name_row", "name_row", "change_name")
+        private val SAVE_IDS = listOf("save_button", "save_btn", "ok_btn")
+        private val CROP_DONE_IDS = listOf("ok_btn", "done", "crop_done", "done_btn")
+        private val NAME_WORDS = listOf(
+            "name", "nama", "名字", "姓名", "名稱", "नाम", "نام", "nombre", "nome", "nom", "имя", "ad", "tên", "ชื่อ", "নাম", "الاسم",
+        )
+        private val EDIT_NAME_WORDS = listOf("edit name", "ubah nama", "edit nama", "编辑名字", "नाम बदलें", "نام میں ترمیم کریں")
+        private val SAVE_WORDS = listOf(
+            "save", "simpan", "保存", "儲存", "सेव करें", "सहेजें", "محفوظ کریں", "guardar", "salvar", "enregistrer",
+            "speichern", "salva", "сохранить", "kaydet", "lưu", "บันทึก", "সেভ করুন", "حفظ",
+        )
+        private val DONE_WORDS = listOf(
+            "done", "selesai", "完成", "हो गया", "ہو گیا", "listo", "concluído", "ok", "oke", "terminé", "fertig", "fatto",
+            "готово", "bitti", "xong", "เสร็จ", "সম্পন্ন", "تم",
+        )
+        private val PROFILE_PHOTO_WORDS = listOf(
+            "profile photo", "profile picture", "foto profil", "头像", "个人头像", "大頭貼照", "प्रोफ़ाइल फ़ोटो", "پروفائل تصویر",
+            "foto del perfil", "foto do perfil", "photo de profil", "profilbild",
+        )
         private val FORMAT_CHARS = Regex("\\p{Cf}")
         private val SPACE_CHARS = Regex("[\\p{Zs}\\u00A0\\u202F]")
         private val DASH_CHARS = Regex("\\p{Pd}")

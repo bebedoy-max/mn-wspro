@@ -811,6 +811,20 @@ adminRouter.get('/settings', requireSuperAdmin, wrap(async (_req, res) => {
   res.json({ settings: await getSettings() });
 }));
 
+// Foto profil WhatsApp blaster (dipasang aplikasi sebelum blast bila "Ganti profil" aktif).
+adminRouter.put('/settings/profile-photo', requireSuperAdmin, wrap(async (req, res) => {
+  const img = decodeImage(req.body?.data, req.body?.mime);
+  await pool.query(
+    `insert into app_media (sha256, mime, data, size) values ($1, $2, $3, $4) on conflict (sha256) do nothing`,
+    [img.sha256, img.mime, img.buffer, img.buffer.length],
+  );
+  res.json({ settings: await saveSettings({ profile_photo_sha: img.sha256, profile_photo_mime: img.mime }) });
+}));
+
+adminRouter.delete('/settings/profile-photo', requireSuperAdmin, wrap(async (_req, res) => {
+  res.json({ settings: await saveSettings({ profile_photo_sha: '', profile_photo_mime: '' }) });
+}));
+
 adminRouter.put('/settings', requireSuperAdmin, wrap(async (req, res) => {
   const b = req.body ?? {};
   const merged = { ...(await getSettings()), ...b };
