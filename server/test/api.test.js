@@ -812,6 +812,21 @@ test('mode Batch: ambil N nomor sekaligus (teks), tugas terbuka tidak dikirim ul
   assert.ok(b2.every((t) => !b1.tasks.some((x) => x.id === t.id)));
 });
 
+test('stok publik: hanya ya/tidak, mengikuti nomor pending di kampanye berjalan', { skip }, async () => {
+  const { resetStockCache } = await import('../src/stock.js');
+  const { pool } = await import('../src/db.js');
+  const stock = async () => { resetStockCache(); return (await call('GET', '/api/public/stock')).body; };
+  const { rows } = await pool.query(`update campaigns set status = 'paused' where status = 'running' returning id`);
+  const ids = rows.map((r) => r.id);
+  assert.deepEqual(await stock(), { available: false });
+  const { rows: c } = await pool.query(`insert into campaigns (name, message, status) values ('Uji stok', 'Halo', 'running') returning id`);
+  assert.deepEqual(await stock(), { available: false });
+  await pool.query(`insert into targets (campaign_id, phone) values ($1, '6281200009999')`, [c[0].id]);
+  assert.deepEqual(await stock(), { available: true });
+  await pool.query('delete from campaigns where id = $1', [c[0].id]);
+  await pool.query(`update campaigns set status = 'running' where id = any($1)`, [ids]);
+});
+
 test('landing page di halaman utama, variasi dipilih admin', { skip }, async () => {
   const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
   const home = await fetch(`${base}/`, { redirect: 'manual' });

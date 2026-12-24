@@ -11,6 +11,7 @@ import { pickLang } from './lang.js';
 import { downloadHandler, latestRelease, versionHandler } from './releases.js';
 import { latestPcRelease, pcDownloadHandler, pcUpdateFeedHandler, pcUpdateFileHandler, publicPcRelease } from './pcreleases.js';
 import { getSettings } from './settings.js';
+import { stockAvailable } from './stock.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -64,6 +65,10 @@ export function createApp() {
         hp_enabled: s.hp_enabled, pc_enabled: s.pc_enabled,
       });
     } catch (e) { next(e); }
+  });
+  // Dibaca server WS Pro: ajakan pindah ke APRO BC hanya tampil bila di sini masih ada nomor. Hanya ya/tidak, tanpa jumlah.
+  app.get('/api/public/stock', async (_req, res, next) => {
+    try { res.set('Cache-Control', 'no-store').json({ available: await stockAvailable() }); } catch (e) { next(e); }
   });
   app.use('/api/admin', adminRouter);
   // Bahasa bawaan aplikasi worker (pilihan di landing page / negara IP).
