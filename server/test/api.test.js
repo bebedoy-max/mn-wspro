@@ -1670,7 +1670,7 @@ test('nomor pantau: pasti muncul tiap N tugas (juga mode batch); selalu dilepas 
   await call('PUT', '/api/admin/settings', { seed_rate: 0, seed_trust_after: 2 }, T);
 });
 
-test('nomor WA unik per akun; data lama dengan nomor WA sama: akun baru diblokir dan ikut tertangkap', { skip }, async () => {
+test('nomor WA unik per akun; data lama dengan nomor WA sama: verifikasi memindah nomor; berbagi nomor ikut tertangkap', { skip }, async () => {
   const { checkSeeds } = await import('../src/seeds.js');
   const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
   await pool.query(`update campaigns set status = 'paused' where status = 'running'`);
@@ -1682,12 +1682,13 @@ test('nomor WA unik per akun; data lama dengan nomor WA sama: akun baru diblokir
   const a = (await call('POST', '/api/auth/register', { username: 'kembar_a', password: 'rahasia1' })).body;
   const b = (await call('POST', '/api/auth/register', { username: 'kembar_b', password: 'rahasia1' })).body;
   await call('PUT', '/api/me/wa', { wa_phone: '081277700044', verified: true }, a.token);
-  // 1 nomor WA = 1 akun: akun lain tidak bisa mendaftarkan nomor yang sama.
+  // 1 nomor = 1 akun, tapi boleh pindah perangkat/akun: verifikasi di akun B memindahkan nomor dari A ke B.
   const dup = await call('PUT', '/api/me/wa', { wa_phone: '081277700044', verified: true }, b.token);
-  assert.equal(dup.status, 409);
-  assert.match(dup.body.error, /sudah dipakai akun APRO BC lain/);
-  // Data lama (sebelum aturan ini): akun kedua memakai nomor yang sama.
-  await pool.query(`update users set wa_phone = '6281277700044', wa_phone_verified_at = now() where id = $1`, [b.user.id]);
+  assert.equal(dup.status, 200);
+  assert.ok(dup.body.wa_phone_verified_at);
+  assert.equal((await call('GET', '/api/me', null, a.token)).body.user.wa_phone, null);
+  // Data lama / berbagi nomor (dua akun punya nomor sama terverifikasi sekaligus): dipakai untuk uji deteksi curang.
+  await pool.query(`update users set wa_phone = '6281277700044', wa_phone_verified_at = now() where id = any($1)`, [[a.user.id, b.user.id]]);
   const meB = (await call('GET', '/api/me', null, b.token)).body.user;
   assert.equal(meB.wa_phone_taken, true);
   assert.equal((await call('GET', '/api/me', null, a.token)).body.user.wa_phone_taken, false);
@@ -2582,4 +2583,27 @@ test('ganti profil WhatsApp: admin unggah foto & nama, dikirim ke APK lewat /me'
   r = await call('PUT', '/api/admin/settings/profile-photo', { data: png }, u.token);
   assert.ok(r.status === 401 || r.status === 403);
   await call('PUT', '/api/admin/settings', { profile_enabled: false, profile_name: '' }, T);
+});
+
+test('nomor WA bisa pindah akun saat verifikasi (1 nomor = 1 akun, tapi boleh pindah perangkat)', { skip }, async () => {
+  const A = (await call('POST', '/api/auth/register', { username: 'wapindaha', password: 'rahasia1' })).body;
+  const B = (await call('POST', '/api/auth/register', { username: 'wapindahb', password: 'rahasia1' })).body;
+  const num = '081299990001';
+  // A memverifikasi nomor -> A pemilik sah.
+  const a = (await call('PUT', '/api/me/wa', { wa_phone: num, verified: true }, A.token)).body;
+  assert.equal(a.wa_phone, '6281299990001');
+  assert.ok(a.wa_phone_verified_at);
+  // B menyimpan nomor tanpa verifikasi: tidak diblokir, tapi ditandai "terpakai akun lain".
+  const bSave = await call('PUT', '/api/me/wa', { wa_phone: num }, B.token);
+  assert.equal(bSave.status, 200, JSON.stringify(bSave.body));
+  let meB = (await call('GET', '/api/me', null, B.token)).body;
+  assert.equal(meB.user.wa_phone_taken, true);
+  // B memverifikasi (terbukti login di HP B): nomor pindah ke B, dilepas dari A.
+  const b = (await call('PUT', '/api/me/wa', { wa_phone: num, verified: true }, B.token)).body;
+  assert.ok(b.wa_phone_verified_at);
+  meB = (await call('GET', '/api/me', null, B.token)).body;
+  assert.equal(meB.user.wa_phone_taken, false);
+  const meA = (await call('GET', '/api/me', null, A.token)).body;
+  assert.equal(meA.user.wa_phone, null);
+  assert.equal(meA.user.wa_phone_verified_at, null);
 });

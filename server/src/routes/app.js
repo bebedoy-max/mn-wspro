@@ -75,8 +75,12 @@ const tgPending = async (userId) => {
   )).rowCount > 0;
 };
 /** Nomor WA sudah lebih dulu dipakai akun lain (1 nomor WA = 1 akun APRO; akun yang lebih dulu memakainya yang berhak). */
+// "Terpakai" hanya bila akun lain yang lebih dulu sudah MEMVERIFIKASI nomor ini (bukan sekadar mengetik).
+// Nomor bisa pindah akun/perangkat: verifikasi di akun baru melepasnya dari akun lama (lihat PUT /me/wa).
 const WA_TAKEN_SQL = (col) => `nullif(u.${col}, '') is not null and exists (select 1 from users o where o.id <> u.id
-  and u.${col} in (o.wa_phone, o.wa_business_phone) and (o.created_at, o.id) < (u.created_at, u.id))`;
+  and ((u.${col} = o.wa_phone and o.wa_phone_verified_at is not null)
+    or (u.${col} = o.wa_business_phone and o.wa_business_phone_verified_at is not null))
+  and (o.created_at, o.id) < (u.created_at, u.id))`;
 export const WA_TAKEN_MSG = 'Nomor WA ini sudah dipakai akun APRO BC lain. Satu nomor WA hanya untuk satu akun. Silakan gunakan nomor WA yang lain.';
 const assertWaFree = async (userId) => {
   const { rows } = await pool.query(
@@ -158,6 +162,8 @@ const typingAllowed = (u) => !!u && u.send_speed === 'aman_banget';
 appRouter.put('/me/wa', wrap(async (req, res) => {
   const b = req.body || {};
   const s = await getSettings();
+  // Terbukti login di HP ini: aplikasi berhasil membuka chat "(Anda)" / chat tanpa tombol panggilan untuk nomor itu.
+  const verified = b.verified === true || b.verified === 'true';
   const sets = [];
   const vals = [req.user.id];
   for (const key of ['wa_phone', 'wa_business_phone']) {
@@ -167,15 +173,24 @@ appRouter.put('/me/wa', wrap(async (req, res) => {
       // Dengan kode negara dari pemilih negara (aplikasi baru) memakai aturan nomor target; tanpa itu tebakan lama.
       v = b.country ? normalizePhone(b[key], String(b.country).replace(/\D/g, '').slice(0, 4) || '62') : normalizeOwnPhone(b[key]);
       if (!v) throw new HttpError(400, 'Nomor WhatsApp tidak valid');
-      const { rowCount } = await pool.query(
-        'select 1 from users where id <> $1 and $2 in (wa_phone, wa_business_phone)', [req.user.id, v],
-      );
-      if (rowCount) throw new HttpError(409, WA_TAKEN_MSG);
+      // 1 nomor = 1 akun, tapi boleh pindah perangkat/akun. Begitu TERBUKTI login di HP ini (verified),
+      // nomor dilepas dari akun lain (termasuk salinan yang belum terverifikasi) dan jadi milik akun ini.
+      // Menyimpan nomor tanpa verifikasi tidak memblokir — nomor baru "terpakai" setelah ada akun yang memverifikasinya.
+      if (verified) {
+        await pool.query(
+          `update users set
+             wa_phone = case when wa_phone = $2 then null else wa_phone end,
+             wa_phone_verified_at = case when wa_phone = $2 then null else wa_phone_verified_at end,
+             wa_business_phone = case when wa_business_phone = $2 then null else wa_business_phone end,
+             wa_business_phone_verified_at = case when wa_business_phone = $2 then null else wa_business_phone_verified_at end
+           where id <> $1 and $2 in (wa_phone, wa_business_phone)`, [req.user.id, v],
+        );
+      }
     }
     vals.push(v);
     sets.push(`${key} = $${vals.length}`);
     // Nomor hanya bertanda terverifikasi bila aplikasi berhasil membuka chat "(Anda)" untuk nomor itu.
-    sets.push(`${key}_verified_at = ${b.verified === true && v ? 'now()' : 'null'}`);
+    sets.push(`${key}_verified_at = ${verified && v ? 'now()' : 'null'}`);
   }
   if (b.active !== undefined) {
     if (!['normal', 'business'].includes(b.active)) throw new HttpError(400, 'Aplikasi WhatsApp tidak dikenal');
