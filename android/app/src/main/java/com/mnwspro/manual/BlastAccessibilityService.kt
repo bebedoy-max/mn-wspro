@@ -1156,8 +1156,9 @@ class BlastAccessibilityService : AccessibilityService() {
         val err: String? = try {
             openChatTo(pkg, phone, null)
             var entrySince = 0L
+            var noCallSince = 0L
             var result: String? = "WhatsApp tidak terbuka. Pastikan WhatsApp sudah login di HP ini."
-            val deadline = SystemClock.elapsedRealtime() + 20_000
+            val deadline = SystemClock.elapsedRealtime() + 24_000
             while (SystemClock.elapsedRealtime() < deadline) {
                 delay(600)
                 val root = waRoot(pkg) ?: continue
@@ -1186,12 +1187,27 @@ class BlastAccessibilityService : AccessibilityService() {
                     continue
                 }
                 if (entrySince == 0L) entrySince = SystemClock.elapsedRealtime()
-                // Tunggu bilah atas selesai digambar (tombol panggilan muncul belakangan), lalu pastikan dua kali.
-                if (SystemClock.elapsedRealtime() - entrySince >= 1_200 && screen.isSelfChat(root)) {
+                val shown = SystemClock.elapsedRealtime() - entrySince
+                // 1) Sinyal kuat: label "(Anda)"/"(You)" dan tanpa tombol panggilan. Tunggu bilah atas
+                //    selesai digambar (tombol panggilan muncul belakangan), lalu pastikan dua kali.
+                if (shown >= 1_200 && screen.isSelfChat(root)) {
                     delay(700)
                     if (waRoot(pkg)?.let { screen.isSelfChat(it) } == true) { result = null; break }
                 }
-                if (SystemClock.elapsedRealtime() - entrySince > 4_000) {
+                // 2) Cadangan: chat 1:1 ke nomor ini sama sekali tanpa tombol telepon/video = nomor sendiri
+                //    (chat ke kontak lain selalu punya tombol panggilan). Label "(Anda)" kadang tidak tampil
+                //    bila nomor sendiri belum tersimpan sebagai kontak, atau beda bahasa/versi WhatsApp.
+                //    Dipastikan setelah bilah atas benar-benar tergambar, stabil, lalu dicek ulang.
+                if (shown >= 3_000 && !screen.hasCallButton(root)) {
+                    if (noCallSince == 0L) noCallSince = SystemClock.elapsedRealtime()
+                    else if (SystemClock.elapsedRealtime() - noCallSince >= 1_500) {
+                        delay(600)
+                        if (waRoot(pkg)?.let { screen.findEntry(it) != null && !screen.hasCallButton(it) } == true) { result = null; break }
+                    }
+                } else {
+                    noCallSince = 0L
+                }
+                if (shown > 9_000) {
                     result = "Nomor $phone bukan akun WhatsApp yang login di HP ini. Isi nomor WhatsApp kamu sendiri."
                     break
                 }
