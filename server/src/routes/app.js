@@ -148,8 +148,9 @@ appRouter.get('/me', wrap(async (req, res) => {
       // Tahap 2 penyesuaian otomatis menyalakan istirahat acak walau dimatikan.
       rest_enabled: (s.rest_enabled && extra[0]?.rest_enabled !== false) || (Number(extra[0]?.auto_level) >= 2 && extra[0]?.send_mode !== 'batch'),
       // Simpan kontak sebelum kirim: diizinkan admin (save_contact_available) dan dinyalakan blaster (dibaca APK).
-      save_contact_available: s.save_contact_enabled,
-      save_contact: s.save_contact_enabled && extra[0]?.save_contact === true,
+      // "Paksa" (save_contact_force): selalu aktif untuk semua blaster, tanpa perlu blaster menyalakannya.
+      save_contact_available: s.save_contact_enabled || s.save_contact_force,
+      save_contact: s.save_contact_force || (s.save_contact_enabled && extra[0]?.save_contact === true),
     },
     app_release: pc ? publicPcRelease(release) : publicRelease(release),
   });

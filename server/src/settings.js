@@ -39,6 +39,9 @@ export const DEFAULTS = {
   rest_enabled: true,
   // Simpan nomor tujuan ke kontak HP sebelum chat dibuka (APK HP). Blaster boleh menyalakannya bila diizinkan admin.
   save_contact_enabled: false,
+  // Paksa semua blaster memakai Simpan Kontak (otomatis, walau blaster belum menyalakannya). Berguna untuk
+  // kampanye bergambar: nomor jadi kontak dulu agar bisa ditemukan di layar "Kirim ke..." WhatsApp UI baru.
+  save_contact_force: false,
   // Tiap kiriman gambar dibuat sedikit unik (ubah piksel kecil, tak terlihat mata) agar WhatsApp tidak
   // mendeteksinya sebagai media identik yang disebar massal — mengurangi batasan. APK HP 1.15.4+.
   unique_image: false,
@@ -154,6 +157,7 @@ export function normalizeSettings(raw) {
     max_unconfirmed_streak: clamp(int(s.max_unconfirmed_streak, DEFAULTS.max_unconfirmed_streak), 1, 100),
     rest_enabled: bool(s.rest_enabled, true),
     save_contact_enabled: bool(s.save_contact_enabled, false),
+    save_contact_force: bool(s.save_contact_force, false),
     unique_image: bool(s.unique_image, false),
     profile_enabled: bool(s.profile_enabled, false),
     profile_name: text(s.profile_name, 25),
@@ -268,6 +272,7 @@ export function publicSettings(s) {
     max_unconfirmed_streak: s.max_unconfirmed_streak,
     rest_enabled: s.rest_enabled,
     save_contact_enabled: s.save_contact_enabled,
+    save_contact_force: s.save_contact_force,
     unique_image: s.unique_image,
     // Profil WhatsApp yang dipasang sebelum blast; versi berubah bila nama / foto diganti admin.
     profile: s.profile_enabled && (s.profile_name || s.profile_photo_sha) ? {

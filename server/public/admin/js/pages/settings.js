@@ -61,7 +61,9 @@ export default async function settings(el) {
             <p class="hint">Contoh: 5–10 pesan &amp; 60–180 detik = setelah 5 sampai 10 pesan (acak), istirahat 1 sampai 3 menit (acak).</p>` })}
         ${panel({ title: 'Simpan kontak sebelum kirim', desc: 'Aplikasi HP menyimpan nomor tujuan ke kontak HP blaster sebelum chat dibuka, agar pesan pertama tidak dianggap nomor asing. Kontak buatan APRO dihapus otomatis setelah 24 jam; kontak pribadi blaster tidak disentuh. Berlaku APK 1.11.0+.',
           body: `<label class="check"><input name="save_contact_enabled" type="checkbox"> Izinkan blaster memakai Simpan Kontak</label>
-            <p class="hint">Bila diizinkan, blaster menyalakan/mematikan sendiri lewat toggle Simpan Kontak di menu WhatsApp aplikasi. Dampaknya bisa dilihat di Laporan → Analisa Rate C2 → Simpan kontak.</p>` })}
+            <p class="hint">Bila diizinkan, blaster menyalakan/mematikan sendiri lewat toggle Simpan Kontak di menu WhatsApp aplikasi. Dampaknya bisa dilihat di Laporan → Analisa Rate C2 → Simpan kontak.</p>
+            <label class="check"><input name="save_contact_force" type="checkbox"> Paksa semua blaster memakai Simpan Kontak</label>
+            <p class="hint"><b>Untuk kampanye bergambar.</b> Nomor disimpan jadi kontak dulu sebelum kirim, otomatis untuk semua blaster (tanpa perlu blaster menyalakannya), agar bisa ditemukan di layar "Kirim ke..." WhatsApp versi baru. Aplikasi akan meminta izin kontak ke blaster bila belum. Matikan lagi bila kampanye tanpa gambar.</p>` })}
         ${panel({ title: 'Anti-deteksi gambar', desc: 'Khusus kampanye bergambar. WhatsApp lebih cepat membatasi bila gambar yang sama persis dikirim ke banyak nomor (terdeteksi sebagai media identik massal).',
           body: `<label class="check"><input name="unique_image" type="checkbox"> Buat tiap kiriman gambar sedikit unik</label>
             <p class="hint">Aplikasi HP mengubah gambar sangat sedikit (tak terlihat mata) sebelum tiap pengiriman, sehingga tiap gambar terlihat berbeda bagi WhatsApp. Mengurangi risiko pembatasan saat blast bergambar. Berlaku APK 1.15.4+. Tidak berpengaruh pada kampanye tanpa gambar.</p>` })}

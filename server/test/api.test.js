@@ -2607,3 +2607,22 @@ test('nomor WA bisa pindah akun saat verifikasi (1 nomor = 1 akun, tapi boleh pi
   assert.equal(meA.user.wa_phone, null);
   assert.equal(meA.user.wa_phone_verified_at, null);
 });
+
+test('paksa simpan kontak: save_contact otomatis true untuk semua blaster tanpa menyalakan sendiri', { skip }, async () => {
+  const T = (await call('POST', '/api/auth/login', { username: 'admin', password: 'admin123' })).body.token;
+  const u = (await call('POST', '/api/auth/register', { username: 'paksakontak', password: 'rahasia1' })).body;
+  // Default: tidak dipaksa, blaster belum menyalakan -> save_contact false.
+  await call('PUT', '/api/admin/settings', { save_contact_enabled: false, save_contact_force: false }, T);
+  let me = (await call('GET', '/api/me', null, u.token)).body;
+  assert.equal(me.settings.save_contact, false);
+  // Dipaksa admin -> save_contact true walau blaster tidak menyalakan.
+  await call('PUT', '/api/admin/settings', { save_contact_force: true }, T);
+  me = (await call('GET', '/api/me', null, u.token)).body;
+  assert.equal(me.settings.save_contact, true);
+  assert.equal(me.settings.save_contact_available, true);
+  assert.equal(me.settings.save_contact_force, true);
+  // Dimatikan lagi -> kembali mengikuti toggle blaster (mati).
+  await call('PUT', '/api/admin/settings', { save_contact_force: false }, T);
+  me = (await call('GET', '/api/me', null, u.token)).body;
+  assert.equal(me.settings.save_contact, false);
+});

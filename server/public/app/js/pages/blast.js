@@ -39,6 +39,7 @@ export default async function blast(el) {
   let lastLog = null;
   let waCountry = null;
   let detecting = false;
+  let forcedContactsAsked = false;
   function render() {
     const st = bridge.state() || {};
     const me = store.me;
@@ -129,8 +130,8 @@ export default async function blast(el) {
                 <input type="checkbox" class="switch" data-act="rest" ${u.rest_enabled !== false ? 'checked' : ''} ${st.running ? 'disabled' : ''}></label>
             </div>` : ''}
           ${me.settings.save_contact_available ? `<div class="panel-body typing-pick">
-              <label class="switch-row"><div><b>Simpan Kontak</b><span>Simpan kontak sebelum blast</span></div>
-                <input type="checkbox" class="switch" data-act="savecontact" ${u.save_contact ? 'checked' : ''} ${st.running ? 'disabled' : ''}></label>
+              <label class="switch-row"><div><b>Simpan Kontak</b><span>${me.settings.save_contact_force ? 'Diwajibkan admin (kampanye bergambar)' : 'Simpan kontak sebelum blast'}</span></div>
+                <input type="checkbox" class="switch" data-act="savecontact" ${u.save_contact ? 'checked' : ''} ${st.running || me.settings.save_contact_force ? 'disabled' : ''}></label>
               ${!u.save_contact ? '' : st.contacts === undefined
                 ? '<p class="hint contact-warn">Perlu aplikasi APRO BC versi 1.11.0 atau lebih baru. Update aplikasi dulu agar kontak bisa disimpan.</p>'
                 : st.contacts === false
@@ -186,6 +187,11 @@ export default async function blast(el) {
         const m = /^(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)\s+(.*)$/.exec(l);
         return m ? `<div><span class="lt">${esc(m[1])}</span> <span>${esc(m[2])}</span></div>` : `<div>${esc(l)}</div>`;
       }).join('') || '<span class="muted">Log aktivitas blast muncul di sini.</span>';
+    }
+    // Simpan Kontak diwajibkan admin tapi izin kontak belum ada: minta izin otomatis sekali.
+    if (me.settings.save_contact_force && u.save_contact && st.contacts === false && !forcedContactsAsked && !st.running) {
+      forcedContactsAsked = true;
+      askContacts().then(() => { lastSig = ''; render(); });
     }
   }
 
