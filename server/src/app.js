@@ -83,13 +83,18 @@ export function createApp() {
     res.set('Cache-Control', 'public, max-age=604800').type(a.type).send(Buffer.from(a.data, 'base64'));
   });
 
-  app.use('/admin', express.static(path.join(here, '..', 'public', 'admin')));
+  // no-cache: browser menyimpan file tapi selalu memeriksa versi terbaru ke server (304 bila sama),
+  // sehingga pembaruan tampilan admin/aplikasi langsung muncul tanpa perlu hapus cache manual.
+  const freshStatic = (dir) => express.static(path.join(here, '..', 'public', dir), {
+    setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache'),
+  });
+  app.use('/admin', freshStatic('admin'));
   // Aplikasi worker (dibuka di WebView APK; bisa juga di browser untuk klaim/referal).
   // Aplikasi PC versi lama (alamat pc.apro.fly) membuka /app/: arahkan ke aplikasi worker versi PC.
   app.use('/app', (req, res, next) => (pcHost(req) ? res.redirect(302, `/app-pc${req.url}`) : next()));
-  app.use('/app', express.static(path.join(here, '..', 'public', 'app')));
+  app.use('/app', freshStatic('app'));
   // Aplikasi worker versi PC (dibuka di panel kiri aplikasi desktop APRO BC PC).
-  app.use('/app-pc', express.static(path.join(here, '..', 'public', 'app-pc')));
+  app.use('/app-pc', freshStatic('app-pc'));
   // Halaman utama = landing page (variasi dipilih di Pengaturan admin); admin login lewat /admin.
   const landingDir = path.join(here, '..', 'public', 'landing');
   // Bahasa mengikuti negara pengunjung (IP) atau pilihan pengunjung; lihat src/lang.js.
