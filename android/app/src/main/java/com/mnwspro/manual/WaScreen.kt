@@ -451,12 +451,19 @@ class WaScreen(private val pkg: String) {
                 n.isVisibleToUser && ATTACH_WORDS.any { d == it || d.startsWith("$it ") }
             }
 
-    /** Pilihan "Galeri" di panel lampir (bila WhatsApp menampilkan pilihan, bukan langsung grid). */
-    fun findGalleryOption(root: AccessibilityNodeInfo): AccessibilityNodeInfo? = findFirst(root) { n ->
-        val t = n.text?.toString()?.let(::menuText) ?: ""
-        val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
-        n.isVisibleToUser && (GALLERY_WORDS.any { t == it } || GALLERY_WORDS.any { d == it })
-    }
+    /** Pilihan "Galeri" di panel lampir (id pickfiletype_gallery_holder, atau teks "Galeri"). */
+    fun findGalleryOption(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        byId(root, "pickfiletype_gallery_holder").firstOrNull { it.isVisibleToUser }
+            ?: byId(root, "pickfiletype_image_holder").firstOrNull { it.isVisibleToUser }
+            ?: findFirst(root) { n ->
+                val t = n.text?.toString()?.let(::menuText) ?: ""
+                val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
+                n.isVisibleToUser && (GALLERY_WORDS.any { t == it } || GALLERY_WORDS.any { d == it })
+            }
+
+    /** Menu Lampir (panel pilih jenis) sedang terbuka: ada tombol pilih jenis file WhatsApp. */
+    fun isAttachSheet(root: AccessibilityNodeInfo): Boolean =
+        ATTACH_SHEET_IDS.any { id -> byId(root, id).any { it.isVisibleToUser } }
 
     /** Thumbnail gambar kita di grid galeri: cocokkan nama file, bila tidak ada ambil yang terbaru (kiri-atas). */
     fun findMediaThumb(root: AccessibilityNodeInfo, name: String): AccessibilityNodeInfo? {
@@ -465,18 +472,22 @@ class WaScreen(private val pkg: String) {
             n.isVisibleToUser && n.isClickable &&
                 (n.contentDescription?.toString()?.lowercase()?.let { it.contains(tag) || it.contains("apro") } == true)
         }?.let { return it }
-        // Cadangan: thumbnail bisa diklik paling kiri-atas (gambar terbaru), bukan tombol kamera.
+        // Cadangan: thumbnail bisa diklik paling kiri-atas (gambar terbaru). Lewati ikon menu lampir/kontrol chat.
         val minH = (56 * android.content.res.Resources.getSystem().displayMetrics.density).toInt()
         var best: AccessibilityNodeInfo? = null
         var bestKey = Long.MAX_VALUE
         val r = android.graphics.Rect()
         walk(root) { n ->
             if (n.isClickable && n.isVisibleToUser) {
+                val id = (n.viewIdResourceName ?: "").substringAfterLast('/')
                 val d = n.contentDescription?.toString()?.lowercase() ?: ""
-                val looksImage = n.className?.toString()?.contains("Image") == true ||
+                val isControl = id.startsWith("pickfiletype") || id.endsWith("_btn") || id.contains("attach") ||
+                    id.contains("camera") || id.contains("emoji") || id.contains("voice") || id.contains("overflow") ||
+                    d.contains("camera") || d.contains("kamera")
+                val looksImage = id.contains("thumb") || id.contains("media") || id.contains("image") ||
+                    id.contains("photo") || n.className?.toString()?.contains("Image") == true ||
                     d.contains("photo") || d.contains("foto") || d.contains("image") || d.contains("gambar")
-                val isCamera = d.contains("camera") || d.contains("kamera")
-                if (looksImage && !isCamera) {
+                if (looksImage && !isControl) {
                     n.getBoundsInScreen(r)
                     if (r.height() >= minH && r.width() >= minH) {
                         val key = r.top.toLong() * 100000 + r.left
@@ -548,7 +559,7 @@ class WaScreen(private val pkg: String) {
 
     /** Telusuri pohon; berhenti saat [visit] mengembalikan false. */
     /** Ringkasan teks yang tampil di layar (untuk diagnosa saat gagal), dipotong [max] huruf. */
-    fun dump(root: AccessibilityNodeInfo, max: Int = 900): String {
+    fun dump(root: AccessibilityNodeInfo, max: Int = 2500): String {
         val sb = StringBuilder()
         walk(root) { n ->
             val id = n.viewIdResourceName?.substringAfter(":id/")
@@ -673,6 +684,12 @@ class WaScreen(private val pkg: String) {
         private val ATTACH_WORDS = listOf(
             "attach", "lampirkan", "lampir", "adjuntar", "anexar", "joindre", "anhängen", "allega",
             "прикрепить", "ekle", "đính kèm", "แนบ", "添付", "附加", "संलग्न", "منسلک", "إرفاق", "lampiran",
+        )
+        // Id tombol pilih jenis file di menu Lampir WhatsApp (tanda menu lampir sedang terbuka).
+        private val ATTACH_SHEET_IDS = listOf(
+            "pickfiletype_gallery_holder", "pickfiletype_document_holder", "pickfiletype_camera_holder",
+            "pickfiletype_contact_holder", "pickfiletype_location_holder", "pickfiletype_product_holder",
+            "pickfiletype_quick_reply_holder", "pickfiletype_order_holder", "pickfiletype_image_holder",
         )
         private val GALLERY_WORDS = listOf(
             "gallery", "galeri", "galería", "galeria", "galerie", "photos", "photo", "foto", "fotos",

@@ -929,15 +929,21 @@ class BlastAccessibilityService : AccessibilityService() {
         if (!screen.click(attach)) tapNode(attach)
         delay(1_200)
         dismissPopups(pkg, screen)
-        // 2) Pilih "Galeri" bila panel lampir menampilkan pilihan (sebagian versi langsung grid).
-        waRoot(pkg)?.let { screen.findGalleryOption(it) }?.let { g -> if (!screen.click(g)) tapNode(g); delay(1_200) }
-        // 3) Pilih thumbnail gambar kita (cocok nama / terbaru).
-        val thumb = waitNode(8_000) { waRoot(pkg)?.let { screen.findMediaThumb(it, name) } }
+        // 2) Pilih "Galeri" di menu Lampir (wajib). Tunggu menu lampir muncul dulu.
+        val gallery = waitNode(6_000) { waRoot(pkg)?.let { screen.findGalleryOption(it) } }
+        if (gallery == null) { diag("gallery_option_fail", pkg, task.id); performGlobalAction(GLOBAL_ACTION_BACK); return false }
+        if (!screen.click(gallery)) tapNode(gallery)
+        delay(1_500)
+        // 3) Tunggu grid galeri terbuka (bukan menu lampir lagi), lalu pilih thumbnail gambar kita.
+        val thumb = waitNode(9_000) {
+            val root = waRoot(pkg) ?: return@waitNode null
+            if (screen.isAttachSheet(root)) null else screen.findMediaThumb(root, name)
+        }
         if (thumb == null) { diag("gallery_pick_fail", pkg, task.id); performGlobalAction(GLOBAL_ACTION_BACK); return false }
         if (!screen.click(thumb)) tapNode(thumb)
-        delay(1_200)
+        delay(1_500)
         // 4) Layar pratinjau: isi keterangan (pesan kampanye), pastikan tombol kirim ada.
-        val deadline = SystemClock.elapsedRealtime() + 10_000
+        val deadline = SystemClock.elapsedRealtime() + 12_000
         while (SystemClock.elapsedRealtime() < deadline) {
             delay(600)
             dismissPopups(pkg, screen)
