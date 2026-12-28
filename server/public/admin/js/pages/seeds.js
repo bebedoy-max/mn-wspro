@@ -1,7 +1,7 @@
 // Nomor pantau (super admin): nomor WhatsApp milik admin yang ditautkan langsung ke server (QR / kode pairing).
 // Sesekali blaster mendapat tugas ke nomor ini; server mencocokkan laporan blaster dengan pesan yang benar-benar masuk.
 import { openUser } from './users.js';
-import { $, $$, ago, api, can, badge, confirmBox, esc, icon, modal, modalHead, num, pageHead, pager, panel, table, time, toast } from '../lib.js';
+import { $, $$, ago, api, can, badge, confirmBox, esc, icon, modal, modalHead, num, pageHead, pager, panel, table, tabs, time, toast } from '../lib.js';
 
 const KIND = {
   missing: 'Pesan tidak masuk',
@@ -133,9 +133,22 @@ export default async function seeds(el, { embedded = false } = {}) {
   // Menu "Nomor Pantau" (admin & super admin): daftar nomor. Tab Pengaturan > Nomor pantau (super admin): pengaturan,
   // cara kerja, kecurangan, perangkat.
   el.innerHTML = embedded
-    ? `<p class="hint" style="margin:0 0 14px">${intro} Daftar & penautan nomor ada di menu <a href="#/seeds">Nomor Pantau</a>.</p>`
-      + '<div class="grid-2"><div id="sSet"></div><div id="sHow"></div></div><div id="sAtt"></div><div id="sDev"></div>'
+    ? `<p class="hint" style="margin:0 0 12px">${intro} Daftar &amp; penautan nomor ada di menu <a href="#/seeds">Nomor Pantau</a>.</p>`
+      + tabs([['set', 'Pengaturan'], ['att', 'Keamanan APK'], ['dev', 'Perangkat'], ['how', 'Cara kerja']], 'set', 'data-sdtab')
+      + '<div class="sd-pane" data-sdpane="set"><div id="sSet"></div></div>'
+      + '<div class="sd-pane" data-sdpane="att" hidden><div id="sAtt"></div></div>'
+      + '<div class="sd-pane" data-sdpane="dev" hidden><div id="sDev"></div></div>'
+      + '<div class="sd-pane" data-sdpane="how" hidden><div id="sHow"></div></div>'
     : pageHead('Nomor Pantau', intro) + '<div id="sWarn"></div><div id="sDummy"></div><div id="sSeeds"></div><div id="sFraud"></div>';
+
+  if (embedded) {
+    el.querySelector('[data-sdtab]')?.parentElement.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sdtab]');
+      if (!b) return;
+      $$('[data-sdtab]', el).forEach((x) => x.classList.toggle('active', x === b));
+      $$('.sd-pane', el).forEach((p) => { p.hidden = p.dataset.sdpane !== b.dataset.sdtab; });
+    });
+  }
 
   if (embedded) $('#sHow').innerHTML = panel({
     title: 'Cara kerja',

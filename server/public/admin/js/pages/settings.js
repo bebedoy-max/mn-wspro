@@ -3,6 +3,7 @@ import {
   $, $$, ago, api, badge, esc, icon, num, pageHead, panel, platBadge, rp, session, tabs, time, toast,
 } from '../lib.js';
 import seedsPage from './seeds.js';
+import diagPage from './diag.js';
 
 const mb = (n) => `${(Number(n || 0) / 1048576).toFixed(1)} MB`;
 
@@ -14,6 +15,7 @@ const SECTIONS = [
   { id: 'telegram', label: 'Telegram', hint: 'Bot, channel pembayaran, support', icon: 'message' },
   { id: 'apk', label: 'Aplikasi HP & PC', hint: 'Aktif / nonaktif, unggah APK & installer', icon: 'phone' },
   { id: 'seeds', label: 'Nomor pantau', hint: 'Deteksi kecurangan & perangkat', icon: 'shield' },
+  { id: 'diag', label: 'Diagnosa', hint: 'Rekaman layar WhatsApp saat gagal', icon: 'activity' },
   { id: 'access', label: 'Hak akses admin', hint: 'Atur wewenang tiap admin', icon: 'key' },
   { id: 'account', label: 'Akun & pendaftaran', hint: 'Landing page dan pendaftaran', icon: 'users' },
 ];
@@ -67,7 +69,7 @@ export default async function settings(el) {
         ${panel({ title: 'Anti-deteksi gambar', desc: 'Khusus kampanye bergambar.',
           body: `<label class="check"><input name="unique_image" type="checkbox"> Buat tiap kiriman gambar sedikit unik</label>
             <p class="hint">Tiap gambar dibuat sedikit beda agar tak terdeteksi massal.</p>
-            <label class="check"><input name="image_via_gallery" type="checkbox"> Lampirkan gambar dari galeri (jalan baru)</label>
+            <label class="check"><input name="image_via_gallery" type="checkbox"> Lampirkan gambar dari galeri</label>
             <p class="hint">Lampirkan gambar dari dalam chat. Untuk WhatsApp versi baru.</p>` })}
         ${panel({ title: 'Ganti profil WhatsApp sebelum blast', desc: 'Ganti nama/foto profil WhatsApp saat START.',
           body: `<label class="check"><input name="profile_enabled" type="checkbox"> Aktifkan ganti profil WhatsApp</label>
@@ -189,6 +191,10 @@ export default async function settings(el) {
       $('#sBody').innerHTML = '<div id="seedHost"></div>';
       seedsPage($('#seedHost'), { embedded: true }).catch((ex) => { $('#seedHost').innerHTML = `<div class="loading error">${esc(ex.message)}</div>`; });
       return;
+    } else if (state.tab === 'diag') {
+      $('#sBody').innerHTML = '<div id="diagHost"></div>';
+      diagPage($('#diagHost'), { embedded: true }).catch((ex) => { $('#diagHost').innerHTML = `<div class="loading error">${esc(ex.message)}</div>`; });
+      return;
     } else if (state.tab === 'access') {
       $('#sBody').innerHTML = '<div id="permHost"><div class="loading">Memuat...</div></div>';
       loadAccess();
@@ -198,19 +204,7 @@ export default async function settings(el) {
         body: `<label class="check"><input type="checkbox" id="hpOn"${state.settings.hp_enabled !== false ? ' checked' : ''}> <span>${platBadge('hp')}<b>APRO BC HP</b> (aplikasi Android)</span></label>
           <label class="check"><input type="checkbox" id="pcOn"${state.settings.pc_enabled !== false ? ' checked' : ''}> <span>${platBadge('pc')}<b>APRO BC PC</b> (aplikasi Windows)</span></label>
           <div class="row-btns top"><button type="button" id="platSave">Simpan</button></div>` })}
-        <div class="set-flow"><div id="apkPanel"></div>${panel({ title: 'Cara update blaster',
-        body: `<ol class="steps"><li>Setiap perbaikan, GitHub Actions membuat APK baru (nomor build naik otomatis).</li>
-          <li>Unduh APK dari Actions, lalu unggah di sini.</li>
-          <li>Blaster mendapat notifikasi <b>Update tersedia</b> (dicek tiap 30 menit, saat aplikasi dibuka, dan saat blast).</li>
-          <li>Blaster tekan <b>Update sekarang</b> → APK terunduh → <b>Instal</b>. Tanpa uninstall, akun & saldo aman.</li>
-          <li>Centang <b>Update wajib</b> bila versi lama harus berhenti dipakai (START dikunci).</li></ol>
-          <p class="hint">Link unduh: <a href="/apk" target="_blank" rel="noopener">${location.origin}/apk</a></p>` })}
-        <div id="pcPanel"></div>${panel({ title: 'Cara update aplikasi PC',
-        body: `<ol class="steps"><li>GitHub Actions (repo APRO PC) membuat installer <b>APRO-BC-PC-Setup-x.y.z.exe</b>.</li>
-          <li>Unduh installer dari Actions, lalu unggah di sini.</li>
-          <li>Aplikasi PC blaster mengunduh update otomatis di latar belakang dan memasangnya saat ditutup / tombol <b>Pasang update</b>.</li>
-          <li>Centang <b>Update wajib</b> bila versi lama harus berhenti dipakai.</li></ol>
-          <p class="hint">Unduh: <a href="/pc" target="_blank" rel="noopener">${location.origin}/pc</a> · <a href="/download/pc" target="_blank" rel="noopener">langsung</a></p>` })}</div>`;
+        <div class="set-flow"><div id="apkPanel"></div><div id="pcPanel"></div></div>`;
       loadApk();
       loadPc();
       $('#platSave').addEventListener('click', async () => {

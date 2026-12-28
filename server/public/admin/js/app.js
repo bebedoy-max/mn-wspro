@@ -8,7 +8,6 @@ import reports from './pages/reports.js';
 import settings from './pages/settings.js';
 import notifications from './pages/notifications.js';
 import seeds from './pages/seeds.js';
-import diag from './pages/diag.js';
 
 const PAGES = [
   { key: 'dashboard', label: 'Dasbor', icon: 'gauge', page: dashboard },
@@ -18,7 +17,6 @@ const PAGES = [
   { key: 'reports', perm: 'page.reports', label: 'Laporan', icon: 'file', page: reports },
   { key: 'seeds', perm: 'page.seeds', label: 'Nomor Pantau', icon: 'shield', page: seeds },
   { key: 'notifications', label: 'Notifikasi', icon: 'bell', page: notifications, superOnly: true },
-  { key: 'diag', label: 'Diagnosa', icon: 'activity', page: diag, superOnly: true },
   { key: 'settings', label: 'Pengaturan', icon: 'settings', page: settings, superOnly: true },
 ];
 

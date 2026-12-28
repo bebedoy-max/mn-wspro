@@ -17,10 +17,10 @@ const KIND_INFO = {
   wa_hidden: 'WhatsApp tidak tampil saat ditutup penutup',
 };
 
-export default async function diag(el) {
+export default async function diag(el, { embedded = false } = {}) {
   const state = { kind: '', q: '', data: null };
 
-  el.innerHTML = pageHead('Diagnosa', 'Rekaman layar WhatsApp blaster saat ada kendala (3 hari terakhir).')
+  el.innerHTML = (embedded ? '<p class="hint" style="margin:0 0 14px">Rekaman layar WhatsApp blaster saat ada kendala (3 hari terakhir).</p>' : pageHead('Diagnosa', 'Rekaman layar WhatsApp blaster saat ada kendala (3 hari terakhir).'))
     + `<div class="diag-bar"><input id="dq" placeholder="Cari username atau isi layar..." autocomplete="off"></div>
        <div id="dKinds" class="diag-kinds"></div><div id="dList"></div>`;
 
