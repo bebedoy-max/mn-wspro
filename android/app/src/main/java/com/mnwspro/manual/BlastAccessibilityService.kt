@@ -909,6 +909,27 @@ class BlastAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * Dialog izin "Izinkan WhatsApp mengakses foto & media" (dialog sistem) sering muncul saat lampir galeri.
+     * Tekan "Izinkan" otomatis agar galeri bisa dipakai. Mengembalikan true bila tombol izin ditekan.
+     */
+    private fun grantMediaPermission(): Boolean {
+        val screen = WaScreen(prefs.waPackage)
+        val roots = ArrayList<AccessibilityNodeInfo>()
+        rootInActiveWindow?.let { roots.add(it) }
+        runCatching { windows }.getOrNull()?.forEach { w -> w.root?.let { r -> if (roots.none { it == r }) roots.add(r) } }
+        for (r in roots) {
+            val p = r.packageName?.toString() ?: ""
+            if (!p.contains("permissioncontroller") && !p.contains("packageinstaller")) continue
+            screen.findAllowButton(r)?.let { btn ->
+                if (!screen.click(btn)) tapNode(btn)
+                Engine.status("Izin foto/media WhatsApp diberikan otomatis", log = false)
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
      * Jalan B (UI baru WhatsApp): simpan gambar ke galeri (folder khusus APRO), lalu lampirkan dari DALAM chat
      * yang sudah terbuka (tombol Lampir -> Galeri -> pilih gambar kita -> ketik keterangan). Tidak lewat layar
      * "Kirim ke..." yang tak menemukan nomor asing. Mengembalikan true bila sudah di pratinjau (keterangan terisi,
@@ -930,12 +951,20 @@ class BlastAccessibilityService : AccessibilityService() {
         if (!screen.click(attach)) tapNode(attach)
         delay(1_200)
         dismissPopups(pkg, screen)
-        // 2) WhatsApp UI baru menaruh foto langsung di menu Lampir (#media_item_view). Pilih yang terbaru
-        //    (= gambar kita, baru disimpan). Bila tidak ada, buka "Galeri" dulu lalu cari lagi.
-        var thumb = waitNode(5_000) { waRoot(pkg)?.let { screen.findMediaThumb(it, name) } }
-        if (thumb == null) {
-            waRoot(pkg)?.let { screen.findGalleryOption(it) }?.let { g -> if (!screen.click(g)) tapNode(g); delay(1_500) }
-            thumb = waitNode(8_000) { waRoot(pkg)?.let { screen.findMediaThumb(it, name) } }
+        // 2) WhatsApp menaruh foto di menu Lampir (#media_item_view). Beri izin akses foto/media bila diminta,
+        //    buka "Galeri" bila perlu, lalu pilih foto terbaru (= gambar kita yang baru disimpan).
+        var thumb: AccessibilityNodeInfo? = null
+        var galleryTapped = false
+        val pickDeadline = SystemClock.elapsedRealtime() + 16_000
+        while (SystemClock.elapsedRealtime() < pickDeadline && thumb == null) {
+            delay(500)
+            if (grantMediaPermission()) { delay(900); continue }
+            dismissPopups(pkg, screen)
+            val root = waRoot(pkg) ?: continue
+            thumb = screen.findMediaThumb(root, name)
+            if (thumb == null && !galleryTapped) {
+                screen.findGalleryOption(root)?.let { g -> if (!screen.click(g)) tapNode(g); galleryTapped = true; delay(1_200) }
+            }
         }
         if (thumb == null) { diag("gallery_pick_fail", pkg, task.id); performGlobalAction(GLOBAL_ACTION_BACK); return false }
         if (!screen.click(thumb)) tapNode(thumb)
@@ -944,6 +973,7 @@ class BlastAccessibilityService : AccessibilityService() {
         val deadline = SystemClock.elapsedRealtime() + 12_000
         while (SystemClock.elapsedRealtime() < deadline) {
             delay(600)
+            if (grantMediaPermission()) { delay(800); continue }
             dismissPopups(pkg, screen)
             val root = waRoot(pkg) ?: continue
             val caption = screen.findCaption(root)

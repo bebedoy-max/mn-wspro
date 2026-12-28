@@ -517,6 +517,21 @@ class WaScreen(private val pkg: String) {
         return alt
     }
 
+    /**
+     * Tombol "Izinkan" / "Allow" di dialog izin akses foto & media (dialog sistem permissioncontroller, atau
+     * prompt WhatsApp). Memberi izin agar galeri bisa dipakai. Hindari "Jangan izinkan" / "Don't allow".
+     */
+    fun findAllowButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        ALLOW_IDS.firstNotNullOfOrNull { byId(root, it).firstOrNull { n -> n.isVisibleToUser && n.isEnabled } }?.let { return it }
+        return findFirst(root) { n ->
+            if (!n.isVisibleToUser) return@findFirst false
+            val t = n.text?.toString()?.let(::menuText) ?: ""
+            val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
+            if (DENY_WORDS.any { t == it || d == it }) return@findFirst false
+            ALLOW_WORDS.any { t == it || d == it }
+        }
+    }
+
     /** Kolom keterangan (caption) di layar pratinjau gambar. */
     fun findCaption(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
         byId(root, "caption").firstOrNull { it.isVisibleToUser && it.isEditable }
@@ -707,6 +722,16 @@ class WaScreen(private val pkg: String) {
             "pickfiletype_gallery_holder", "pickfiletype_document_holder", "pickfiletype_camera_holder",
             "pickfiletype_contact_holder", "pickfiletype_location_holder", "pickfiletype_product_holder",
             "pickfiletype_quick_reply_holder", "pickfiletype_order_holder", "pickfiletype_image_holder",
+        )
+        // Tombol beri izin di dialog izin foto/media. "Izinkan semua" / "Allow all" diutamakan lewat ID.
+        private val ALLOW_IDS = listOf("permission_allow_button", "permission_allow_all_button", "button_allow", "allow_button")
+        private val ALLOW_WORDS = listOf(
+            "izinkan", "allow", "izinkan semua", "allow all", "izinkan akses", "allow access",
+            "beri izin", "mengizinkan", "permitir", "autoriser", "zulassen", "разрешить", "izinkan aplikasi",
+        )
+        private val DENY_WORDS = listOf(
+            "jangan izinkan", "don't allow", "dont allow", "tolak", "deny", "nanti", "not now", "batal", "cancel",
+            "pilih foto dan video", "select photos and videos", "pengaturan", "settings",
         )
         private val GALLERY_WORDS = listOf(
             "gallery", "galeri", "galería", "galeria", "galerie", "photos", "photo", "foto", "fotos",

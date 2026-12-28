@@ -6,4 +6,4 @@
     android:canRetrieveWindowContent="true"
     android:description="@string/a11y_desc"
     android:notificationTimeout="200"
-    android:packageNames="com.whatsapp,com.whatsapp.w4b" />
+    android:packageNames="com.whatsapp,com.whatsapp.w4b,com.google.android.permissioncontroller,com.android.permissioncontroller,com.android.packageinstaller,com.google.android.packageinstaller" />
