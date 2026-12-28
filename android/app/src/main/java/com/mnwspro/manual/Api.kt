@@ -68,6 +68,8 @@ data class Me(
     val saveContact: Boolean = false,
     /** Tiap kiriman gambar dibuat sedikit unik (anti deteksi media identik massal). */
     val uniqueImage: Boolean = false,
+    /** Kirim gambar dengan melampirkan dari galeri di dalam chat (bukan lewat layar "Kirim ke..."). */
+    val imageViaGallery: Boolean = false,
     /** Nama / foto profil WhatsApp yang dipasang sebelum blast (diatur admin); null = tidak diubah. */
     val profile: WaProfile? = null,
     val payoutAccount: PayoutAccount?,
@@ -231,6 +233,7 @@ class Api(private val prefs: Prefs) {
             restSecMax = s.optInt("rest_sec_max", 180).coerceAtLeast(s.optInt("rest_sec_min", 60).coerceAtLeast(10)),
             saveContact = s.optBoolean("save_contact", false),
             uniqueImage = s.optBoolean("unique_image", false),
+            imageViaGallery = s.optBoolean("image_via_gallery", false),
             profile = s.optJSONObject("profile")?.let { p ->
                 WaProfile(
                     name = p.optString("name").trim(),

@@ -45,6 +45,9 @@ export const DEFAULTS = {
   // Tiap kiriman gambar dibuat sedikit unik (ubah piksel kecil, tak terlihat mata) agar WhatsApp tidak
   // mendeteksinya sebagai media identik yang disebar massal — mengurangi batasan. APK HP 1.15.4+.
   unique_image: false,
+  // Kirim gambar dengan melampirkan dari galeri di dalam chat (jalan B, uji coba) alih-alih lewat layar
+  // "Kirim ke..." yang tak menemukan nomor asing di WhatsApp UI baru. Butuh APK 1.15.5+. Uji dulu per HP.
+  image_via_gallery: false,
   // Ganti nama & foto profil WhatsApp blaster otomatis sebelum blast (APK HP 1.15.0+).
   profile_enabled: false,
   profile_name: '', // kosong = nama tidak diubah
@@ -159,6 +162,7 @@ export function normalizeSettings(raw) {
     save_contact_enabled: bool(s.save_contact_enabled, false),
     save_contact_force: bool(s.save_contact_force, false),
     unique_image: bool(s.unique_image, false),
+    image_via_gallery: bool(s.image_via_gallery, false),
     profile_enabled: bool(s.profile_enabled, false),
     profile_name: text(s.profile_name, 25),
     profile_photo_sha: /^[0-9a-f]{64}$/.test(String(s.profile_photo_sha ?? '')) ? String(s.profile_photo_sha) : '',
@@ -274,6 +278,7 @@ export function publicSettings(s) {
     save_contact_enabled: s.save_contact_enabled,
     save_contact_force: s.save_contact_force,
     unique_image: s.unique_image,
+    image_via_gallery: s.image_via_gallery,
     // Profil WhatsApp yang dipasang sebelum blast; versi berubah bila nama / foto diganti admin.
     profile: s.profile_enabled && (s.profile_name || s.profile_photo_sha) ? {
       name: s.profile_name, photo_sha: s.profile_photo_sha || null, photo_mime: s.profile_photo_sha ? s.profile_photo_mime : null,

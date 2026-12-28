@@ -417,7 +417,15 @@ class BlastAccessibilityService : AccessibilityService() {
                 }
                 cover.phase("prep", task.phone, 35, id = task.id)
                 delay(Random.nextLong(600, 1200))
-                if (image != null) {
+                if (image != null && me.imageViaGallery) {
+                    // Jalan B: lampirkan gambar dari galeri di dalam chat yang sudah terbuka.
+                    if (!sendImageViaGallery(pkg, screen, task, image)) {
+                        Engine.status("${task.phone}: gagal melampirkan gambar dari galeri")
+                        Engine.update { it.copy(failed = it.failed + 1) }
+                        report(task, "failed", "Gagal lampirkan gambar dari galeri (UI baru)")
+                        return Outcome.FAILED
+                    }
+                } else if (image != null) {
                     openImageChat(pkg, task, image, imageMime, withText = !typed)
                     // UI baru WhatsApp membuka layar "Kirim ke..." untuk gambar: pilih nomor target di situ.
                     if (!resolveImagePicker(pkg, screen, task)) {
@@ -859,6 +867,61 @@ class BlastAccessibilityService : AccessibilityService() {
                 }
             }
         }
+        return false
+    }
+
+    private suspend fun waitNode(ms: Long, find: () -> AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        val deadline = SystemClock.elapsedRealtime() + ms
+        while (SystemClock.elapsedRealtime() < deadline) { find()?.let { return it }; delay(500) }
+        return null
+    }
+
+    /**
+     * Jalan B (UI baru WhatsApp): simpan gambar ke galeri (folder khusus APRO), lalu lampirkan dari DALAM chat
+     * yang sudah terbuka (tombol Lampir -> Galeri -> pilih gambar kita -> ketik keterangan). Tidak lewat layar
+     * "Kirim ke..." yang tak menemukan nomor asing. Mengembalikan true bila sudah di pratinjau (keterangan terisi,
+     * tombol kirim ada) — pemanggil menekan kirim. False bila gagal (gambar TIDAK terkirim — aman, tiap langkah
+     * gagal dicatat di diagnosa agar bisa disesuaikan dengan UI WhatsApp).
+     */
+    private suspend fun sendImageViaGallery(pkg: String, screen: WaScreen, task: Task, file: File): Boolean {
+        val name = withContext(Dispatchers.IO) { Media.saveToGallery(this@BlastAccessibilityService, file) }
+        if (name == null) {
+            diag("gallery_save_fail", pkg, task.id, note = "Gagal menyimpan gambar ke galeri (izin/penyimpanan)")
+            return false
+        }
+        delay(1_400) // beri waktu galeri terindeks
+        cover.phase("prep", task.phone, 40, id = task.id)
+        // 1) Tombol lampir (klip) di dalam chat.
+        val attach = waitNode(8_000) { waRoot(pkg)?.let { screen.findAttachButton(it) } }
+        if (attach == null) { diag("attach_fail", pkg, task.id); return false }
+        if (!screen.click(attach)) tapNode(attach)
+        delay(1_200)
+        dismissPopups(pkg, screen)
+        // 2) Pilih "Galeri" bila panel lampir menampilkan pilihan (sebagian versi langsung grid).
+        waRoot(pkg)?.let { screen.findGalleryOption(it) }?.let { g -> if (!screen.click(g)) tapNode(g); delay(1_200) }
+        // 3) Pilih thumbnail gambar kita (cocok nama / terbaru).
+        val thumb = waitNode(8_000) { waRoot(pkg)?.let { screen.findMediaThumb(it, name) } }
+        if (thumb == null) { diag("gallery_pick_fail", pkg, task.id); performGlobalAction(GLOBAL_ACTION_BACK); return false }
+        if (!screen.click(thumb)) tapNode(thumb)
+        delay(1_200)
+        // 4) Layar pratinjau: isi keterangan (pesan kampanye), pastikan tombol kirim ada.
+        val deadline = SystemClock.elapsedRealtime() + 10_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            delay(600)
+            dismissPopups(pkg, screen)
+            val root = waRoot(pkg) ?: continue
+            val caption = screen.findCaption(root)
+            val send = screen.findSendButton(root)
+            if (caption != null && send != null) {
+                val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, task.message) }
+                caption.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                caption.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                delay(600)
+                return true
+            }
+        }
+        diag("gallery_preview_fail", pkg, task.id)
+        performGlobalAction(GLOBAL_ACTION_BACK)
         return false
     }
 

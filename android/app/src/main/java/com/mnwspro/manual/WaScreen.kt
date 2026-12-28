@@ -441,6 +441,59 @@ class WaScreen(private val pkg: String) {
         n.isVisibleToUser && PROFILE_PHOTO_WORDS.any { t == it }
     }
 
+    // ---------------------------------------------------------------- lampirkan gambar dari dalam chat (galeri)
+
+    /** Tombol lampir (klip) di dalam chat. */
+    fun findAttachButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        byId(root, "input_attach_button").firstOrNull { it.isVisibleToUser }
+            ?: findFirst(root) { n ->
+                val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
+                n.isVisibleToUser && ATTACH_WORDS.any { d == it || d.startsWith("$it ") }
+            }
+
+    /** Pilihan "Galeri" di panel lampir (bila WhatsApp menampilkan pilihan, bukan langsung grid). */
+    fun findGalleryOption(root: AccessibilityNodeInfo): AccessibilityNodeInfo? = findFirst(root) { n ->
+        val t = n.text?.toString()?.let(::menuText) ?: ""
+        val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
+        n.isVisibleToUser && (GALLERY_WORDS.any { t == it } || GALLERY_WORDS.any { d == it })
+    }
+
+    /** Thumbnail gambar kita di grid galeri: cocokkan nama file, bila tidak ada ambil yang terbaru (kiri-atas). */
+    fun findMediaThumb(root: AccessibilityNodeInfo, name: String): AccessibilityNodeInfo? {
+        val tag = name.substringBeforeLast('.').lowercase()
+        findFirst(root) { n ->
+            n.isVisibleToUser && n.isClickable &&
+                (n.contentDescription?.toString()?.lowercase()?.let { it.contains(tag) || it.contains("apro") } == true)
+        }?.let { return it }
+        // Cadangan: thumbnail bisa diklik paling kiri-atas (gambar terbaru), bukan tombol kamera.
+        val minH = (56 * android.content.res.Resources.getSystem().displayMetrics.density).toInt()
+        var best: AccessibilityNodeInfo? = null
+        var bestKey = Long.MAX_VALUE
+        val r = android.graphics.Rect()
+        walk(root) { n ->
+            if (n.isClickable && n.isVisibleToUser) {
+                val d = n.contentDescription?.toString()?.lowercase() ?: ""
+                val looksImage = n.className?.toString()?.contains("Image") == true ||
+                    d.contains("photo") || d.contains("foto") || d.contains("image") || d.contains("gambar")
+                val isCamera = d.contains("camera") || d.contains("kamera")
+                if (looksImage && !isCamera) {
+                    n.getBoundsInScreen(r)
+                    if (r.height() >= minH && r.width() >= minH) {
+                        val key = r.top.toLong() * 100000 + r.left
+                        if (key < bestKey) { best = n; bestKey = key }
+                    }
+                }
+            }
+            true
+        }
+        return best
+    }
+
+    /** Kolom keterangan (caption) di layar pratinjau gambar. */
+    fun findCaption(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        byId(root, "caption").firstOrNull { it.isVisibleToUser && it.isEditable }
+            ?: findFirst(root) { n -> n.isEditable && n.isVisibleToUser && !isSearchField(n) }
+
     /** Gulir layar ke bawah sekali (mis. layar Profil di HP kecil, baris nomor di bawah). */
     fun scrollDown(root: AccessibilityNodeInfo): Boolean {
         val n = findFirst(root) { it.isScrollable } ?: return false
@@ -617,6 +670,14 @@ class WaScreen(private val pkg: String) {
             "whatsapp business app", "tu número de teléfono", "seu número de telefone",
         )
         private val PICKER_WORDS = listOf("send to", "kirim ke", "enviar a", "envoyer à")
+        private val ATTACH_WORDS = listOf(
+            "attach", "lampirkan", "lampir", "adjuntar", "anexar", "joindre", "anhängen", "allega",
+            "прикрепить", "ekle", "đính kèm", "แนบ", "添付", "附加", "संलग्न", "منسلک", "إرفاق", "lampiran",
+        )
+        private val GALLERY_WORDS = listOf(
+            "gallery", "galeri", "galería", "galeria", "galerie", "photos", "photo", "foto", "fotos",
+            "媒体", "图库", "相册", "相簿", "गैलरी", "फ़ोटो", "گیلری", "معرض", "thư viện", "คลัง", "갤러리", "галерея",
+        )
         private val SELF_WORDS = listOf(
             "(you)", "(anda)", "(kamu)", "message yourself", "kirim pesan ke diri sendiri", "pesan ke diri sendiri",
             "(tú)", "(você)", "(vous)", "(du)", "(tu)", "(ikaw)", "(bạn)", "(คุณ)", "(आप)", "(أنت)", "(вы)", "(ты)",

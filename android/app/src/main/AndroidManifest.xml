@@ -7,6 +7,8 @@
     <!-- Pilihan "Simpan kontak": nomor tujuan disimpan dulu ke kontak HP, dihapus otomatis setelah 24 jam. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <!-- Simpan gambar ke galeri (lampirkan dari dalam chat). Android 10+ tidak perlu izin ini. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <!-- Android 11+: agar aplikasi bisa memeriksa WhatsApp terpasang. -->
     <queries>
