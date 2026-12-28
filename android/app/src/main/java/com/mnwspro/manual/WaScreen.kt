@@ -532,6 +532,21 @@ class WaScreen(private val pkg: String) {
         }
     }
 
+    /**
+     * Layar penjelasan izin milik WhatsApp (#permission_message) dengan tombol lanjut (#submit = "Lanjut" /
+     * "Continue" / "متابعة"). Tekan agar dialog izin sistem muncul. Tidak menekan bila tombolnya "Pengaturan"
+     * (izin sudah pernah ditolak — blaster harus mengaktifkannya manual).
+     */
+    fun findWaPermissionContinue(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (byId(root, "permission_message").none { it.isVisibleToUser }) return null
+        return byId(root, "submit").firstOrNull {
+            it.isVisibleToUser && it.isEnabled && run {
+                val t = it.text?.toString()?.let(::menuText) ?: ""
+                t.isNotEmpty() && DENY_WORDS.none { d -> t == d }
+            }
+        }
+    }
+
     /** Kolom keterangan (caption) di layar pratinjau gambar. */
     fun findCaption(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
         byId(root, "caption").firstOrNull { it.isVisibleToUser && it.isEditable }

@@ -919,11 +919,19 @@ class BlastAccessibilityService : AccessibilityService() {
         runCatching { windows }.getOrNull()?.forEach { w -> w.root?.let { r -> if (roots.none { it == r }) roots.add(r) } }
         for (r in roots) {
             val p = r.packageName?.toString() ?: ""
-            if (!p.contains("permissioncontroller") && !p.contains("packageinstaller")) continue
-            screen.findAllowButton(r)?.let { btn ->
-                if (!screen.click(btn)) tapNode(btn)
-                Engine.status("Izin foto/media WhatsApp diberikan otomatis", log = false)
-                return true
+            if (p.contains("permissioncontroller") || p.contains("packageinstaller")) {
+                // Dialog sistem: tekan "Izinkan".
+                screen.findAllowButton(r)?.let { btn ->
+                    if (!screen.click(btn)) tapNode(btn)
+                    Engine.status("Izin foto/media WhatsApp diberikan otomatis", log = false)
+                    return true
+                }
+            } else if (p.startsWith("com.whatsapp")) {
+                // Penjelasan izin milik WhatsApp: tekan "Lanjut" agar dialog sistem muncul.
+                screen.findWaPermissionContinue(r)?.let { btn ->
+                    if (!screen.click(btn)) tapNode(btn)
+                    return true
+                }
             }
         }
         return false
