@@ -916,9 +916,10 @@ class BlastAccessibilityService : AccessibilityService() {
      * gagal dicatat di diagnosa agar bisa disesuaikan dengan UI WhatsApp).
      */
     private suspend fun sendImageViaGallery(pkg: String, screen: WaScreen, task: Task, file: File): Boolean {
-        val name = withContext(Dispatchers.IO) { Media.saveToGallery(this@BlastAccessibilityService, file) }
-        if (name == null) {
-            diag("gallery_save_fail", pkg, task.id, note = "Gagal menyimpan gambar ke galeri (izin/penyimpanan)")
+        val name = try {
+            withContext(Dispatchers.IO) { Media.saveToGallery(this@BlastAccessibilityService, file) }
+        } catch (e: Throwable) {
+            diag("gallery_save_fail", pkg, task.id, note = "Gagal simpan galeri: ${e.message}")
             return false
         }
         delay(2_000) // beri waktu galeri terindeks (gambar kita jadi yang terbaru)
