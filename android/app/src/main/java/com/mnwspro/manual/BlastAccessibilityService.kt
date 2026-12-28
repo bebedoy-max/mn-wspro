@@ -69,6 +69,13 @@ class BlastAccessibilityService : AccessibilityService() {
     /** Blaster menyentuh WhatsApp saat blast berjalan (mis. ganti akun): nomor diperiksa ulang sebelum pesan berikutnya. */
     @Volatile private var touchedWa = false
 
+    /** Nomor berikutnya yang sudah diambil lebih awal (prefetch) saat pesan sekarang masih diproses. */
+    @Volatile private var prefetched: Task? = null
+
+    /** Nomor yang kontaknya sudah disimpan lebih awal (saat prefetch) agar tidak disimpan ulang. */
+    private val preSaved = java.util.Collections.synchronizedSet(HashSet<String>())
+    private var prefetchJob: Job? = null
+
     /** Mode Batch: nomor yang tombol Kirim-nya sudah ditekan tapi centangnya belum dilaporkan. */
     private val batchClicked = java.util.Collections.synchronizedSet(LinkedHashSet<Long>())
 
@@ -222,7 +229,8 @@ class BlastAccessibilityService : AccessibilityService() {
                     continue
                 }
 
-                val claim = try {
+                // Pakai nomor yang sudah di-prefetch (kontaknya sudah disimpan lebih awal) bila ada.
+                val claim = prefetched?.let { prefetched = null; Claim.Got(it) } ?: try {
                     api.claim()
                 } catch (e: ApiException) {
                     if (e.code == 401 || e.code == 403) {
@@ -243,6 +251,24 @@ class BlastAccessibilityService : AccessibilityService() {
                     is Claim.Got -> {
                         tasksSinceRefresh++
                         tasksSinceVerify++
+                        // Prefetch nomor berikutnya + simpan kontaknya SELAMA pesan ini dikirim & ditunggu (~jeda
+                        // kirim), agar kontaknya sempat tersinkron WhatsApp sebelum gilirannya. Hanya saat Simpan
+                        // Kontak aktif dan belum ada prefetch berjalan.
+                        if (settings.saveContact && prefetched == null && prefetchJob?.isActive != true) {
+                            prefetchJob = scope.launch(Dispatchers.IO) {
+                                try {
+                                    val next = api.claim()
+                                    if (next is Claim.Got) {
+                                        if (Contacts.granted(this@BlastAccessibilityService)) {
+                                            runCatching { Contacts.ensure(this@BlastAccessibilityService, next.task.phone) }
+                                            preSaved.add(next.task.phone)
+                                        }
+                                        prefetched = next.task
+                                    }
+                                } catch (_: Exception) {
+                                }
+                            }
+                        }
                         val outcome = sendOne(claim.task, settings)
                         if (outcome == Outcome.SENT || outcome == Outcome.UNCONFIRMED) sessionSent++
                         when (outcome) {
@@ -324,6 +350,11 @@ class BlastAccessibilityService : AccessibilityService() {
             Engine.notice("Blast berhenti karena galat: ${e.message}")
         } finally {
             withContext(NonCancellable) {
+                // Nomor yang di-prefetch tapi belum sempat dikirim: kembalikan ke antrean agar tidak tertahan.
+                prefetchJob?.cancel()
+                prefetched?.let { t -> runCatching { api.release(t.id) } }
+                prefetched = null
+                preSaved.clear()
                 releaseWakeLock()
                 Engine.update { it.copy(running = false, countdown = 0) }
                 cancelNotification()
@@ -383,7 +414,8 @@ class BlastAccessibilityService : AccessibilityService() {
         }
 
         // Simpan kontak: nomor tujuan disimpan dulu ke kontak HP agar chat pertama tidak dianggap nomor asing.
-        if (me.saveContact) saveContacts(listOf(task.phone), task)
+        // Bila nomor ini sudah disimpan lebih awal lewat prefetch (sudah sempat tersinkron), tidak disimpan ulang.
+        if (me.saveContact && !preSaved.remove(task.phone)) saveContacts(listOf(task.phone), task)
 
         try {
             val typed = me.typingEffect
