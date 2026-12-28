@@ -921,7 +921,7 @@ class BlastAccessibilityService : AccessibilityService() {
             diag("gallery_save_fail", pkg, task.id, note = "Gagal menyimpan gambar ke galeri (izin/penyimpanan)")
             return false
         }
-        delay(1_400) // beri waktu galeri terindeks
+        delay(2_000) // beri waktu galeri terindeks (gambar kita jadi yang terbaru)
         cover.phase("prep", task.phone, 40, id = task.id)
         // 1) Tombol lampir (klip) di dalam chat.
         val attach = waitNode(8_000) { waRoot(pkg)?.let { screen.findAttachButton(it) } }
@@ -929,15 +929,12 @@ class BlastAccessibilityService : AccessibilityService() {
         if (!screen.click(attach)) tapNode(attach)
         delay(1_200)
         dismissPopups(pkg, screen)
-        // 2) Pilih "Galeri" di menu Lampir (wajib). Tunggu menu lampir muncul dulu.
-        val gallery = waitNode(6_000) { waRoot(pkg)?.let { screen.findGalleryOption(it) } }
-        if (gallery == null) { diag("gallery_option_fail", pkg, task.id); performGlobalAction(GLOBAL_ACTION_BACK); return false }
-        if (!screen.click(gallery)) tapNode(gallery)
-        delay(1_500)
-        // 3) Tunggu grid galeri terbuka (bukan menu lampir lagi), lalu pilih thumbnail gambar kita.
-        val thumb = waitNode(9_000) {
-            val root = waRoot(pkg) ?: return@waitNode null
-            if (screen.isAttachSheet(root)) null else screen.findMediaThumb(root, name)
+        // 2) WhatsApp UI baru menaruh foto langsung di menu Lampir (#media_item_view). Pilih yang terbaru
+        //    (= gambar kita, baru disimpan). Bila tidak ada, buka "Galeri" dulu lalu cari lagi.
+        var thumb = waitNode(5_000) { waRoot(pkg)?.let { screen.findMediaThumb(it, name) } }
+        if (thumb == null) {
+            waRoot(pkg)?.let { screen.findGalleryOption(it) }?.let { g -> if (!screen.click(g)) tapNode(g); delay(1_500) }
+            thumb = waitNode(8_000) { waRoot(pkg)?.let { screen.findMediaThumb(it, name) } }
         }
         if (thumb == null) { diag("gallery_pick_fail", pkg, task.id); performGlobalAction(GLOBAL_ACTION_BACK); return false }
         if (!screen.click(thumb)) tapNode(thumb)

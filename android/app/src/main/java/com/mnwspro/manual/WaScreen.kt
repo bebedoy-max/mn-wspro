@@ -20,9 +20,11 @@ class WaScreen(private val pkg: String) {
 
     fun findSendButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         byId(root, "send").firstOrNull { it.isVisibleToUser }?.let { return it }
+        // Tombol kirim di layar pilih/pratinjau gambar (galeri) WhatsApp UI baru.
+        byId(root, "send_media_btn").firstOrNull { it.isVisibleToUser }?.let { return it }
         return findFirst(root) { n ->
             val d = n.contentDescription?.toString()?.trim()?.lowercase() ?: return@findFirst false
-            d in SEND_WORDS && n.isVisibleToUser
+            n.isVisibleToUser && (d in SEND_WORDS || SEND_WORDS.any { d.startsWith("$it ") && d.endsWith(" media") })
         }
     }
 
@@ -465,18 +467,33 @@ class WaScreen(private val pkg: String) {
     fun isAttachSheet(root: AccessibilityNodeInfo): Boolean =
         ATTACH_SHEET_IDS.any { id -> byId(root, id).any { it.isVisibleToUser } }
 
-    /** Thumbnail gambar kita di grid galeri: cocokkan nama file, bila tidak ada ambil yang terbaru (kiri-atas). */
+    /**
+     * Thumbnail foto kita (#media_item_view) di menu Lampir / grid galeri WhatsApp UI baru. Gambar kita baru
+     * saja disimpan, jadi yang paling baru = paling kiri-atas = milik kita. Lewati tombol kamera.
+     */
     fun findMediaThumb(root: AccessibilityNodeInfo, name: String): AccessibilityNodeInfo? {
-        val tag = name.substringBeforeLast('.').lowercase()
-        findFirst(root) { n ->
-            n.isVisibleToUser && n.isClickable &&
-                (n.contentDescription?.toString()?.lowercase()?.let { it.contains(tag) || it.contains("apro") } == true)
-        }?.let { return it }
-        // Cadangan: thumbnail bisa diklik paling kiri-atas (gambar terbaru). Lewati ikon menu lampir/kontrol chat.
-        val minH = (56 * android.content.res.Resources.getSystem().displayMetrics.density).toInt()
         var best: AccessibilityNodeInfo? = null
         var bestKey = Long.MAX_VALUE
         val r = android.graphics.Rect()
+        walk(root) { n ->
+            val id = (n.viewIdResourceName ?: "").substringAfterLast('/')
+            if (id == "media_item_view" && n.isVisibleToUser) {
+                val d = n.contentDescription?.toString()?.lowercase() ?: ""
+                if (!d.contains("camera") && !d.contains("kamera")) {
+                    n.getBoundsInScreen(r)
+                    if (r.width() > 0 && r.height() > 0) {
+                        val key = r.top.toLong() * 100000 + r.left
+                        if (key < bestKey) { best = n; bestKey = key }
+                    }
+                }
+            }
+            true
+        }
+        if (best != null) return best
+        // Cadangan (versi lama): thumbnail gambar bisa diklik paling kiri-atas, bukan ikon menu lampir/kontrol.
+        val minH = (56 * android.content.res.Resources.getSystem().displayMetrics.density).toInt()
+        var alt: AccessibilityNodeInfo? = null
+        var altKey = Long.MAX_VALUE
         walk(root) { n ->
             if (n.isClickable && n.isVisibleToUser) {
                 val id = (n.viewIdResourceName ?: "").substringAfterLast('/')
@@ -491,13 +508,13 @@ class WaScreen(private val pkg: String) {
                     n.getBoundsInScreen(r)
                     if (r.height() >= minH && r.width() >= minH) {
                         val key = r.top.toLong() * 100000 + r.left
-                        if (key < bestKey) { best = n; bestKey = key }
+                        if (key < altKey) { alt = n; altKey = key }
                     }
                 }
             }
             true
         }
-        return best
+        return alt
     }
 
     /** Kolom keterangan (caption) di layar pratinjau gambar. */
