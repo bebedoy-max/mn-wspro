@@ -11,6 +11,8 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
@@ -356,6 +358,7 @@ class BlastAccessibilityService : AccessibilityService() {
 
         // Kampanye bergambar: unduh gambar sekali (disimpan di cache aplikasi, dipakai ulang).
         var image: File? = null
+        var imageMime = task.imageMime
         if (task.imageSha != null) {
             image = try {
                 api.downloadMedia(task.imageSha, task.imageMime, File(cacheDir, MEDIA_DIR))
@@ -364,6 +367,11 @@ class BlastAccessibilityService : AccessibilityService() {
                 Engine.update { it.copy(failed = it.failed + 1) }
                 report(task, "failed", "Gagal mengunduh gambar")
                 return Outcome.FAILED
+            }
+            // Anti deteksi media identik massal: buat salinan yang sedikit berbeda untuk tiap pengiriman.
+            if (me.uniqueImage) {
+                val unique = image?.let { uniquifyImage(it) }
+                if (unique != null) { image = unique; imageMime = "image/jpeg" }
             }
         }
 
@@ -410,7 +418,7 @@ class BlastAccessibilityService : AccessibilityService() {
                 cover.phase("prep", task.phone, 35, id = task.id)
                 delay(Random.nextLong(600, 1200))
                 if (image != null) {
-                    openImageChat(pkg, task, image, withText = !typed)
+                    openImageChat(pkg, task, image, imageMime, withText = !typed)
                     // UI baru WhatsApp membuka layar "Kirim ke..." untuk gambar: pilih nomor target di situ.
                     if (!resolveImagePicker(pkg, screen, task)) {
                         performGlobalAction(GLOBAL_ACTION_BACK)
@@ -854,11 +862,11 @@ class BlastAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun openImageChat(pkg: String, task: Task, file: File, withText: Boolean = true) {
+    private fun openImageChat(pkg: String, task: Task, file: File, mime: String?, withText: Boolean = true) {
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
         grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val intent = Intent(Intent.ACTION_SEND).apply {
-            type = task.imageMime ?: "image/jpeg"
+            type = mime ?: "image/jpeg"
             setPackage(pkg)
             putExtra(Intent.EXTRA_STREAM, uri)
             if (withText) putExtra(Intent.EXTRA_TEXT, task.message)
@@ -870,6 +878,47 @@ class BlastAccessibilityService : AccessibilityService() {
             )
         }
         startActivity(intent)
+    }
+
+    /**
+     * Anti deteksi media identik massal: buat salinan gambar yang sedikit berbeda (ubah blok piksel kecil
+     * acak, tak terlihat mata) agar WhatsApp menilainya sebagai gambar berbeda tiap kirim. Mengembalikan file
+     * JPEG baru, atau null bila gagal (pemanggil memakai gambar asli). Ukuran dibatasi ~1920px (sama seperti
+     * WhatsApp mengompres gambar) agar hemat memori.
+     */
+    private suspend fun uniquifyImage(src: File): File? = withContext(Dispatchers.Default) {
+        try {
+            File(cacheDir, MEDIA_DIR).listFiles()?.forEach {
+                if (it.name.startsWith("u-") && System.currentTimeMillis() - it.lastModified() > 600_000) it.delete()
+            }
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(src.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1920) sample *= 2
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inMutable = true
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val bmp = BitmapFactory.decodeFile(src.absolutePath, opts) ?: return@withContext null
+            val bx = Random.nextInt(bmp.width)
+            val by = Random.nextInt(bmp.height)
+            for (dx in 0 until minOf(4, bmp.width - bx)) {
+                for (dy in 0 until minOf(4, bmp.height - by)) {
+                    val c = bmp.getPixel(bx + dx, by + dy)
+                    val ng = (android.graphics.Color.green(c) + Random.nextInt(-5, 6)).coerceIn(0, 255)
+                    val nb = (android.graphics.Color.blue(c) + Random.nextInt(-5, 6)).coerceIn(0, 255)
+                    bmp.setPixel(bx + dx, by + dy, android.graphics.Color.rgb(android.graphics.Color.red(c), ng, nb))
+                }
+            }
+            val out = File(cacheDir, "$MEDIA_DIR/u-${System.nanoTime()}.jpg")
+            out.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            bmp.recycle()
+            if (out.length() > 0) out else null
+        } catch (e: Throwable) {
+            null
+        }
     }
 
     // ---------------------------------------------------------------- mode Batch

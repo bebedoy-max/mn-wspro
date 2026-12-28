@@ -66,6 +66,8 @@ data class Me(
     val restSecMax: Int = 180,
     /** Simpan nomor tujuan ke kontak HP sebelum chat dibuka (diizinkan admin + dinyalakan blaster). */
     val saveContact: Boolean = false,
+    /** Tiap kiriman gambar dibuat sedikit unik (anti deteksi media identik massal). */
+    val uniqueImage: Boolean = false,
     /** Nama / foto profil WhatsApp yang dipasang sebelum blast (diatur admin); null = tidak diubah. */
     val profile: WaProfile? = null,
     val payoutAccount: PayoutAccount?,
@@ -228,6 +230,7 @@ class Api(private val prefs: Prefs) {
             restSecMin = s.optInt("rest_sec_min", 60).coerceAtLeast(10),
             restSecMax = s.optInt("rest_sec_max", 180).coerceAtLeast(s.optInt("rest_sec_min", 60).coerceAtLeast(10)),
             saveContact = s.optBoolean("save_contact", false),
+            uniqueImage = s.optBoolean("unique_image", false),
             profile = s.optJSONObject("profile")?.let { p ->
                 WaProfile(
                     name = p.optString("name").trim(),

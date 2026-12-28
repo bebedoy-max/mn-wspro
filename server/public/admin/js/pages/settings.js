@@ -62,6 +62,9 @@ export default async function settings(el) {
         ${panel({ title: 'Simpan kontak sebelum kirim', desc: 'Aplikasi HP menyimpan nomor tujuan ke kontak HP blaster sebelum chat dibuka, agar pesan pertama tidak dianggap nomor asing. Kontak buatan APRO dihapus otomatis setelah 24 jam; kontak pribadi blaster tidak disentuh. Berlaku APK 1.11.0+.',
           body: `<label class="check"><input name="save_contact_enabled" type="checkbox"> Izinkan blaster memakai Simpan Kontak</label>
             <p class="hint">Bila diizinkan, blaster menyalakan/mematikan sendiri lewat toggle Simpan Kontak di menu WhatsApp aplikasi. Dampaknya bisa dilihat di Laporan → Analisa Rate C2 → Simpan kontak.</p>` })}
+        ${panel({ title: 'Anti-deteksi gambar', desc: 'Khusus kampanye bergambar. WhatsApp lebih cepat membatasi bila gambar yang sama persis dikirim ke banyak nomor (terdeteksi sebagai media identik massal).',
+          body: `<label class="check"><input name="unique_image" type="checkbox"> Buat tiap kiriman gambar sedikit unik</label>
+            <p class="hint">Aplikasi HP mengubah gambar sangat sedikit (tak terlihat mata) sebelum tiap pengiriman, sehingga tiap gambar terlihat berbeda bagi WhatsApp. Mengurangi risiko pembatasan saat blast bergambar. Berlaku APK 1.15.4+. Tidak berpengaruh pada kampanye tanpa gambar.</p>` })}
         ${panel({ title: 'Ganti profil WhatsApp sebelum blast', desc: 'Saat blaster menekan START, aplikasi HP mengganti nama dan/atau foto profil WhatsApp blaster sesuai pengaturan ini (sekali saja; diulang bila admin menggantinya). Berlaku APK 1.15.0+.',
           body: `<label class="check"><input name="profile_enabled" type="checkbox"> Aktifkan ganti profil WhatsApp</label>
             ${field('profile_name', 'Nama profil', 'maxlength="25" autocomplete="off" placeholder="mis. Toko Sinar Jaya"', 'Maks 25 karakter. Kosongkan bila nama tidak perlu diubah.')}
