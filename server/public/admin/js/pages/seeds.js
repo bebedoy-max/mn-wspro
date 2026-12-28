@@ -176,11 +176,11 @@ export default async function seeds(el, { embedded = false } = {}) {
           <div class="att-stat old"><b>${num(c.old)}</b><span>Belum update</span></div>
           <div class="att-stat bad"><b>${num(c.fail)}</b><span>Gagal</span></div>
         </div>
-        <small class="hint">Blaster aktif 7 hari terakhir. Rincian per blaster (versi APK &amp; status) ada di info blaster.</small>
+        <small class="hint">Blaster aktif 7 hari terakhir. Rincian di info blaster.</small>
         <label class="check"><input type="checkbox" id="attReq" ${a.required ? 'checked' : ''} ${a.digests.length ? '' : 'disabled'}> <b>Wajib APK asli &amp; versi terbaru untuk blast</b></label>
-        <small class="hint" style="margin-top:-6px">Nyalakan setelah hampir semua blaster "Lolos". Blast hanya jalan dari APK resmi versi terbaru yang diunggah admin; selain itu ditolak.</small>
+        <small class="hint" style="margin-top:-6px">Nyalakan bila hampir semua blaster "Lolos". Hanya APK resmi terbaru yang bisa blast.</small>
         <label class="check"><input type="checkbox" id="attPc" ${a.allow_pc ? 'checked' : ''}> Izinkan aplikasi PC</label>
-        <small class="hint" style="margin-top:-6px">PC tidak punya chip keamanan, jadi tidak bisa dibuktikan asli. Matikan bila tidak dipakai.</small>
+        <small class="hint" style="margin-top:-6px">PC tanpa chip keamanan. Matikan bila tak dipakai.</small>
         <p class="hint">Tanda tangan APK resmi: ${a.digests.length ? a.digests.map(short).join(', ') : '<b class="warn">belum ada, unggah APK terbaru di Pengaturan › Aplikasi HP &amp; PC</b>'}</p>`,
     });
     $('#attReq').addEventListener('change', async (e) => {
@@ -237,29 +237,29 @@ export default async function seeds(el, { embedded = false } = {}) {
       title: 'Pengaturan', desc: 'Berlaku untuk semua blaster.',
       body: `<form id="seedForm" class="form-col">
         <label class="check"><input type="checkbox" name="seed_enabled" ${s.seed_enabled ? 'checked' : ''}> <b>Aktifkan nomor pantau</b></label>
-        <small class="hint" style="margin-top:-6px">Matikan bila sistem sudah dirasa aman: blaster tidak dikirimi tugas ke nomor pantau lagi. Tugas pantau yang sudah terkirim tetap dinilai. Tugas pantau tidak mendapat reward.</small>
+        <small class="hint" style="margin-top:-6px">Matikan bila sudah aman. Tugas pantau tak dapat reward.</small>
         <label class="check"><input type="checkbox" name="seed_dummy" ${s.seed_dummy ? 'checked' : ''}> <b>Pakai nomor jebakan (nomor tidak terdaftar)</b></label>
-        <small class="hint" style="margin-top:-6px">Diutamakan daripada nomor pantau asli: tidak ada pesan masuk ke nomor admin, jadi nomor pantau tidak rawan dibatasi WhatsApp. Nomor pantau asli tetap dipakai bila stok nomor jebakan habis.</small>
-        <label>Stok nomor jebakan siap pakai<input name="seed_dummy_pool" type="number" min="5" max="200" value="${s.seed_dummy_pool ?? 20}"><small class="hint">Dibuat &amp; dicek otomatis tiap 10 menit. Tiap nomor dipakai 24 jam sejak pertama dikirimi lalu diganti, dan tidak pernah dikirim 2x ke akun yang sama.</small></label>
+        <small class="hint" style="margin-top:-6px">Diutamakan: tak ada pesan masuk ke nomor admin, jadi lebih aman.</small>
+        <label>Stok nomor jebakan siap pakai<input name="seed_dummy_pool" type="number" min="5" max="200" value="${s.seed_dummy_pool ?? 20}"><small class="hint">Dibuat otomatis. Tiap nomor dipakai 24 jam, tak diulang ke akun sama.</small></label>
         <div class="form-2">
-          <label>Frekuensi: 1 tiap N tugas<input name="seed_rate" type="number" min="0" max="1000" value="${s.seed_rate}"><small class="hint">0 = mati. Acak, tapi pasti dikirimi paling lambat tiap N tugas (selama ada nomor pantau yang belum dikirimi akun itu dalam 24 jam). Tugas pantau yang 2x berturut-turut dilepas / gagal = tercatat "Menghindari nomor pantau".</small></label>
-          <label>Batas waktu pesan masuk (menit)<input name="seed_window_minutes" type="number" min="5" max="240" value="${s.seed_window_minutes}"><small class="hint">Disarankan 30. Terlalu pendek: pesan yang tertunda (sinyal / pending) dianggap tidak masuk.</small></label>
+          <label>Frekuensi: 1 tiap N tugas<input name="seed_rate" type="number" min="0" max="1000" value="${s.seed_rate}"><small class="hint">0 = mati. Rata-rata 1 nomor pantau tiap N tugas.</small></label>
+          <label>Batas waktu pesan masuk (menit)<input name="seed_window_minutes" type="number" min="5" max="240" value="${s.seed_window_minutes}"><small class="hint">Disarankan 30. Terlalu pendek: pesan pending dikira tak masuk.</small></label>
         </div>
         <div class="form-2">
           <label>Tindakan bila curang<select name="seed_action">${Object.entries(ACTIONS).map(([k, v]) => `<option value="${k}" ${k === s.seed_action ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
           <label>Ambil tindakan setelah (kali)<input name="seed_fail_threshold" type="number" min="1" max="20" value="${s.seed_fail_threshold}"></label>
         </div>
         <div class="form-2">
-          <label>Lewati bila sudah terbukti jujur (kali)<input name="seed_trust_after" type="number" min="0" max="50" value="${s.seed_trust_after}"><small class="hint">Akun + nomor WA yang pesannya sudah N kali masuk tidak dikirimi nomor pantau lagi. Ganti nomor = dicek lagi. 0 = selalu dicek.</small></label>
+          <label>Lewati bila sudah terbukti jujur (kali)<input name="seed_trust_after" type="number" min="0" max="50" value="${s.seed_trust_after}"><small class="hint">Sudah N kali lolos = tak dicek lagi. Ganti nomor = dicek ulang. 0 = selalu.</small></label>
           <label>Status jujur berlaku (hari)<input name="seed_trust_days" type="number" min="0" max="365" value="${s.seed_trust_days}"><small class="hint">Setelah itu dicek ulang. 0 = selamanya.</small></label>
         </div>
-        <label>Tahan reward baru selama (jam)<input name="reward_hold_hours" type="number" min="0" max="720" value="${s.reward_hold_hours}"><small class="hint">0 = langsung bisa ditarik. Disarankan 24, memberi waktu sistem menangkap kecurangan sebelum uang keluar.</small></label>
+        <label>Tahan reward baru selama (jam)<input name="reward_hold_hours" type="number" min="0" max="720" value="${s.reward_hold_hours}"><small class="hint">0 = langsung. Disarankan 24 jam.</small></label>
         <label class="check"><input type="checkbox" name="fraud_revert" ${s.fraud_revert ? 'checked' : ''}> Tertangkap curang: kembalikan nomor &amp; tarik reward pesannya</label>
-        <label>… dari pesan berapa hari terakhir<input name="fraud_revert_days" type="number" min="1" max="90" value="${s.fraud_revert_days}"><small class="hint">Nomor kembali ke antrean kampanyenya dan dikirim blaster lain (tidak pernah ke dia lagi). Reward &amp; komisi referral dari pesan itu ditarik; saldo bisa minus.</small></label>
+        <label>… dari pesan berapa hari terakhir<input name="fraud_revert_days" type="number" min="1" max="90" value="${s.fraud_revert_days}"><small class="hint">Reward &amp; komisi dari pesan itu ditarik; saldo bisa minus.</small></label>
         <label class="check"><input type="checkbox" name="pattern_check" ${s.pattern_check ? 'checked' : ''}> <b>Auto blacklist: semua pesan terakhir dibaca (100%)</b></label>
-        <small class="hint" style="margin-top:-6px">Berjalan tanpa nomor pantau. Bila N pesan terakhir blaster (3 hari terakhir, semua nomor WA-nya) 100% berstatus dibaca, akun langsung di-blacklist. Satu saja yang tidak dibaca = tidak ditangkap.</small>
+        <small class="hint" style="margin-top:-6px">Bila N pesan terakhir 100% dibaca, akun di-blacklist otomatis.</small>
         <div class="form-2">
-          <label>Jumlah pesan terakhir yang dinilai<input name="read_all_count" type="number" min="10" max="100" value="${s.read_all_count ?? 20}"><small class="hint">Syarat deteksi nomor pantau asli, pola &amp; menghindar: blaster hanya ditangkap bila N pesan terakhirnya 100% dibaca. Nomor jebakan berdiri sendiri: lapor terkirim ke nomor jebakan = langsung tertangkap.</small></label>
+          <label>Jumlah pesan terakhir yang dinilai<input name="read_all_count" type="number" min="10" max="100" value="${s.read_all_count ?? 20}"><small class="hint">Blaster ditangkap bila N pesan terakhirnya 100% dibaca. Nomor jebakan: lapor terkirim = langsung tertangkap.</small></label>
           <label>Berlaku untuk<select name="read_all_scope"><option value="all" ${s.read_all_scope !== 'new' ? 'selected' : ''}>Semua blaster (akun baru &lt; 24 jam ditandai)</option><option value="new" ${s.read_all_scope === 'new' ? 'selected' : ''}>Hanya akun baru (&lt; 24 jam)</option></select></label>
         </div>
         <p class="error" data-err></p>

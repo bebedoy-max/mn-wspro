@@ -29,7 +29,7 @@ export default async function withdrawals(el) {
   setPeriod('today');
   let searchTimer = null;
 
-  el.innerHTML = pageHead('Manajemen Penarikan', 'Tinjau dan proses pengajuan pencairan saldo blaster.', `
+  el.innerHTML = pageHead('Manajemen Penarikan', 'Tinjau & proses pencairan saldo blaster.', `
     <button class="ghost" id="wReload">${icon('refresh')} Muat ulang</button>
     ${can('data.export') ? `<button class="ghost" id="wExport">${icon('download')} Unduh</button>` : ''}`) + '<div class="period-bar" id="wPeriod"></div><div id="wStats" class="grid-3"></div><div id="wPanel"></div>';
 
@@ -349,7 +349,7 @@ export default async function withdrawals(el) {
           <div class="kv"><span>Diajukan</span><b>${time(w.created_at)}</b></div>
         </div>
         ${usdt ? `<label>${onchain ? 'TxID transfer (wajib, diverifikasi server)' : 'Order ID Binance (opsional)'}<input data-txid autocomplete="off"></label>` : ''}
-        <p class="hint">Transfer dulu, lalu tekan <b>Sudah dibayar</b>. Tekan <b>Cancel</b> (atau tutup pop up) bila batal: pengajuan kembali ke daftar dan bisa diproses admin lain.</p>
+        <p class="hint">Transfer dulu, lalu tekan <b>Sudah dibayar</b>. Batal: tekan <b>Cancel</b>.</p>
         <p class="error" data-err></p>
       </div>
       <div class="modal-foot spread">

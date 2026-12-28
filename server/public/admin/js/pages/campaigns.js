@@ -361,7 +361,7 @@ function readFileInto(input, ta) {
 export default async function campaigns(el) {
   const state = { filter: 'all', items: [] };
 
-  el.innerHTML = pageHead('Kampanye', 'Buat kampanye, isi nomor target, lalu jalankan. Blaster otomatis mengambil nomor dari kampanye berjalan.', `
+  el.innerHTML = pageHead('Kampanye', 'Buat kampanye, isi nomor, lalu jalankan.', `
     ${can('campaigns.manage') ? `<button id="cNew">${icon('plus')} Kampanye baru</button>` : ''}`) + '<div id="cStats" class="grid-4"></div><div id="cPanel"></div>';
 
   async function load() {
@@ -514,9 +514,9 @@ function newDialog(onDone, preset = null) {
       <div class="msg-tools"></div>
       <textarea name="message" class="msg" rows="5" maxlength="4000" placeholder="Contoh: {Halo|Hai} {nama}, ada promo spesial untuk kamu..."></textarea>
       <div class="msg-preview hidden"></div>
-      <p class="hint">Isi beberapa <b>Teks</b> berbeda (5–10 disarankan) dan pakai <b>Variasi</b> agar tiap chat berbeda. Tombol variabel seperti <b>{nama}</b> untuk kolom daftar nomor.</p>
+      <p class="hint">Isi 5–10 <b>Teks</b> berbeda + <b>Variasi</b> agar tiap chat beda. {nama} = kolom daftar nomor.</p>
       <label>Gambar (opsional)</label><div data-imgs></div>
-      <p class="hint">Harga per pesan diatur sekali untuk semua kampanye di Pengaturan &gt; Reward &amp; Penarikan.</p>
+      <p class="hint">Harga diatur di Pengaturan › Reward.</p>
       <div class="cpick-row"><span>Kode negara nomor target</span><div data-country></div></div>
       <label>Nomor target
         <textarea name="targets" rows="5" placeholder="081234567890,Budi&#10;6281298765432,Sari&#10;atau CSV dengan judul: nomor,nama,kota"></textarea></label>

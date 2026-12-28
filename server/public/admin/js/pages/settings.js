@@ -45,38 +45,38 @@ export default async function settings(el) {
     const save = `<div class="save-bar"><button type="submit">${icon('check')} Simpan pengaturan</button><span class="ok" data-ok></span><span class="error" data-err></span></div>`;
     if (state.tab === 'send') {
       $('#sBody').innerHTML = `<form id="sForm"><div class="set-flow">
-        ${panel({ title: 'Ronde kirim ulang', desc: 'Pesan yang tidak dapat reward (tanpa centang, gagal, atau belum mencapai "Reward diberikan saat") dikirim ulang lewat worker/nomor lain. Nomor tidak terdaftar di WhatsApp tidak diulang.',
+        ${panel({ title: 'Ronde kirim ulang', desc: 'Pesan tanpa reward dikirim ulang lewat nomor lain.',
           body: `<div class="form-2"><label>Maksimal ronde per pesan<select name="max_rounds"><option value="1">1 (tanpa kirim ulang)</option><option value="2">2 ronde</option><option value="3">3 ronde</option></select></label>
-            ${field('round_grace_minutes', 'Tunggu sebelum ronde berikutnya (menit)', 'type="number" min="5" max="1440"', 'Memberi waktu cek ulang centang 2 sebelum dikirim ulang')}</div>` })}
-        ${panel({ title: 'Antrean & keamanan', desc: 'Pengaturan nomor yang diklaim dan perlindungan akun WhatsApp blaster.',
-          body: `<div class="form-2">${field('claim_timeout_sec', 'Batas klaim (detik)', 'type="number" min="60"', 'Nomor kembali ke antrean bila tidak dilaporkan')}
+            ${field('round_grace_minutes', 'Tunggu sebelum ronde berikutnya (menit)', 'type="number" min="5" max="1440"', 'Jeda sebelum kirim ulang')}</div>` })}
+        ${panel({ title: 'Antrean & keamanan', desc: 'Klaim nomor & perlindungan akun.',
+          body: `<div class="form-2">${field('claim_timeout_sec', 'Batas klaim (detik)', 'type="number" min="60"', 'Kembali ke antrean bila tak dilaporkan')}
             ${field('max_attempts', 'Maks percobaan per nomor', 'type="number" min="1" max="10"')}</div>
             ${field('max_unconfirmed_streak', 'Berhenti otomatis setelah N pesan tanpa centang beruntun', 'type="number" min="1"')}` })}
-        ${panel({ title: 'Istirahat acak (anti deteksi)', desc: 'Aplikasi blaster berhenti sejenak setelah sejumlah pesan acak, dengan lama istirahat acak, agar pola kirim tidak seragam. Berlaku di mode Normal (APK 1.9.0+); blaster bisa mematikannya sendiri lewat toggle Istirahat Acak di aplikasi.',
+        ${panel({ title: 'Istirahat acak (anti deteksi)', desc: 'Jeda berkala agar pola kirim tidak seragam.',
           body: `<label class="check"><input name="rest_enabled" type="checkbox"> Aktifkan istirahat acak</label>
             <div class="form-2">${field('rest_every_min', 'Istirahat setiap minimal (pesan)', 'type="number" min="1" max="500"')}
             ${field('rest_every_max', 'Istirahat setiap maksimal (pesan)', 'type="number" min="1" max="500"')}</div>
             <div class="form-2">${field('rest_sec_min', 'Lama istirahat minimal (detik)', 'type="number" min="10" max="3600"')}
             ${field('rest_sec_max', 'Lama istirahat maksimal (detik)', 'type="number" min="10" max="3600"')}</div>
-            <p class="hint">Contoh: 5–10 pesan &amp; 60–180 detik = setelah 5 sampai 10 pesan (acak), istirahat 1 sampai 3 menit (acak).</p>` })}
-        ${panel({ title: 'Simpan kontak sebelum kirim', desc: 'Aplikasi HP menyimpan nomor tujuan ke kontak HP blaster sebelum chat dibuka, agar pesan pertama tidak dianggap nomor asing. Kontak buatan APRO dihapus otomatis setelah 24 jam; kontak pribadi blaster tidak disentuh. Berlaku APK 1.11.0+.',
+            <p class="hint">Contoh: tiap 5–10 pesan, istirahat 60–180 detik.</p>` })}
+        ${panel({ title: 'Simpan kontak sebelum kirim', desc: 'Simpan nomor jadi kontak dulu; dihapus otomatis 24 jam.',
           body: `<label class="check"><input name="save_contact_enabled" type="checkbox"> Izinkan blaster memakai Simpan Kontak</label>
-            <p class="hint">Bila diizinkan, blaster menyalakan/mematikan sendiri lewat toggle Simpan Kontak di menu WhatsApp aplikasi. Dampaknya bisa dilihat di Laporan → Analisa Rate C2 → Simpan kontak.</p>
+            <p class="hint">Blaster menyalakan/mematikan sendiri di aplikasi.</p>
             <label class="check"><input name="save_contact_force" type="checkbox"> Paksa semua blaster memakai Simpan Kontak</label>
-            <p class="hint"><b>Untuk kampanye bergambar.</b> Nomor disimpan jadi kontak dulu sebelum kirim, otomatis untuk semua blaster (tanpa perlu blaster menyalakannya), agar bisa ditemukan di layar "Kirim ke..." WhatsApp versi baru. Aplikasi akan meminta izin kontak ke blaster bila belum. Matikan lagi bila kampanye tanpa gambar.</p>` })}
-        ${panel({ title: 'Anti-deteksi gambar', desc: 'Khusus kampanye bergambar. WhatsApp lebih cepat membatasi bila gambar yang sama persis dikirim ke banyak nomor (terdeteksi sebagai media identik massal).',
+            <p class="hint">Otomatis untuk semua blaster. Untuk kampanye bergambar.</p>` })}
+        ${panel({ title: 'Anti-deteksi gambar', desc: 'Khusus kampanye bergambar.',
           body: `<label class="check"><input name="unique_image" type="checkbox"> Buat tiap kiriman gambar sedikit unik</label>
-            <p class="hint">Aplikasi HP mengubah gambar sangat sedikit (tak terlihat mata) sebelum tiap pengiriman, sehingga tiap gambar terlihat berbeda bagi WhatsApp. Mengurangi risiko pembatasan saat blast bergambar. Berlaku APK 1.15.4+. Tidak berpengaruh pada kampanye tanpa gambar.</p>
+            <p class="hint">Tiap gambar dibuat sedikit beda agar tak terdeteksi massal.</p>
             <label class="check"><input name="image_via_gallery" type="checkbox"> Lampirkan gambar dari galeri (jalan baru)</label>
-            <p class="hint"><b>Untuk WhatsApp versi baru yang gagal kirim gambar.</b> Aplikasi menyimpan gambar ke galeri lalu melampirkannya dari dalam chat (tombol 📎 → Galeri), bukan lewat layar "Kirim ke..." yang tak menemukan nomor asing. Berlaku APK 1.15.5+. <b>Uji dulu di beberapa HP</b> — bila gagal, kejadiannya tercatat di Diagnosa (attach_fail / gallery_pick_fail) untuk disesuaikan.</p>` })}
-        ${panel({ title: 'Ganti profil WhatsApp sebelum blast', desc: 'Saat blaster menekan START, aplikasi HP mengganti nama dan/atau foto profil WhatsApp blaster sesuai pengaturan ini (sekali saja; diulang bila admin menggantinya). Berlaku APK 1.15.0+.',
+            <p class="hint">Lampirkan gambar dari dalam chat. Untuk WhatsApp versi baru.</p>` })}
+        ${panel({ title: 'Ganti profil WhatsApp sebelum blast', desc: 'Ganti nama/foto profil WhatsApp saat START.',
           body: `<label class="check"><input name="profile_enabled" type="checkbox"> Aktifkan ganti profil WhatsApp</label>
-            ${field('profile_name', 'Nama profil', 'maxlength="25" autocomplete="off" placeholder="mis. Toko Sinar Jaya"', 'Maks 25 karakter. Kosongkan bila nama tidak perlu diubah.')}
+            ${field('profile_name', 'Nama profil', 'maxlength="25" autocomplete="off" placeholder="mis. Toko Sinar Jaya"', 'Maks 25 karakter. Kosongkan bila tak diubah.')}
             <div class="opt-field"><span>Foto profil</span><div id="pfBox"></div>
               <div class="row-btns"><button type="button" class="ghost sm" id="pfPick">${icon('image')} Pilih foto</button><input type="file" id="pfFile" accept="image/jpeg,image/png,image/webp" hidden>
               <button type="button" class="ghost sm" id="pfDel">${icon('x')} Hapus foto</button></div>
-              <span class="hint">JPG/PNG/WebP, maks 5 MB, sebaiknya persegi. Tanpa foto = foto tidak diubah.</span></div>
-            <p class="hint">Blaster diberi tahu di aplikasi bahwa profil WhatsApp-nya akan diganti. Bila gagal (mis. versi WhatsApp berbeda), blast tetap berjalan dan kejadiannya tercatat di diagnosa.</p>` })}
+              <span class="hint">JPG/PNG/WebP, maks 5 MB, sebaiknya persegi.</span></div>
+            <p class="hint">Bila gagal, blast tetap jalan; tercatat di Diagnosa.</p>` })}
       </div>${save}</form>`;
       const pfShow = () => {
         const sha = state.settings.profile_photo_sha;
@@ -102,26 +102,26 @@ export default async function settings(el) {
       });
     } else if (state.tab === 'money') {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
-        ${panel({ title: 'Reward', desc: 'Berlaku untuk semua kampanye; tidak perlu diisi lagi saat membuat kampanye.',
+        ${panel({ title: 'Reward', desc: 'Berlaku untuk semua kampanye.',
           body: `<div class="form-2"><div class="opt-field"><label class="check"><input name="reward_image_enabled" type="checkbox"> Aktifkan "Pakai gambar"</label>
-            ${field('reward_per_message', 'Harga per pesan dengan gambar (Rp)', 'type="number" min="0" step="1"', 'Worker memilih "Pakai gambar"')}</div>
+            ${field('reward_per_message', 'Harga per pesan dengan gambar (Rp)', 'type="number" min="0" step="1"', 'Worker pilih "Pakai gambar"')}</div>
             <div class="opt-field"><label class="check"><input name="reward_text_enabled" type="checkbox"> Aktifkan "Tanpa gambar"</label>
-            ${field('reward_per_message_text', 'Harga per pesan tanpa gambar (Rp)', 'type="number" min="0" step="1"', 'Worker memilih "Tanpa gambar", atau kampanye tanpa gambar. Mode Batch ikut mati bila ini dimatikan.')}</div></div>
-            <p class="hint">Pilihan yang tidak dicentang tidak tampil di aplikasi blaster; bila hanya satu yang aktif, aplikasi otomatis memakai pilihan itu. Minimal satu harus aktif.</p>
+            ${field('reward_per_message_text', 'Harga per pesan tanpa gambar (Rp)', 'type="number" min="0" step="1"', 'Worker pilih "Tanpa gambar". Batch ikut mati bila ini mati.')}</div></div>
+            <p class="hint">Minimal satu aktif; bila satu, aplikasi otomatis memakainya.</p>
             <label>Reward diberikan saat<select name="reward_on"><option value="sent">Centang 1 (terkirim)</option>
             <option value="delivered">Centang 2 (diterima)</option><option value="read">Centang biru (dibaca)</option></select></label>
             ${field('min_withdraw', 'Minimal penarikan (Rp)', 'type="number" min="0"')}
-            <div class="form-2">${field('withdraw_fee', 'Biaya penarikan (Rp)', 'type="number" min="0"', 'Dipotong dari jumlah yang diajukan')}
+            <div class="form-2">${field('withdraw_fee', 'Biaya penarikan (Rp)', 'type="number" min="0"', 'Dipotong dari jumlah')}
             ${field('max_withdrawals_per_day', 'Maks penarikan per hari', 'type="number" min="0" max="100"', '0 = tanpa batas')}</div>
             <label class="check"><input name="payout_local_enabled" type="checkbox"> Izinkan penarikan ke bank &amp; e-wallet</label>${save}` })}
-        <div>${panel({ title: 'Bank & e-wallet penarikan', desc: 'Pilihan di aplikasi saat blaster mengisi rekening; nomor dicek sesuai digit min/maks.',
+        <div>${panel({ title: 'Bank & e-wallet penarikan', desc: 'Pilihan rekening di aplikasi; digit dicek min/maks.',
           body: '<div id="provTable" class="prov-scroll"></div><div class="row-btns top"><button type="button" class="ghost sm" id="provAdd">' + icon('plus') + ' Tambah</button><button type="button" class="sm" id="provSave">Simpan daftar</button></div>' })}</div>
       </div></form>`;
       renderProviders();
     } else if (state.tab === 'usdt') {
       const net = (n, label) => `<label class="check"><input type="checkbox" data-arr="usdt_networks" value="${n}"> ${label}</label>`;
       $('#sBody').innerHTML = `<form id="sForm"><div class="set-flow">
-        ${panel({ title: 'Penarikan USDT & Binance Pay', desc: 'Saldo tetap Rupiah. USDT = (jumlah - biaya penarikan) / kurs - biaya jaringan. Kurs dikunci saat blaster mengajukan.',
+        ${panel({ title: 'Penarikan USDT & Binance Pay', desc: 'Saldo tetap Rupiah; kurs dikunci saat blaster mengajukan.',
           body: `<label class="check"><input name="usdt_enabled" type="checkbox"> Aktifkan penarikan USDT</label>
             ${(() => {
               const st = state.settings;
@@ -131,7 +131,7 @@ export default async function settings(el) {
                 ? `<p class="ok">Tampil di aplikasi blaster: <b>${on.join(', ')}</b></p>`
                 : `<p class="warn"><b>Belum tampil di aplikasi blaster.</b> ${st.usdt_enabled ? 'Centang minimal satu jaringan di bawah' : 'Centang "Aktifkan penarikan USDT" dan jaringannya'}, lalu Simpan.</p>`;
             })()}
-            <p class="hint">Jaringan yang tersedia untuk blaster:</p>
+            <p class="hint">Jaringan tersedia:</p>
             ${net('trc20', 'USDT TRC20 (Tron)')}${net('bep20', 'USDT BEP20 (BNB Smart Chain)')}${net('erc20', 'USDT ERC20 (Ethereum)')}${net('binance', 'Binance Pay (Binance ID)')}
             <div class="form-2">${field('usdt_min', 'Minimal diterima on-chain (USDT)', 'type="number" min="0" step="0.01"')}
             ${field('usdt_min_binance', 'Minimal diterima Binance Pay (USDT)', 'type="number" min="0" step="0.01"')}</div>${save}` })}
@@ -139,18 +139,18 @@ export default async function settings(el) {
           body: `<label>Sumber kurs<select name="usdt_rate_mode"><option value="manual">Manual</option><option value="auto">Otomatis (Indodax + selisih)</option></select></label>
             <div class="form-2">${field('usdt_rate_manual', 'Kurs manual (Rp)', 'type="number" min="0"')}
             ${field('usdt_rate_spread', 'Selisih di atas Indodax (%)', 'type="number" min="0" max="50" step="0.1"')}</div>` })}
-        ${panel({ title: 'Biaya jaringan & verifikasi', desc: 'Biaya jaringan (USDT) dipotong dari jumlah yang diterima blaster.',
+        ${panel({ title: 'Biaya jaringan & verifikasi', desc: 'Biaya jaringan dipotong dari yang diterima blaster.',
           body: `<div class="form-2">${field('usdt_fee_trc20', 'TRC20', 'type="number" min="0" step="0.01"')}${field('usdt_fee_bep20', 'BEP20', 'type="number" min="0" step="0.01"')}
             ${field('usdt_fee_erc20', 'ERC20', 'type="number" min="0" step="0.01"')}${field('usdt_fee_binance', 'Binance Pay', 'type="number" min="0" step="0.01"')}</div>
-            <label class="check"><input name="usdt_verify_required" type="checkbox"> Wajib TxID yang lolos verifikasi on-chain saat menandai dibayar</label>
-            ${field('tronscan_api_key', 'TronScan API key (opsional)', 'autocomplete="off"', 'Mengurangi batas permintaan saat verifikasi TRC20')}` })}
+            <label class="check"><input name="usdt_verify_required" type="checkbox"> Wajib TxID terverifikasi saat tandai dibayar</label>
+            ${field('tronscan_api_key', 'TronScan API key (opsional)', 'autocomplete="off"', 'Mengurangi batas permintaan TRC20')}` })}
       </div></form>`;
       api('GET', '/admin/usdt/rate').then(({ rate }) => {
         $('#rateNow').textContent = rate ? `Kurs berlaku sekarang: ${rp(rate.rate)} (${rate.source === 'manual' ? 'manual' : `Indodax ${rp(rate.market)} + selisih`})` : 'Kurs belum tersedia: isi kurs manual atau periksa koneksi ke Indodax.';
       }).catch(() => {});
     } else if (state.tab === 'referral') {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
-        ${panel({ title: 'Program referral', desc: 'Upline mendapat komisi Rp tetap untuk setiap pesan berbayar yang dikirim downline-nya.',
+        ${panel({ title: 'Program referral', desc: 'Upline dapat komisi Rp per pesan berbayar downline.',
           body: `<label>Jumlah level<select name="referral_levels"><option value="0">Mati</option><option value="1">1 level</option><option value="2">2 level</option><option value="3">3 level</option></select></label>
             <div class="form-2">${field('referral_rate_l1', 'Komisi level 1 (Rp/pesan)', 'type="number" min="0"')}${field('referral_rate_l2', 'Komisi level 2 (Rp/pesan)', 'type="number" min="0"')}</div>
             ${field('referral_rate_l3', 'Komisi level 3 (Rp/pesan)', 'type="number" min="0"')}${save}` })}
@@ -161,17 +161,17 @@ export default async function settings(el) {
       </div></form>`;
     } else if (state.tab === 'telegram') {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2"><div>
-        ${panel({ title: 'Bantuan & support', desc: 'Tombol chat mengambang di aplikasi worker membuka akun Telegram official ini.',
-          body: field('support_telegram', 'Username Telegram official', 'placeholder="aprobc_official" autocomplete="off"', 'Tanpa @. Kosongkan untuk menyembunyikan tombol chat.') })}
-        ${panel({ title: 'Bot Telegram', desc: 'Dipakai untuk menghubungkan akun Telegram worker, cek anggota channel, dan posting bukti penarikan.',
-          body: `${field('telegram_bot_token', 'Token bot', 'type="password" autocomplete="off" placeholder="123456789:AA..."', 'Buat bot di @BotFather lalu tempel tokennya. Jadikan bot ini <b>admin</b> di channel pembayaran.')}` })}
+        ${panel({ title: 'Bantuan & support', desc: 'Tombol chat di aplikasi membuka Telegram ini.',
+          body: field('support_telegram', 'Username Telegram official', 'placeholder="aprobc_official" autocomplete="off"', 'Tanpa @. Kosongkan untuk menyembunyikan.') })}
+        ${panel({ title: 'Bot Telegram', desc: 'Untuk tautkan Telegram worker, cek channel, posting bukti.',
+          body: `${field('telegram_bot_token', 'Token bot', 'type="password" autocomplete="off" placeholder="123456789:AA..."', 'Buat bot di @BotFather, tempel token. Jadikan bot admin channel.')}` })}
         </div>
-        ${panel({ title: 'Channel pembayaran', desc: 'Bukti penarikan yang disetujui diposting ke channel (nama & rekening disamarkan).',
+        ${panel({ title: 'Channel pembayaran', desc: 'Bukti penarikan diposting ke channel (disamarkan).',
           body: `<label class="check"><input name="payout_channel_enabled" type="checkbox"> Posting bukti penarikan ke channel</label>
             ${field('payout_channel_chat_id', 'ID channel', 'placeholder="-1001234567890 atau @namachannel" autocomplete="off"')}
-            ${field('payout_channel_link', 'Tautan join channel', 'placeholder="https://t.me/namachannel" autocomplete="off"', 'Ditunjukkan ke worker yang belum join')}
+            ${field('payout_channel_link', 'Tautan join channel', 'placeholder="https://t.me/namachannel" autocomplete="off"', 'Untuk worker yang belum join')}
             <label class="check"><input name="payout_channel_require_join" type="checkbox"> Wajib join channel sebelum menarik saldo</label>
-            <p class="hint">Worker menghubungkan akun Telegram-nya lewat bot (Pengaturan aplikasi), lalu diperiksa sudah join atau belum saat menekan Tarik.</p>
+            <p class="hint">Worker tautkan Telegram di aplikasi; dicek saat Tarik.</p>
             <div class="row-btns">${save.replace('<div class="save-bar">', '<div class="save-bar" style="margin:0">')}<button type="button" class="ghost" id="tgTest">${icon('send')} Kirim pesan uji</button></div>` })}
       </div></form>`;
       fillForm();
@@ -194,7 +194,7 @@ export default async function settings(el) {
       loadAccess();
       return;
     } else if (state.tab === 'apk') {
-      $('#sBody').innerHTML = `${panel({ title: 'Aplikasi aktif', desc: 'Matikan salah satu bila sementara tidak ingin dipakai blast. Blaster yang sedang memakai aplikasi yang dimatikan tidak bisa mengambil tugas baru; tombol unduhnya hilang dari landing page.',
+      $('#sBody').innerHTML = `${panel({ title: 'Aplikasi aktif', desc: 'Nonaktifkan sementara. Blaster yang memakainya tak bisa ambil tugas baru.',
         body: `<label class="check"><input type="checkbox" id="hpOn"${state.settings.hp_enabled !== false ? ' checked' : ''}> <span>${platBadge('hp')}<b>APRO BC HP</b> (aplikasi Android)</span></label>
           <label class="check"><input type="checkbox" id="pcOn"${state.settings.pc_enabled !== false ? ' checked' : ''}> <span>${platBadge('pc')}<b>APRO BC PC</b> (aplikasi Windows)</span></label>
           <div class="row-btns top"><button type="button" id="platSave">Simpan</button></div>` })}
@@ -204,13 +204,13 @@ export default async function settings(el) {
           <li>Blaster mendapat notifikasi <b>Update tersedia</b> (dicek tiap 30 menit, saat aplikasi dibuka, dan saat blast).</li>
           <li>Blaster tekan <b>Update sekarang</b> → APK terunduh → <b>Instal</b>. Tanpa uninstall, akun & saldo aman.</li>
           <li>Centang <b>Update wajib</b> bila versi lama harus berhenti dipakai (START dikunci).</li></ol>
-          <p class="hint">Link unduh tetap untuk blaster baru: <a href="/apk" target="_blank" rel="noopener">${location.origin}/apk</a></p>` })}
+          <p class="hint">Link unduh: <a href="/apk" target="_blank" rel="noopener">${location.origin}/apk</a></p>` })}
         <div id="pcPanel"></div>${panel({ title: 'Cara update aplikasi PC',
         body: `<ol class="steps"><li>GitHub Actions (repo APRO PC) membuat installer <b>APRO-BC-PC-Setup-x.y.z.exe</b>.</li>
           <li>Unduh installer dari Actions, lalu unggah di sini.</li>
           <li>Aplikasi PC blaster mengunduh update otomatis di latar belakang dan memasangnya saat ditutup / tombol <b>Pasang update</b>.</li>
           <li>Centang <b>Update wajib</b> bila versi lama harus berhenti dipakai.</li></ol>
-          <p class="hint">Landing page PC: <a href="/pc" target="_blank" rel="noopener">${location.origin}/pc</a> · unduh langsung: <a href="/download/pc" target="_blank" rel="noopener">${location.origin}/download/pc</a></p>` })}</div>`;
+          <p class="hint">Unduh: <a href="/pc" target="_blank" rel="noopener">${location.origin}/pc</a> · <a href="/download/pc" target="_blank" rel="noopener">langsung</a></p>` })}</div>`;
       loadApk();
       loadPc();
       $('#platSave').addEventListener('click', async () => {
@@ -226,14 +226,14 @@ export default async function settings(el) {
       return;
     } else {
       $('#sBody').innerHTML = `<form id="sForm"><div class="grid-2">
-        ${panel({ title: 'Landing page', desc: 'Halaman yang tampil saat pengunjung membuka alamat utama. Admin login lewat /admin.',
+        ${panel({ title: 'Landing page', desc: 'Halaman depan untuk pengunjung. Admin login lewat /admin.',
           body: `<label>Tampilan<select name="landing_variant">${[[1, 'Teal Glass'], [2, 'Neon Gold'], [3, 'Clean Light'], [4, 'Phone Mockup'], [5, 'Bold Gradient']]
             .map(([v, n]) => `<option value="${v}">${v}. ${n}</option>`).join('')}</select></label>
             <p class="hint">Pratinjau: ${[1, 2, 3, 4, 5].map((v) => `<a href="/landing/v${v}.html" target="_blank" rel="noopener">${v}</a>`).join(' · ')}</p>` })}
         ${panel({ title: 'Pendaftaran', body: `<label class="check"><input name="allow_register" type="checkbox"> Izinkan blaster mendaftar sendiri dari aplikasi</label>
-          <label class="check"><input name="require_telegram" type="checkbox"> Akun baru wajib menautkan Telegram (satu akun Telegram hanya untuk satu akun)</label>
-          <p class="hint">Akun baru belum bisa blast / menarik saldo sebelum Telegram tertaut. Berlaku bila bot Telegram sudah diatur di tab Telegram. Telegram yang sudah tertaut ke akun lain selalu ditolak.</p>
-          <p class="hint">Bila dimatikan, akun blaster hanya bisa dibuat admin dari menu Pengguna.</p>` })}
+          <label class="check"><input name="require_telegram" type="checkbox"> Akun baru wajib menautkan Telegram (satu Telegram = satu akun)</label>
+          <p class="hint">Butuh bot Telegram aktif. Satu Telegram tak bisa dipakai dua akun.</p>
+          <p class="hint">Bila mati, akun hanya dibuat admin dari menu Pengguna.</p>` })}
       </div>${save}</form>`;
     }
     fillForm();
@@ -379,13 +379,13 @@ export default async function settings(el) {
     if (a && !permDraft) permDraft = [...a.permissions];
     const same = a && permDraft.length === a.permissions.length && permDraft.every((k) => a.permissions.includes(k));
     const info = panel({ title: 'Cara kerja', body: `<ul class="steps">
-      <li><b>Super admin</b> selalu punya semua hak dan satu-satunya yang bisa membuka Pengaturan & Notifikasi.</li>
-      <li>Admin yang <b>belum diatur</b> memakai hak bawaan admin (sama seperti sebelum fitur ini).</li>
-      <li>Admin tamu yang hanya boleh melihat: pilih paket <b>Lihat saja (tamu)</b>. Semua tombol aksi disembunyikan dan ditolak server.</li>
-      <li>Perubahan berlaku saat admin tersebut memuat ulang halaman / membuka menu lain.</li>
+      <li><b>Super admin</b> punya semua hak; hanya ia yang bisa buka Pengaturan & Notifikasi.</li>
+      <li>Admin <b>belum diatur</b> memakai hak bawaan.</li>
+      <li>Hanya boleh lihat: pilih paket <b>Lihat saja (tamu)</b>.</li>
+      <li>Berlaku saat admin memuat ulang halaman.</li>
       <li>Akun admin baru dibuat dari menu <a href="#/users">Pengguna</a> (peran Admin).</li></ul>` });
     if (!perm.admins.length) {
-      host.innerHTML = `<div class="grid-2-1">${panel({ title: 'Hak akses admin', body: '<div class="empty-mini">Belum ada akun admin biasa. Buat akun dengan peran Admin di menu Pengguna.</div>' })}${info}</div>`;
+      host.innerHTML = `<div class="grid-2-1">${panel({ title: 'Hak akses admin', body: '<div class="empty-mini">Belum ada admin biasa. Buat di menu Pengguna (peran Admin).</div>' })}${info}</div>`;
       return;
     }
     const groups = perm.groups.map((g) => `<div class="perm-group"><h4>${g.label}</h4>${perm.defs.filter((d) => d.group === g.id).map((d) => `

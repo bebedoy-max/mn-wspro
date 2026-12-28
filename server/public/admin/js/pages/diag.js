@@ -20,7 +20,7 @@ const KIND_INFO = {
 export default async function diag(el) {
   const state = { kind: '', q: '', data: null };
 
-  el.innerHTML = pageHead('Diagnosa', 'Rekaman isi layar WhatsApp dari aplikasi blaster saat ada kendala (3 hari terakhir). Pakai ini saat blast banyak gagal: buka satu catatan "send_missing"/"picker", lalu salin isinya untuk perbaikan.')
+  el.innerHTML = pageHead('Diagnosa', 'Rekaman layar WhatsApp blaster saat ada kendala (3 hari terakhir).')
     + `<div class="diag-bar"><input id="dq" placeholder="Cari username atau isi layar..." autocomplete="off"></div>
        <div id="dKinds" class="diag-kinds"></div><div id="dList"></div>`;
 

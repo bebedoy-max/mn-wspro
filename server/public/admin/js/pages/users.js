@@ -18,7 +18,7 @@ export default async function users(el) {
     return `<button type="button" class="th-sort${on ? ' on' : ''}" data-usort="${key}">${label}<i>${arrow}</i></button>`;
   };
 
-  el.innerHTML = pageHead('Manajemen Pengguna', 'Daftar blaster & admin beserta saldo, pengiriman, dan rekening penarikan.', `
+  el.innerHTML = pageHead('Manajemen Pengguna', 'Daftar blaster & admin: saldo, pengiriman, rekening.', `
     ${can('data.export') ? `<button class="ghost" id="uExport">${icon('download')} Unduh Excel</button>` : ''}
     ${can('users.create') ? `<button id="uAdd">${icon('plus')} Tambah akun</button>` : ''}`) + '<div id="uStats" class="grid-4"></div><div id="uPanel"></div>';
 

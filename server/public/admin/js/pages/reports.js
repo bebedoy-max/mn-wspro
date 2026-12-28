@@ -5,7 +5,7 @@ import { COUNTRIES } from '../countries.js';
 const wibDate = (offsetDays = 0) => new Date(Date.now() + 7 * 3600_000 - offsetDays * 86400_000).toISOString().slice(0, 10);
 
 export default async function reports(el) {
-  el.innerHTML = pageHead('Laporan', 'Rekap pengiriman, reward, dan penarikan per tanggal (WIB). Unduh dalam format Excel.',
+  el.innerHTML = pageHead('Laporan', 'Rekap pengiriman, reward & penarikan per tanggal (WIB).',
     `<button id="anaBtn">${icon('check')} Analisa Rate C2</button>`) + `
     <section class="panel"><div class="panel-body">
       <div class="filter-row">
@@ -158,7 +158,7 @@ export default async function reports(el) {
         Hijau = ≥ 5 poin di atas rata-rata, merah = ≥ 5 poin di bawah. Baris abu-abu: kurang dari 30 pesan terkirim (belum bisa disimpulkan).</p>
         ${tabs(DIM_TABS, dim, 'data-dim')}
         ${table(heads, rows, 'Belum ada data di rentang ini', 'ana-tbl')}
-        <p class="hint">Rate centang 2 = pesan centang 2 / dibaca dibagi pesan terkirim (centang 1+). Pesan ke nomor pantau tidak dihitung.</p>`;
+        <p class="hint">Rate centang 2 = centang 2+ / terkirim. Nomor pantau tak dihitung.</p>`;
   }
   $('#anaBtn').addEventListener('click', openAnalysis);
 
