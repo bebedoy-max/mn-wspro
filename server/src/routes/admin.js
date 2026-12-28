@@ -961,6 +961,25 @@ adminRouter.get('/attest', requireSuperAdmin, wrap(async (_req, res) => {
 adminRouter.get('/devices', requireSuperAdmin, wrap(async (_req, res) => {
   res.json(await deviceSummary());
 }));
+// Diagnosa aplikasi blaster: rekaman isi layar WhatsApp saat gagal (tombol kirim tak ada, layar pilih kontak, dll.),
+// untuk menyesuaikan pembacaan layar ketika UI WhatsApp berubah. 3 hari terakhir.
+adminRouter.get('/diag', requireSuperAdmin, wrap(async (req, res) => {
+  const kind = String(req.query.kind || '').trim().slice(0, 40);
+  const q = String(req.query.q || '').trim().slice(0, 60);
+  const vals = [];
+  const where = ["d.created_at > now() - interval '3 days'"];
+  if (kind) { vals.push(kind); where.push(`d.kind = $${vals.length}`); }
+  if (q) { vals.push(`%${q}%`); where.push(`(u.username ilike $${vals.length} or d.detail ilike $${vals.length})`); }
+  const { rows } = await pool.query(
+    `select d.id, u.username, d.kind, d.app_version, d.detail, d.target_id, d.created_at
+     from app_diag d join users u on u.id = d.user_id
+     where ${where.join(' and ')} order by d.created_at desc limit 80`, vals,
+  );
+  const { rows: kinds } = await pool.query(
+    "select kind, count(*)::int as n from app_diag where created_at > now() - interval '3 days' group by kind order by n desc",
+  );
+  res.json({ items: rows, kinds });
+}));
 adminRouter.get('/fraud', perm('page.seeds'), wrap(async (req, res) => {
   const size = Math.min(300, Math.max(1, Number(req.query.size) || 300));
   const page = Math.max(1, Math.floor(Number(req.query.page) || 1));

@@ -893,3 +893,14 @@ td.hbar i { display: block; height: 8px; border-radius: 4px; background: var(--b
 .dm-sum .dm-res > b { display: none; }
 .dm-open { margin-top: 12px; width: 100%; }
 @media (max-width: 640px) { .dm-stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- Diagnosa (rekaman layar WhatsApp) ---------- */
+.diag-bar { margin-bottom: 12px; }
+.diag-bar input { width: 100%; max-width: 420px; }
+.diag-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--card); color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer; }
+.chip.active { background: var(--brand); color: var(--brand-ink); border-color: transparent; }
+.chip b { font-weight: 800; }
+.diag-card { margin-bottom: 12px; }
+.diag-dump { margin: 0; max-height: 360px; overflow: auto; background: rgb(0 0 0 / .28); border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: var(--text); }
+.empty-mini { padding: 16px; border: 1px dashed var(--line-soft); border-radius: 12px; color: var(--muted); text-align: center; }
