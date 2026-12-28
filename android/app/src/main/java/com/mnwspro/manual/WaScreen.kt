@@ -44,10 +44,49 @@ class WaScreen(private val pkg: String) {
     }
 
     /** Layar pilih penerima "Send to..." (muncul bila WhatsApp mengabaikan nomor tujuan). */
-    fun isContactPicker(root: AccessibilityNodeInfo): Boolean = findFirst(root) { n ->
-        val t = n.text?.toString()?.trim()?.lowercase() ?: return@findFirst false
-        t.length <= 20 && PICKER_WORDS.any { t.startsWith(it) }
-    } != null
+    fun isContactPicker(root: AccessibilityNodeInfo): Boolean {
+        // UI baru WhatsApp: layar "Kirim ke..." memakai id contactpicker_row_*.
+        if (byId(root, "contactpicker_row_container").any { it.isVisibleToUser } ||
+            byId(root, "contactpicker_row_name").any { it.isVisibleToUser }
+        ) return true
+        return findFirst(root) { n ->
+            val t = n.text?.toString()?.trim()?.lowercase() ?: return@findFirst false
+            t.length <= 20 && PICKER_WORDS.any { t.startsWith(it) }
+        } != null
+    }
+
+    /** Tombol/ikon cari di layar "Kirim ke...". */
+    fun findPickerSearch(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        byId(root, "menuitem_search").firstOrNull { it.isVisibleToUser }
+            ?: findFirst(root) { n ->
+                val d = n.contentDescription?.toString()?.let(::menuText) ?: ""
+                n.isVisibleToUser && SEARCH_WORDS.any { d == it }
+            }
+
+    /** Kolom ketik pencarian (setelah ikon cari ditekan). */
+    fun findPickerInput(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        findFirst(root) { n -> n.isEditable && n.isVisibleToUser }
+
+    /**
+     * Baris di layar "Kirim ke..." yang nomornya cocok dengan [tailDigits] (ekor digit nomor target).
+     * Melewati "Status saya", "(Anda)"/"diri sendiri". Mengembalikan baris yang bisa diklik.
+     */
+    fun findPickerRow(root: AccessibilityNodeInfo, tailDigits: String): AccessibilityNodeInfo? {
+        if (tailDigits.length < 6) return null
+        val name = findFirst(root) { n ->
+            if ((n.viewIdResourceName ?: "").substringAfterLast('/') != "contactpicker_row_name" || !n.isVisibleToUser) return@findFirst false
+            val t = n.text?.toString() ?: return@findFirst false
+            val low = t.lowercase()
+            if (low.contains("(anda)") || low.contains("(you)") || low.contains("diri sendiri") ||
+                low.contains("status saya") || low.contains("my status")
+            ) return@findFirst false
+            t.filter { it.isDigit() }.contains(tailDigits)
+        } ?: return null
+        var p: AccessibilityNodeInfo? = name
+        var depth = 0
+        while (p != null && depth < 6) { if (p.isClickable && p.isEnabled) return p; p = p.parent; depth++ }
+        return name
+    }
 
     /**
      * Chat ke nomor sendiri: WhatsApp menandainya "(Anda)" / "(You)" / "Kirim pesan ke diri sendiri".

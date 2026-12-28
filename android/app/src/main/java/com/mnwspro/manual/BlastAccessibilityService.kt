@@ -411,6 +411,15 @@ class BlastAccessibilityService : AccessibilityService() {
                 delay(Random.nextLong(600, 1200))
                 if (image != null) {
                     openImageChat(pkg, task, image, withText = !typed)
+                    // UI baru WhatsApp membuka layar "Kirim ke..." untuk gambar: pilih nomor target di situ.
+                    if (!resolveImagePicker(pkg, screen, task)) {
+                        performGlobalAction(GLOBAL_ACTION_BACK)
+                        diag("picker", pkg, task.id)
+                        Engine.status("${task.phone}: WhatsApp membuka layar pilih kontak, nomor tak ditemukan")
+                        Engine.update { it.copy(failed = it.failed + 1) }
+                        report(task, "failed", "WhatsApp membuka layar pilih kontak (UI baru)")
+                        return Outcome.FAILED
+                    }
                     if (typed && !typeCaption(pkg, screen, task)) {
                         performGlobalAction(GLOBAL_ACTION_BACK)
                         Engine.status("${task.phone}: gagal mengetik keterangan gambar")
@@ -789,6 +798,57 @@ class BlastAccessibilityService : AccessibilityService() {
             if (screen.findEntry(root) != null && screen.findSendButton(root) != null) {
                 delay(Random.nextLong(400, 900))
                 return typeMessage(pkg, screen, task.message, task)
+            }
+        }
+        return false
+    }
+
+    /**
+     * UI baru WhatsApp: berbagi gambar (ACTION_SEND) tidak lagi langsung membuka chat tujuan, tapi layar
+     * "Kirim ke..." (contact picker). Pilih baris nomor target di situ (lewat pencarian bila perlu) agar gambar
+     * masuk ke chat yang benar. Mengembalikan true bila sudah di pratinjau gambar; false bila nomor tak
+     * ditemukan (gambar TIDAK dikirim ke siapa pun — aman).
+     */
+    private suspend fun resolveImagePicker(pkg: String, screen: WaScreen, task: Task): Boolean {
+        val digits = task.phone.filter { it.isDigit() }
+        val tail = digits.takeLast(10)
+        var searched = false
+        var sawPicker = false
+        val start = SystemClock.elapsedRealtime()
+        val deadline = start + 16_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            delay(600)
+            if (dismissPopups(pkg, screen)) continue
+            val root = waRoot(pkg) ?: continue
+            val picker = screen.isContactPicker(root)
+            if (!picker) {
+                // Terima pratinjau gambar hanya setelah picker sempat muncul (UI baru) atau 3,5 dtk berlalu tanpa
+                // picker (UI lama langsung ke pratinjau), agar chat lama yang sekejap masih tampil tidak salah dikira.
+                val preview = screen.findSendButton(root) != null || screen.findEntry(root) != null
+                if (preview && (sawPicker || SystemClock.elapsedRealtime() - start > 3_500)) return true
+                continue
+            }
+            sawPicker = true
+            val row = screen.findPickerRow(root, tail)
+            if (row != null) {
+                if (!screen.click(row)) tapNode(row)
+                delay(1000)
+                continue // putaran berikut memastikan sudah pindah ke pratinjau
+            }
+            // Belum tampak: buka pencarian, ketik nomor sekali, lalu tunggu barisnya muncul.
+            if (!searched) {
+                val search = screen.findPickerSearch(root)
+                if (search != null) {
+                    if (!screen.click(search)) tapNode(search)
+                    delay(800)
+                    val input = waRoot(pkg)?.let { screen.findPickerInput(it) }
+                    if (input != null) {
+                        val args = Bundle().apply {
+                            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, digits)
+                        }
+                        if (input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) searched = true
+                    }
+                }
             }
         }
         return false
