@@ -201,6 +201,17 @@ class WaScreen(private val pkg: String) {
         }
     }
 
+    /**
+     * Bottom sheet promosi WhatsApp (mis. "tautkan profil Bisnis ke Facebook") yang menghalangi navigasi:
+     * ada gagang (#wds_bottom_sheet_handle_view) + tombol sekunder "Nanti" / "Not now" (#secondary_button).
+     * Mengembalikan tombol sekunder untuk ditutup. Bukan layar izin (ditangani terpisah).
+     */
+    fun findPromoDismiss(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (byId(root, "wds_bottom_sheet_handle_view").none { it.isVisibleToUser }) return null
+        if (byId(root, "permission_message").any { it.isVisibleToUser }) return null
+        return byId(root, "secondary_button").firstOrNull { it.isVisibleToUser && it.isEnabled }
+    }
+
     fun dismissDialog(root: AccessibilityNodeInfo) {
         val ok = root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull()
             ?: findFirst(root) { n ->

@@ -451,12 +451,8 @@ class BlastAccessibilityService : AccessibilityService() {
                 delay(Random.nextLong(600, 1200))
                 if (image != null && me.imageViaGallery) {
                     // Jalan B: lampirkan gambar dari galeri di dalam chat yang sudah terbuka.
-                    if (!sendImageViaGallery(pkg, screen, task, image)) {
-                        Engine.status("${task.phone}: gagal melampirkan gambar dari galeri")
-                        Engine.update { it.copy(failed = it.failed + 1) }
-                        report(task, "failed", "Gagal lampirkan gambar dari galeri (UI baru)")
-                        return Outcome.FAILED
-                    }
+                    // null = pratinjau siap (lanjut tekan kirim di bawah); selain itu = sudah dilaporkan & selesai.
+                    sendImageViaGallery(pkg, screen, task, image)?.let { return it }
                 } else if (image != null) {
                     openImageChat(pkg, task, image, imageMime, withText = !typed)
                     // UI baru WhatsApp membuka layar "Kirim ke..." untuk gambar: pilih nomor target di situ.
@@ -944,18 +940,38 @@ class BlastAccessibilityService : AccessibilityService() {
      * tombol kirim ada) — pemanggil menekan kirim. False bila gagal (gambar TIDAK terkirim — aman, tiap langkah
      * gagal dicatat di diagnosa agar bisa disesuaikan dengan UI WhatsApp).
      */
-    private suspend fun sendImageViaGallery(pkg: String, screen: WaScreen, task: Task, file: File): Boolean {
+    private suspend fun sendImageViaGallery(pkg: String, screen: WaScreen, task: Task, file: File): Outcome? {
         val name = try {
             withContext(Dispatchers.IO) { Media.saveToGallery(this@BlastAccessibilityService, file) }
         } catch (e: Throwable) {
             diag("gallery_save_fail", pkg, task.id, note = "Gagal simpan galeri: ${e.message}")
-            return false
+            Engine.update { it.copy(failed = it.failed + 1) }
+            report(task, "failed", "Gagal simpan gambar ke galeri")
+            return Outcome.FAILED
         }
         delay(2_000) // beri waktu galeri terindeks (gambar kita jadi yang terbaru)
         cover.phase("prep", task.phone, 40, id = task.id)
         // 1) Tombol lampir (klip) di dalam chat.
         val attach = waitNode(8_000) { waRoot(pkg)?.let { screen.findAttachButton(it) } }
-        if (attach == null) { diag("attach_fail", pkg, task.id); return false }
+        if (attach == null) {
+            // Chat tak terbuka: nomor tidak terdaftar / akun dibatasi -> label yang benar (bukan "gagal" biasa).
+            val root = waRoot(pkg)
+            root?.let { screen.findInvalidNumberText(it) }?.let { err ->
+                screen.dismissDialog(root)
+                Engine.status("${task.phone} tidak terdaftar di WhatsApp")
+                Engine.update { it.copy(failed = it.failed + 1) }
+                report(task, "invalid", err.take(120))
+                return Outcome.INVALID
+            }
+            if (root?.let { screen.findBlockedText(it) } != null) {
+                report(task, "failed", "WhatsApp dibatasi / logout")
+                return Outcome.BLOCKED
+            }
+            diag("attach_fail", pkg, task.id)
+            Engine.update { it.copy(failed = it.failed + 1) }
+            report(task, "failed", "Tombol lampir tidak ditemukan")
+            return Outcome.FAILED
+        }
         if (!screen.click(attach)) tapNode(attach)
         delay(1_200)
         dismissPopups(pkg, screen)
@@ -974,7 +990,13 @@ class BlastAccessibilityService : AccessibilityService() {
                 screen.findGalleryOption(root)?.let { g -> if (!screen.click(g)) tapNode(g); galleryTapped = true; delay(1_200) }
             }
         }
-        if (thumb == null) { diag("gallery_pick_fail", pkg, task.id); performGlobalAction(GLOBAL_ACTION_BACK); return false }
+        if (thumb == null) {
+            diag("gallery_pick_fail", pkg, task.id)
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            Engine.update { it.copy(failed = it.failed + 1) }
+            report(task, "failed", "Gagal memilih gambar di galeri")
+            return Outcome.FAILED
+        }
         if (!screen.click(thumb)) tapNode(thumb)
         delay(1_500)
         // 4) Layar pratinjau: isi keterangan (pesan kampanye), pastikan tombol kirim ada.
@@ -991,12 +1013,14 @@ class BlastAccessibilityService : AccessibilityService() {
                 caption.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                 caption.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                 delay(600)
-                return true
+                return null // pratinjau siap; pemanggil menekan kirim
             }
         }
         diag("gallery_preview_fail", pkg, task.id)
         performGlobalAction(GLOBAL_ACTION_BACK)
-        return false
+        Engine.update { it.copy(failed = it.failed + 1) }
+        report(task, "failed", "Gagal membuka pratinjau gambar")
+        return Outcome.FAILED
     }
 
     private fun openImageChat(pkg: String, task: Task, file: File, mime: String?, withText: Boolean = true) {
@@ -1770,6 +1794,13 @@ class BlastAccessibilityService : AccessibilityService() {
                 Engine.status("Pop up \"Do you trust this person?\" dilanjutkan otomatis", log = false)
                 return true
             }
+        }
+        // Bottom sheet promosi WhatsApp (mis. tautkan ke Facebook) yang menghalangi: tutup lewat "Nanti".
+        for (r in waRoots(pkg)) {
+            val promo = screen.findPromoDismiss(r) ?: continue
+            if (!screen.click(promo)) tapNode(promo)
+            Engine.status("Promo WhatsApp ditutup otomatis", log = false)
+            return true
         }
         // Maks sekali per 3 dtk: bila tombolnya ternyata tidak menutup apa pun, siklus kirim tetap berjalan.
         if (SystemClock.elapsedRealtime() - popupDismissed < 3_000) return false
