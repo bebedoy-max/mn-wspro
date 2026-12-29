@@ -105,6 +105,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
         askNotificationPermission()
+        askLegacyStoragePermission()
         Updates.schedule(this)
         Events.schedule(this)
         Push.refresh(this)
@@ -192,6 +193,18 @@ class MainActivity : AppCompatActivity() {
         if (requestCode == REQ_CONTACTS) {
             contactsCb?.let { contactsReply(it, Contacts.granted(this)) }
             contactsCb = null
+        }
+    }
+
+    /**
+     * Android 9 ke bawah: izin penyimpanan agar gambar bisa disimpan ke galeri (dipakai "Lampirkan dari galeri").
+     * Android 10+ tidak perlu izin ini (scoped storage), jadi tidak diminta.
+     */
+    private fun askLegacyStoragePermission() {
+        if (Build.VERSION.SDK_INT < 29 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 12)
         }
     }
 
