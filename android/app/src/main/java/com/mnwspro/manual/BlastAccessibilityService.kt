@@ -1784,6 +1784,9 @@ class BlastAccessibilityService : AccessibilityService() {
     }
 
     private fun dismissPopups(pkg: String, screen: WaScreen): Boolean {
+        // Layar izin WhatsApp / dialog sistem (foto, media, kontak): tekan "Lanjut" / "Izinkan" otomatis agar
+        // navigasi (deteksi nomor) & lampir galeri tidak nyangkut.
+        if (grantMediaPermission()) return true
         // "Do you trust this person?" (nomor belum tersimpan): tekan "Continue to chat" agar chat / gambar lanjut.
         if (SystemClock.elapsedRealtime() - trustAccepted > 1_500) {
             for (r in waRoots(pkg)) {
@@ -1890,7 +1893,9 @@ class BlastAccessibilityService : AccessibilityService() {
                 val wa = coverHold || waRoots(prefs.waPackage).isNotEmpty()
                 missing = if (wa) 0 else missing + 1
                 cover.setPassThrough(missing >= 5)
-                if (missing >= 8 && !reported) {
+                // Catat hanya bila benar-benar tersembunyi lama (~15 dtk): jendela sistem sesaat (navbar, tooltip,
+                // "Buka dengan") sering menutup WhatsApp sebentar tanpa menggagalkan kirim, jadi tidak perlu dicatat.
+                if (missing >= 22 && !reported) {
                     reported = true
                     api.diag("wa_hidden", "WhatsApp tidak tampil saat ditutup penutup. Jendela: " + windowSummary())
                 }
