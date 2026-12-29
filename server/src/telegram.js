@@ -119,21 +119,19 @@ export async function postPayout(w, username) {
       if (v >= 1e6) return `Rp ${(v / 1e6).toFixed(2).replace('.', ',')} Jt`;
       return rp(v);
     };
+    const net = Number(w.amount) - Number(w.fee || 0);
     const lines = [
-      '✅ <b>Penarikan berhasil dibayar</b>',
+      '🎉 <b>Withdrawal Berhasil!</b>🎉',
       '',
-      `👤 Worker: <b>${esc(maskName(username))}</b>`,
-      `💰 Jumlah: <b>${usdt ? `${esc(w.usdt_amount)} USDT` : rp(Number(w.amount) - Number(w.fee || 0))}</b>`,
-      `🏦 Metode: ${esc(w.method)}`,
-      usdt ? `📮 Tujuan: <code>${esc(maskAcc(accNum))}</code>` : `📮 Rekening: <code>${esc(maskAcc(accNum))}</code> a.n. ${esc(maskName(accName))}`,
-      `🕒 ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' })} WIB`,
-      '',
-      '<i>APRO BC — blast dari WhatsApp asli, reward langsung cair.</i>',
+      `💵 Nominal: <b>${usdt ? `${esc(w.usdt_amount)} USDT` : rp(net)}</b>`,
+      usdt ? `🏦 Jaringan: ${esc(w.method)}` : `🏦 Bank: ${esc(w.method)} a/n ${esc(maskName(accName))}`,
+      `💳 ${usdt ? 'Alamat' : 'Rekening'}: <code>${esc(maskAcc(accNum))}</code>`,
+      '✅ Status: Sukses ditransfer',
       '',
       '=======================',
-      '✈️ <b>APRO Total WD</b>',
-      `📊 Hari ini: <b>${shortRp(tot[0].today)}</b>`,
-      `🏆 All time: <b>${shortRp(tot[0].all_time)}</b>`,
+      '✈️APRO BC Total WD',
+      `📊 Hari ini: ${shortRp(tot[0].today)}`,
+      `🏆 All time: ${shortRp(tot[0].all_time)}`,
     ];
     await callTelegram(s.telegram_bot_token, 'sendMessage', { chat_id: s.payout_channel_chat_id, text: lines.join('\n'), parse_mode: 'HTML', disable_web_page_preview: true });
   } catch (err) {
