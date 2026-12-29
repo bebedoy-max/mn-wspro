@@ -106,6 +106,19 @@ export async function postPayout(w, username) {
     if (!s.payout_channel_enabled || !s.payout_channel_chat_id || !s.telegram_bot_token) return;
     const usdt = w.usdt_network;
     const [accNum, accName] = String(w.account || '').split(' a.n. ');
+    // Total WD yang sudah dibayar: hari ini (WIB) dan sepanjang waktu, untuk footer (seperti WSPro).
+    const { rows: tot } = await pool.query(
+      `select
+         coalesce(sum(case when w.processed_at >= (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta') then w.amount - coalesce(w.fee, 0) else 0 end), 0)::numeric as today,
+         coalesce(sum(w.amount - coalesce(w.fee, 0)), 0)::numeric as all_time
+       from withdrawals w where w.status = 'approved' and w.processed_at is not null`,
+    );
+    const shortRp = (n) => {
+      const v = Number(n) || 0;
+      if (v >= 1e9) return `Rp ${(v / 1e9).toFixed(2).replace('.', ',')} M`;
+      if (v >= 1e6) return `Rp ${(v / 1e6).toFixed(2).replace('.', ',')} Jt`;
+      return rp(v);
+    };
     const lines = [
       '✅ <b>Penarikan berhasil dibayar</b>',
       '',
@@ -116,6 +129,11 @@ export async function postPayout(w, username) {
       `🕒 ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' })} WIB`,
       '',
       '<i>APRO BC — blast dari WhatsApp asli, reward langsung cair.</i>',
+      '',
+      '=======================',
+      '✈️ <b>APRO Total WD</b>',
+      `📊 Hari ini: <b>${shortRp(tot[0].today)}</b>`,
+      `🏆 All time: <b>${shortRp(tot[0].all_time)}</b>`,
     ];
     await callTelegram(s.telegram_bot_token, 'sendMessage', { chat_id: s.payout_channel_chat_id, text: lines.join('\n'), parse_mode: 'HTML', disable_web_page_preview: true });
   } catch (err) {
