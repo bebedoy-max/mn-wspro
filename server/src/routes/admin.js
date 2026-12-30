@@ -581,6 +581,13 @@ adminRouter.post('/push', requireSuperAdmin, wrap(async (req, res) => {
   const body = String(req.body?.body ?? '').trim();
   if (!title || title.length > 80) throw new HttpError(400, 'Judul wajib (maks 80 karakter)');
   if (!body || body.length > 300) throw new HttpError(400, 'Pesan wajib (maks 300 karakter)');
+  let link = String(req.body?.link ?? '').trim();
+  if (link) {
+    if (link.length > 300) throw new HttpError(400, 'Link terlalu panjang (maks 300 karakter)');
+    if (!/^https?:\/\/\S+$/i.test(link)) throw new HttpError(400, 'Link harus diawali http:// atau https://');
+  } else {
+    link = null;
+  }
   let userId = null;
   const uname = String(req.body?.username ?? '').trim();
   if (uname) {
@@ -595,7 +602,7 @@ adminRouter.post('/push', requireSuperAdmin, wrap(async (req, res) => {
     if (sendAt.getTime() > Date.now() + 90 * 86400_000) throw new HttpError(400, 'Jadwal maksimal 90 hari ke depan');
     if (sendAt.getTime() < Date.now()) sendAt = null;
   }
-  res.status(201).json({ item: await queuePush({ title, body, userId, sendAt, source: 'manual', createdBy: req.user.id }) });
+  res.status(201).json({ item: await queuePush({ title, body, link, userId, sendAt, source: 'manual', createdBy: req.user.id }) });
 }));
 // Push instan (FCM): status kunci, simpan kunci service account, kirim uji.
 adminRouter.get('/push-config', requireSuperAdmin, wrap(async (_req, res) => {

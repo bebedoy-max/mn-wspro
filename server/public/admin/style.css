@@ -825,6 +825,8 @@ td.hbar i { display: block; height: 8px; border-radius: 4px; background: var(--b
 .nt-card b { display: block; font-size: 14px; overflow-wrap: anywhere; }
 .nt-card p { margin: 2px 0 0; font-size: 13px; color: #43524f; overflow-wrap: anywhere; white-space: pre-line; }
 .nt-meta { margin: auto 0 0; text-align: center; font-size: 11.5px; color: #8fc9bf; }
+.nt-plink { display: flex; align-items: center; gap: 4px; margin: 6px 0 0; font-size: 11.5px; color: #4aa3ff; }
+.nt-plink svg { width: 13px; height: 13px; }
 .nt-auto { display: grid; gap: 0; padding-top: 4px; padding-bottom: 4px; }
 .nt-auto-row { padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
 .nt-auto-row:last-child { border-bottom: 0; }

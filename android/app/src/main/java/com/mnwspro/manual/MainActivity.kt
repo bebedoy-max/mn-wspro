@@ -125,7 +125,15 @@ class MainActivity : AppCompatActivity() {
      * Mengembalikan hash halaman tujuan, atau null.
      */
     private fun handleTap(i: Intent?): String? {
-        val type = i?.getStringExtra("type") ?: return null
+        i ?: return null
+        // Admin menyertakan link (promosi): ketuk notif -> buka browser ke link tsb.
+        val link = i.getStringExtra("link")
+        i.removeExtra("link")
+        if (!link.isNullOrBlank() && (link.startsWith("http://") || link.startsWith("https://"))) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            return null
+        }
+        val type = i.getStringExtra("type") ?: return null
         i.removeExtra("type")
         return when (type) {
             "update" -> { runCatching { startActivity(Events.downloadIntent(this, i.getStringExtra("code"))) }; "#/settings" }

@@ -58,6 +58,7 @@ export default async function notifications(el) {
       <form id="sendForm" class="form-col">
         <label><span class="lbl-row">Judul <small data-c="title">0/80</small></span><input name="title" maxlength="80" required placeholder="Contoh: Bonus malam ini 🔥"></label>
         <label><span class="lbl-row">Pesan <small data-c="body">0/300</small></span><textarea name="body" rows="4" maxlength="300" required placeholder="Contoh: Reward naik jadi Rp1.500/pesan sampai jam 23.00. Ayo START!"></textarea></label>
+        <label><span class="lbl-row">Link <small>opsional · dibuka saat notif diketuk</small></span><input name="link" type="url" maxlength="300" inputmode="url" placeholder="https://..."></label>
         <div class="nt-opt"><span>Penerima</span><div class="rf-seg" data-seg="target">
           <button type="button" data-v="all" class="active">Semua blaster</button><button type="button" data-v="one">Satu blaster</button></div></div>
         <label class="hidden" data-user>Username blaster<input name="username" autocomplete="off" placeholder="username"></label>
@@ -70,7 +71,7 @@ export default async function notifications(el) {
       <div class="nt-phone"><div class="nt-screen">
         <div class="nt-clock">${new Date(Date.now() + 7 * 3600_000).toISOString().slice(11, 16)}</div>
         <div class="nt-card"><div class="nt-app"><span class="np-icon">${icon('bell')}</span>APRO BC · <span data-pw>sekarang</span></div>
-          <b data-pt>Judul notifikasi</b><p data-pb>Isi pesan tampil di sini</p></div>
+          <b data-pt>Judul notifikasi</b><p data-pb>Isi pesan tampil di sini</p><p class="nt-plink hidden" data-plink>${icon('globe')} Ketuk untuk buka link</p></div>
         <p class="nt-meta" data-pm></p></div></div>
     </div></section>`;
     const f = $('#sendForm');
@@ -82,6 +83,7 @@ export default async function notifications(el) {
       $('[data-c="body"]', f).textContent = `${f.body.value.length}/300`;
       $('[data-pt]').textContent = f.title.value || 'Judul notifikasi';
       $('[data-pb]').textContent = f.body.value || 'Isi pesan tampil di sini';
+      $('[data-plink]').classList.toggle('hidden', !f.link.value.trim());
       const at = st.when === 'later' && f.send_at.value ? f.send_at.value.replace('T', ' ') : '';
       $('[data-pw]').textContent = at ? at.slice(11) : 'sekarang';
       $('[data-sl]', f).textContent = st.when === 'later' ? 'Jadwalkan' : 'Kirim sekarang';
@@ -100,7 +102,10 @@ export default async function notifications(el) {
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       $('[data-err]', f).textContent = '';
+      const link = f.link.value.trim();
+      if (link && !/^https?:\/\/\S+$/i.test(link)) { $('[data-err]', f).textContent = 'Link harus diawali http:// atau https://'; return; }
       const body = { title: f.title.value, body: f.body.value };
+      if (link) body.link = link;
       if (st.target === 'one') {
         if (!f.username.value.trim()) { $('[data-err]', f).textContent = 'Isi username blaster'; return; }
         body.username = f.username.value.trim();

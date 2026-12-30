@@ -65,7 +65,7 @@ export async function eventsFor(userId, since, lang, pushOn = false) {
   for (const w of wds) events.push(wdEvent(w, lang));
   // Notifikasi dari admin (manual / terjadwal) dan pemicu otomatis (kampanye baru, data baru, jadwal harian).
   const { rows: push } = await pool.query(
-    `select id, title, body, source, schedule_key from push_notifications
+    `select id, title, body, source, schedule_key, link from push_notifications
      where send_at > $2 and send_at <= $3 and (user_id is null or user_id = $1) ${pushOn ? 'and pushed_at is null' : ''}
      order by send_at limit 5`, [userId, t, now],
   );
@@ -93,16 +93,18 @@ export function pushEvent(n, lang) {
     return { id: `n${n.id}`, type: 'update', title: fill(L.update_t, { version: n.title || '' }), body: n.body || L.update_b, code: n.schedule_key?.split(':')[1] };
   }
   const def = n.source === 'campaign' ? [L.campaign_t, L.campaign_b] : n.source === 'data' ? [L.data_t, L.data_b] : ['APRO BC', ''];
-  return { id: `n${n.id}`, type: n.source, title: n.title || def[0], body: n.body || def[1] };
+  const ev = { id: `n${n.id}`, type: n.source, title: n.title || def[0], body: n.body || def[1] };
+  if (n.link) ev.link = n.link; // ketuk notif -> buka browser ke link (promosi)
+  return ev;
 }
 
 /** Notifikasi ke semua blaster (atau satu blaster), langsung atau terjadwal. */
-export async function queuePush({ title = null, body = null, userId = null, sendAt = null, source = 'manual', scheduleKey = null, createdBy = null }, db = pool) {
+export async function queuePush({ title = null, body = null, link = null, userId = null, sendAt = null, source = 'manual', scheduleKey = null, createdBy = null }, db = pool) {
   const { rows } = await db.query(
-    `insert into push_notifications (title, body, user_id, send_at, source, schedule_key, created_by)
-     values ($1, $2, $3, coalesce($4, now()), $5, $6, $7)
+    `insert into push_notifications (title, body, link, user_id, send_at, source, schedule_key, created_by)
+     values ($1, $2, $3, $4, coalesce($5, now()), $6, $7, $8)
      on conflict (schedule_key) where schedule_key is not null do nothing returning *`,
-    [title || null, body || null, userId, sendAt, source, scheduleKey, createdBy],
+    [title || null, body || null, link || null, userId, sendAt, source, scheduleKey, createdBy],
   );
   return rows[0] ?? null;
 }
