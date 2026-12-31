@@ -377,6 +377,17 @@ class WaScreen(private val pkg: String) {
         return best
     }
 
+    /**
+     * me-tab WhatsApp baru (satu layar Setelan+Profil): area nama "…, switch account" (panah ˅). Diketuk untuk
+     * membuka daftar akun yang memuat nomor telepon — di UI baru nomor tidak tampil di layar Setelan.
+     */
+    fun findMeTabNumberOpener(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        ME_TAB_SWITCH_IDS.firstNotNullOfOrNull { byId(root, it).firstOrNull { n -> n.isVisibleToUser } }
+
+    /** me-tab WhatsApp baru: tombol "Edit profile" (buka editor profil untuk ubah nama/foto). */
+    fun findMeTabEditProfile(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        ME_TAB_EDIT_IDS.firstNotNullOfOrNull { byId(root, it).firstOrNull { n -> n.isVisibleToUser } }
+
     // ---------------------------------------------------------------- ganti profil (nama & foto)
 
     /** Baris "Nama" di layar Profil (diketuk untuk mengubah nama). */
@@ -652,6 +663,10 @@ class WaScreen(private val pkg: String) {
         private val PHONE_TITLE = Regex("^\\+?[0-9][0-9 ()\\-\u00A0]{7,22}$")
 
         private val PROFILE_IDS = listOf("profile_info", "profile_info_name")
+        // me-tab WhatsApp baru: area nama (switch account / panah ˅) membuka daftar akun berisi nomor.
+        private val ME_TAB_SWITCH_IDS = listOf("me_tab_profile_info_name_area", "me_tab_profile_info_name")
+        // me-tab WhatsApp baru: tombol buka editor profil.
+        private val ME_TAB_EDIT_IDS = listOf("menuitem_edit_profile", "me_tab_cover_photo", "me_tab_profile_picture_container")
         private val NAME_ROW_IDS = listOf(
             "profile_settings_row_name", "profile_name_row", "name_row", "change_name",
             "business_name", "business_name_row", "business_profile_name", "edit_business_name",

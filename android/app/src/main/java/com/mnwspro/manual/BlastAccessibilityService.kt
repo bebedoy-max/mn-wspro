@@ -1499,7 +1499,8 @@ class BlastAccessibilityService : AccessibilityService() {
      */
     private suspend fun detectSelf(pkg: String): String? {
         val screen = WaScreen(pkg)
-        return onProfileScreen(pkg, "detect_fail", "Deteksi nomor gagal") { roots ->
+        // UI me-tab baru menyembunyikan nomor di layar Setelan: buka area "switch account" (panah ˅) yang memuat nomor.
+        return onProfileScreen(pkg, "detect_fail", "Deteksi nomor gagal", opener = { s, r -> s.findMeTabNumberOpener(r) }) { roots ->
             roots.firstNotNullOfOrNull { screen.findOwnPhone(it) }
         }
     }
@@ -1509,9 +1510,13 @@ class BlastAccessibilityService : AccessibilityService() {
      * (null bila tidak tercapai dalam 2 percobaan; kejadiannya dikirim ke diagnosa [kind]).
      */
     private suspend fun <T> onProfileScreen(
-        pkg: String, kind: String, label: String, find: (List<AccessibilityNodeInfo>) -> T?,
+        pkg: String, kind: String, label: String,
+        opener: ((WaScreen, AccessibilityNodeInfo) -> AccessibilityNodeInfo?)? = null,
+        find: (List<AccessibilityNodeInfo>) -> T?,
     ): T? {
         val screen = WaScreen(pkg)
+        // Cara membuka layar yang memuat yang dicari. Default: baris profil (UI lama). UI me-tab baru pakai opener khusus.
+        val openRow: (AccessibilityNodeInfo) -> AccessibilityNodeInfo? = { r -> (opener?.invoke(screen, r)) ?: screen.findProfileRow(r) }
         val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return null
         var step = ""
         // Dua percobaan: bila percobaan pertama tersesat (menu / layar lain), WhatsApp dibuka ulang dari awal.
@@ -1546,7 +1551,7 @@ class BlastAccessibilityService : AccessibilityService() {
                 }
                 if (now - lastTap < 1_300) continue
                 if (settingsAt > 0 && now - settingsAt > 1_000) {
-                    roots.firstNotNullOfOrNull { screen.findProfileRow(it) }?.let { row ->
+                    roots.firstNotNullOfOrNull { openRow(it) }?.let { row ->
                         if (!screen.click(row)) tapNode(row)
                         profileAt = now; lastTap = now; profileTaps++
                     }
@@ -1661,7 +1666,7 @@ class BlastAccessibilityService : AccessibilityService() {
         val screen = WaScreen(pkg)
         Engine.status("Mengganti nama profil WhatsApp")
         val row = try {
-            onProfileScreen(pkg, "profile_fail", "Nama profil: layar profil tidak terbuka") { roots ->
+            onProfileScreen(pkg, "profile_fail", "Nama profil: layar profil tidak terbuka", opener = { s, r -> s.findMeTabEditProfile(r) }) { roots ->
                 roots.firstNotNullOfOrNull { screen.findNameRow(it) }
             }
         } catch (e: ActivityNotFoundException) { null } ?: return false
